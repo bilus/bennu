@@ -2,3 +2,4 @@
 * TODO Render statics-only page
 * TODO Socket endpoint /live/websocket
 * TODO examples/thermostat does not compile
+* TODO Revise the vocabulary for completeness as the library grows
