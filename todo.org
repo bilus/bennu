@@ -1,0 +1,4 @@
+* DONE Test harness
+* TODO Render statics-only page
+* TODO Socket endpoint /live/websocket
+* TODO examples/thermostat does not compile
