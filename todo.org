@@ -3,3 +3,4 @@
 * TODO Socket endpoint /live/websocket
 * TODO examples/thermostat does not compile
 * TODO Revise the vocabulary for completeness as the library grows
+* TODO Pin babble instead of @latest in the Makefile and Dockerfile
