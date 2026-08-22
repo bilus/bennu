@@ -1,6 +1,18 @@
 * DONE Test harness
-* TODO Render statics-only page
+* DONE Render statics-only page
+* TODO Root layout, so a dead render can boot the client
+* TODO Session type (?)
+
 * TODO Socket endpoint /live/websocket
 * TODO examples/thermostat does not compile
 * TODO Revise the vocabulary for completeness as the library grows
 * TODO Pin babble instead of @latest in the Makefile and Dockerfile
+* DONE Dead render: spec first, then the minimal handler
+* DONE Table-driven test for the pre-1.27 Handler argument checks
+* TODO babble: dynamic blocks in included chapters are never refreshed
+* TODO Test matrix: run the suite on Go 1.26 and 1.27, the two Handler forms
+* TODO Dead render buffers before writing: revisit streaming when time to first byte matters
+  The moment you write the first byte of the response, it sends 200 status, so a
+  render failure halfway through leaves a 200 with truncated HTML and no way
+  back to 500. templ made the same call: ServeHTTPBufferedComplete is its
+  default, streaming is opt-in through WithStreaming.
