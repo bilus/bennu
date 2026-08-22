@@ -1,18 +1,38 @@
-* DONE Test harness
-* DONE Render statics-only page
-* TODO Root layout, so a dead render can boot the client
-* TODO Session type (?)
-
-* TODO Socket endpoint /live/websocket
-* TODO examples/thermostat does not compile
-* TODO Revise the vocabulary for completeness as the library grows
-* TODO Pin babble instead of @latest in the Makefile and Dockerfile
-* DONE Dead render: spec first, then the minimal handler
-* DONE Table-driven test for the pre-1.27 Handler argument checks
-* TODO babble: dynamic blocks in included chapters are never refreshed
-* TODO Test matrix: run the suite on Go 1.26 and 1.27, the two Handler forms
-* TODO Dead render buffers before writing: revisit streaming when time to first byte matters
+* Goal: TodoMVC
+** DONE Dead render: spec first, then the minimal handler
+** DONE Table-driven test for the pre-1.27 Handler argument checks
+** DONE Test harness
+** DONE Render statics-only page
+** DONE Root layout, so a dead render can boot the client
+** DONE Socket endpoint /live/websocket
+** TODO Session type (?)
+** TODO examples/thermostat does not compile
+** TODO Revise the vocabulary for completeness as the library grows
+** TODO Benchmark diffing and rendering JSON (full + diff) for a very complex page
+* Cleanup
+** TODO BUG: Events to two components with the same type on the same page will cross wires
+Because: live.On(c.Inc) has no notion of identity. It generates event name based on the method alone because it has no access to the receiver.
+** TODO Nothing removes an entry from the registry, so every page served leaks one tree.
+** TODO Pin babble instead of @latest in the Makefile and Dockerfile
+** TODO liveview_version is hard-coded in the join reply and repeated across the book
+  The socket writes "1.2.8" into every reply as a string literal. The same
+  number appears in the npm manifest, the Welcome attribution, the prose about
+  the embedded bundles, and two frame examples.
+** TODO Name chanbackend better
+** TODO Better API for installing the standard app routes
+** TODO Tree has no decoder: UnmarshalJSON belongs with the differ
+** TODO Migrate the e2e harness from CommonJS to ESM, as upstream writes it
+* Babble
+** TODO babble: dynamic blocks in included chapters are never refreshed
+* Productizing
+** TODO CI/CD
+** TODO Document components, including nested components
+** TODO Decide whether livegen invokes templ
+** TODO Test matrix: run the suite on Go 1.26 and 1.27, the two Handler forms
+** TODO Dead render buffers before writing: revisit streaming when time to first byte matters
   The moment you write the first byte of the response, it sends 200 status, so a
   render failure halfway through leaves a 200 with truncated HTML and no way
   back to 500. templ made the same call: ServeHTTPBufferedComplete is its
   default, streaming is opt-in through WithStreaming.
+** TODO Write the guides listed in GUIDES_TOC, or drop the list
+** TODO "Desugaring" chapter, incl. an example without sugar and an explanation how it works
