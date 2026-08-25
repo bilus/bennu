@@ -5,6 +5,45 @@
 ** DONE Render statics-only page
 ** DONE Root layout, so a dead render can boot the client
 ** DONE Socket endpoint /live/websocket
+** TODO Render counter
+** TODO Handle counter click
+** TODO Minimal diff
+** TODO Render counter
+
+** DONE Page ids replace generated route names                         :pageid:
+The caller names each page, and passes that name to Handler first:
+=app.Handler("hello", helloComponent, mountHello)=.
+
+Registration currently generates a name from the order pages register in.
+That name goes into the signed session token, so a build that adds a page
+above another shifts every later name, and a token signed before the deploy
+names a different page after it. The join then renders the wrong page
+instead of refusing. A chosen name moves only when the caller moves it.
+
+The state type cannot serve as the name either: two pages can share a state
+type, so the type never identified the registration.
+
+Registration panics on an empty id and on a duplicate. Both are what makes
+the container id safe to derive from the id rather than from randomness, so
+the panics and the deterministic =id="phx-hello"= are one decision, not two.
+Phoenix randomises its container id because that id keys per-render server
+state; here the signed token holds everything a join needs, so randomness
+has no job.
+
+Two accepted consequences: the id is wire-visible, appearing in the
+container id and the channel topic, so renaming a page is a client-visible
+change; and a page cannot appear twice in one document, because both copies
+would claim one id.
+
+Rejected: the mount path as the name, because =App= never learns the mux
+pattern and =http.Request.Pattern= arrives too late for a join that reaches
+a process which never served the page. Also rejected: a root =live.Ctx=
+passed to =Handler= with a panic when it has no id, because that leaves the
+caller holding an invariant the type should own. A required first argument
+makes the compiler do the same job earlier.
+
+Ported from spike10, where the same change is applied and its tests pass.
+
 ** TODO Session type (?)
 ** TODO examples/thermostat does not compile
 ** TODO Revise the vocabulary for completeness as the library grows
@@ -12,7 +51,6 @@
 * Cleanup
 ** TODO BUG: Events to two components with the same type on the same page will cross wires
 Because: live.On(c.Inc) has no notion of identity. It generates event name based on the method alone because it has no access to the receiver.
-** TODO Nothing removes an entry from the registry, so every page served leaks one tree.
 ** TODO Pin babble instead of @latest in the Makefile and Dockerfile
 ** TODO liveview_version is hard-coded in the join reply and repeated across the book
   The socket writes "1.2.8" into every reply as a string literal. The same
