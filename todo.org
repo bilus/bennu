@@ -44,6 +44,41 @@ makes the compiler do the same job earlier.
 
 Ported from spike10, where the same change is applied and its tests pass.
 
+** DONE Handler returns its mux pattern with its handler                  :pattern:
+=mux.Handle(app.Handler("/hello", helloComponent, mountHello))=. Go lets a
+two-value call fill another call's whole argument list, so the pair spreads
+into =Handle(pattern, handler)= with no destructuring. =Assets= and =Socket=
+return pairs too.
+
+The path is written once, by the caller, and the library derives everything
+else from it: the mux pattern, the key in the route table, the claim inside
+the session token, and the DOM id through an eight-character hash. Today the
+caller writes the path twice, once for the mux and once as a separate id, and
+nothing checks that the two agree. A page mounted at a pattern the library
+does not know about still serves a dead render, and the join then rebuilds a
+request URL that never existed.
+
+The container id comes from the hash rather than the path because a slash is
+legal in a DOM id and unreadable in the topic the client derives from it:
+=lv:phx-/hello=.
+
+Rejected: wrapping the returned handler in =http.StripPrefix=. It works, and
+it destroys what the page handler needs. The dead render signs =r.URL.String()=
+into the token, so stripping first records =/hello= while the address bar says
+=/app/hello=, and a mount that builds a link from =Ctx.Request= then emits one
+missing the prefix with no way to repair it. Keeping the full path costs a
+mount that wants the relative path one call.
+
+Also rejected: the App as an =http.Handler= mounted at one pattern. With no
+prefix configured that pattern is =/=, and a caller who registers =GET /= for
+anything else silently takes every page GET, since Go 1.22 treats a
+method-specific pattern as the more specific one. Verified: no panic, and the
+App receives only the non-GET methods.
+
+Follows: a =WithPathPrefix= option, which prefixes all three patterns and the
+URLs the layout and the boot script write. Held back to its own stage because
+this one is already twelve sites.
+
 ** TODO Session type (?)
 ** TODO examples/thermostat does not compile
 ** TODO Revise the vocabulary for completeness as the library grows
