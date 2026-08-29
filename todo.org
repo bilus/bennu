@@ -8,20 +8,23 @@
 
 ** DONE Page ids replace generated route names                         :pageid:
 ** DONE Handler returns its mux pattern with its handler :pattern:
-** TODO Dynamics work (flat)
+** TODO Dynamics work (flat) with events (no parameters, no nested components)
 *** DONE Join renders through Component.Tree                          :stage1:
-:PROPERTIES:
-:SPEC:     DYNAMICS.org, counter-join-spec
-:ACCEPTANCE: TestCounterTreeMatchesRender, TestJoinRepliesWithStatics; go test ./..., playwright
-:END:
 After this stage a page with one dynamic slot joins over the socket and
 changes nothing in the DOM, because the client receives the dead render's own
 split.
-*** TODO live.On and the counter buttons
+*** DONE live.On and the counter buttons                              :stage2:
 *** TODO Executor, and a page that outlives the join
 *** TODO Socket routes event frames
 *** TODO Flat differ, counter only
 *** TODO The event reply holds the diff
+** TODO TodoMvc works
+*** TODO Support parameters for handlers
+*** TODO Support form binding
+*** TODO Support routing to nested components (WithID)
+*** TODO Support rendering dynamics in a tree
+*** TODO Support if in templates
+*** TODO Support for in templates
 ** TODO Revise the vocabulary for completeness as the library grows
 ** TODO Benchmark diffing and rendering JSON (full + diff) for a very complex page
 * Cleanup
@@ -48,6 +51,11 @@ To use "c" in diff, there has to be one root because the client stamps data-phx-
 returns the pattern =GET /app/hello=, and =Assets= and =Socket= return =/app/assets/=
 and =/app/live/websocket=. Normalize =/app= and =/app/= to one form and panic on a
 prefix with no leading slash. caller.
+
+** TODO WithSecret, so the signing key outlives one process
+=live.NewApp(live.WithSecret(key))=. Without it =NewApp= generates 32 random
+bytes per process, so a restart invalidates every token in every open tab, and
+two machines behind a load balancer reject each other's tokens.
 
 ** TODO Document components, including nested components
 ** TODO Decide whether livegen invokes templ
