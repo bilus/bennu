@@ -14,10 +14,33 @@ After this stage a page with one dynamic slot joins over the socket and
 changes nothing in the DOM, because the client receives the dead render's own
 split.
 *** DONE live.On and the counter buttons                              :stage2:
-*** TODO Executor, and a page that outlives the join
+*** DONE Executor: one page's work, serialized                        :stage3:
+Port spike10's =Executor= and =Backend= interfaces and its channel backend, as
+=live/backend/native=. Nothing calls it yet, so the stage is green with the
+program unchanged.
+
+The contract's four promises get tests written directly against =native=, not
+spike10's parameterised =backendtest= suite. That suite exists there because two
+agents filled two backends against a criterion neither could edit. Extract it
+when =ergo= arrives.
+
+All five seen to fail: one break per test, each reverted. The suite also runs
+under =-race=.
+*** TODO Consider doing executor that works in distributed mode
+It's hard to do it later. spike10's =ergobackend= already does this behind the
+same =Backend= interface.
+*** TODO Join starts process
+Three parts: a per-connection map from topic to page, the join moving inside the
+executor so the reply write goes with it, and teardown on disconnect.
 *** TODO Socket routes event frames
+Route by topic, run the handler on the page's executor. Heartbeats on topic
+=phoenix= must still get their empty reply.
 *** TODO Flat differ, counter only
+Keep the previous tree per page here, not earlier. Compare dynamics by index and
+encode only changed slots. Strings only, no nesting.
 *** TODO The event reply holds the diff
+A client event gets its diff inside the =phx_reply= to that event, never as a
+separate diff push.
 ** TODO TodoMvc works
 *** TODO Support parameters for handlers
 *** TODO Support form binding
@@ -30,6 +53,11 @@ split.
 * Cleanup
 ** TODO BUG: Events to two components with the same type on the same page will cross wires
 Because: live.On(c.Inc) has no notion of identity. It generates event name based on the method alone because it has no access to the receiver.
+** DONE Cover the contracts nothing checks                          :coverage:
+=component= has no test file, so stage 1's contract is unverified. =contain='s
+recover path is untested, which is the one reason that function exists.
+
+All five seen to fail: one break per test, each reverted.
 ** TODO Pin babble instead of @latest in the Makefile and Dockerfile
 ** TODO liveview_version is hard-coded in the join reply and repeated across the book
   The socket writes "1.2.8" into every reply as a string literal. The same
