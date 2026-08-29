@@ -5,15 +5,18 @@
 ** DONE Render statics-only page
 ** DONE Root layout, so a dead render can boot the client
 ** DONE Socket endpoint /live/websocket
-** TODO Render counter
-** TODO Handle counter click
-** TODO Minimal diff
-** TODO Render counter
 
 ** DONE Page ids replace generated route names                         :pageid:
 ** DONE Handler returns its mux pattern with its handler :pattern:
 ** TODO Dynamics work (flat)
-*** TODO Join renders through Component.Tree
+*** DONE Join renders through Component.Tree                          :stage1:
+:PROPERTIES:
+:SPEC:     DYNAMICS.org, counter-join-spec
+:ACCEPTANCE: TestCounterTreeMatchesRender, TestJoinRepliesWithStatics; go test ./..., playwright
+:END:
+After this stage a page with one dynamic slot joins over the socket and
+changes nothing in the DOM, because the client receives the dead render's own
+split.
 *** TODO live.On and the counter buttons
 *** TODO Executor, and a page that outlives the join
 *** TODO Socket routes event frames
@@ -33,6 +36,9 @@ Because: live.On(c.Inc) has no notion of identity. It generates event name based
 ** TODO Better API for installing the standard app routes
 ** TODO Tree has no decoder: UnmarshalJSON belongs with the differ
 ** TODO Migrate the e2e harness from CommonJS to ESM, as upstream writes it
+* Requirements
+** Live component must have a single root DOM element
+To use "c" in diff, there has to be one root because the client stamps data-phx-component on that root to locate it.
 * Babble
 ** TODO babble: dynamic blocks in included chapters are never refreshed
 * Productizing
