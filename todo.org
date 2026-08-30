@@ -8,6 +8,7 @@
 
 ** DONE Page ids replace generated route names                         :pageid:
 ** DONE Handler returns its mux pattern with its handler :pattern:
+** DONE Edit join chapter
 ** TODO Dynamics work (flat) with events (no parameters, no nested components)
 *** DONE Join renders through Component.Tree                          :stage1:
 After this stage a page with one dynamic slot joins over the socket and
@@ -59,6 +60,10 @@ recover path is untested, which is the one reason that function exists.
 
 All five seen to fail: one break per test, each reverted.
 ** TODO Pin babble instead of @latest in the Makefile and Dockerfile
+** TODO The join builds its reply payload by hand, in the live package
+=join= formats =({"rendered":%s,"liveview_version":"1.2.8"})= with =fmt.Appendf=.
+That is wire format, and =channel= owns the wire format.
+
 ** TODO liveview_version is hard-coded in the join reply and repeated across the book
   The socket writes "1.2.8" into every reply as a string literal. The same
   number appears in the npm manifest, the Welcome attribution, the prose about
