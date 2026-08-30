@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// TestCounterTreeMatchesRender checks the hand-written split against templ's
-// render: stitching the tree must reproduce the render's bytes for the same count.
+// TestCounterTreeMatchesRender checks the hand-written split matches templ's
+// render.
 func TestCounterTreeMatchesRender(t *testing.T) {
 	ctx := context.Background()
 	c := &counter{Count: 3}

@@ -16,23 +16,26 @@ changes nothing in the DOM, because the client receives the dead render's own
 split.
 *** DONE live.On and the counter buttons                              :stage2:
 *** DONE Executor: one page's work, serialized                        :stage3:
-Port spike10's =Executor= and =Backend= interfaces and its channel backend, as
-=live/backend/native=. Nothing calls it yet, so the stage is green with the
-program unchanged.
-
-The contract's four promises get tests written directly against =native=, not
-spike10's parameterised =backendtest= suite. That suite exists there because two
-agents filled two backends against a criterion neither could edit. Extract it
-when =ergo= arrives.
-
-All five seen to fail: one break per test, each reverted. The suite also runs
-under =-race=.
-*** TODO Consider doing executor that works in distributed mode
-It's hard to do it later. spike10's =ergobackend= already does this behind the
-same =Backend= interface.
+*** DONE The contract moves messages, not closures :stage4:
+After this stage an implementation can put a session on another node.
+*** DONE The interpreter, concrete                                    :stage5:
+:PROPERTIES:
+:SPEC:     STATE.org, the interpreter section and the rewritten native tests
+:ACCEPTANCE: go test ./live/..., playwright; five seen-to-fail breaks, each reverted
+:END:
+After this stage the join protocol has one engine, =interpreter=, and
+=native= backend implementation. Nothing calls the backend yet; the
+socket still answers joins inline.
+*** DONE Page mounts to a Component :stage6:
+:PROPERTIES:
+:SPEC:     STATE.org, the interpreter section
+:ACCEPTANCE: go test ./live/..., playwright; seen-to-fail via the stage-5 breaks still failing
+:END:
+After this stage the interpreter owns the join algorithm end to end.
 *** TODO Join starts process
-Three parts: a per-connection map from topic to page, the join moving inside the
-executor so the reply write goes with it, and teardown on disconnect.
+=App= supplies the boot function, the socket calls =NewConn=, =Spawn= and
+=Deliver=, and =live= adapts =livePage= to =interpreter.Page=. =Conn= already
+owns the topic map.
 *** TODO Socket routes event frames
 Route by topic, run the handler on the page's executor. Heartbeats on topic
 =phoenix= must still get their empty reply.
@@ -52,6 +55,15 @@ separate diff push.
 ** TODO Revise the vocabulary for completeness as the library grows
 ** TODO Benchmark diffing and rendering JSON (full + diff) for a very complex page
 * Cleanup
+** TODO BUG: PathValue is empty on join and reconnect
+The join rebuilds the mount request from the token's URL with
+=http.NewRequest=, so the request never passes through the mux and
+=ctx.Request.PathValue= returns "". A pattern like =/houses/{house}/thermostat=
+works on the dead render and silently loses its path values on every join and
+reconnect; WELCOME's house-thermostat mount relies on exactly that. Fix
+candidates: match the URL against the registered pattern on join, or store the
+extracted values in the claims at dead-render time.
+
 ** TODO BUG: Events to two components with the same type on the same page will cross wires
 Because: live.On(c.Inc) has no notion of identity. It generates event name based on the method alone because it has no access to the receiver.
 ** DONE Cover the contracts nothing checks                          :coverage:

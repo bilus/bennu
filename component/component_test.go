@@ -12,8 +12,7 @@ import (
 	"github.com/bilus/live-templ/tree"
 )
 
-// TestNewRequiresCompleteComponent ensures that a component is complete in that it
-// knows how to render both HTML bytes and its tree.
+// TestNewRequiresCompleteComponent checks a component needs both render and tree.
 func TestNewRequiresCompleteComponent(t *testing.T) {
 	render := func(context.Context, io.Writer) error { return nil }
 	build := func(context.Context) (*tree.Tree, error) { return tree.New([]string{""}), nil }
@@ -26,7 +25,7 @@ func TestNewRequiresCompleteComponent(t *testing.T) {
 	}
 }
 
-// TestComponent checks the component itself renders and returns the tree.
+// TestComponent checks New pairs render with its tree.
 func TestComponent(t *testing.T) {
 	const markup = "<p>hi</p>"
 	c, err := component.New(
