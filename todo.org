@@ -37,16 +37,11 @@ Event handling gets its own chapter, after Page state: the click walk,
 fig:event, the event blocks moved out of JOIN, DYNAMICS, and STATE, and a
 browser spec.
 *** DONE Flat differ, counter only :stage14:
-:PROPERTIES:
-:SPEC:     EVENTS.org, the differ section; STATE.org, the interpreter
-:ACCEPTANCE: go test ./..., playwright unchanged; four differ tests, each seen to fail
-:END:
 Keep the previous tree per page here, not earlier. Compare dynamics by index
 and encode only changed slots. Strings only, no nesting.
 *** DONE Dyn alias :stage15:
-*** TODO The event reply holds the diff
-A client event gets its diff inside the =phx_reply= to that event, never as a
-separate diff push.
+*** DONE The event reply holds the diff                               :stage16:
+*** DONE Page.View replaces Page.Render :stage17:
 ** TODO TodoMvc works
 *** TODO Support parameters for handlers
 *** TODO Support form binding
