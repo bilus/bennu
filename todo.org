@@ -31,21 +31,19 @@ interpreter answers through the connection's single serialized writer.
 *** DONE Events reach handlers :stage12:
 =live.On='s counterpart: the interpreter decodes the event name and calls
 =HandleEvent=, which resolves it with =reflect.MethodByName=. Unknown names
-and handler errors take the crash path. The reply stays empty; the differ
-owns the rest. Heartbeats on topic =phoenix= keep their empty reply.
-*** TODO The event handling chapter                                   :stage13:
+and handler errors take the crash path.
+*** DONE The event handling chapter :stage13:
 Event handling gets its own chapter, after Page state: the click walk,
 fig:event, the event blocks moved out of JOIN, DYNAMICS, and STATE, and a
-browser spec. The spec watches the container for =phx-error=, because a
-crashed process rejoins to a clean zero and the count alone proves too
-little; seen to fail by making dispatch reject every name.
-*** TODO Flat differ, counter only
-Keep the previous tree per page here, not earlier. Compare dynamics by index and
-encode only changed slots. Strings only, no nesting.
+browser spec.
+*** DONE Flat differ, counter only :stage14:
 :PROPERTIES:
-:SPEC:     STATE.org, the interpreter section and the rewritten native tests
-:ACCEPTANCE: go test ./live/..., playwright; five seen-to-fail breaks, each reverted
+:SPEC:     EVENTS.org, the differ section; STATE.org, the interpreter
+:ACCEPTANCE: go test ./..., playwright unchanged; four differ tests, each seen to fail
 :END:
+Keep the previous tree per page here, not earlier. Compare dynamics by index
+and encode only changed slots. Strings only, no nesting.
+*** DONE Dyn alias :stage15:
 *** TODO The event reply holds the diff
 A client event gets its diff inside the =phx_reply= to that event, never as a
 separate diff push.
