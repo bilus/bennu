@@ -27,12 +27,19 @@ After this stage the interpreter owns the join algorithm end to end.
 *** DONE Join starts process                                          :stage7:
 After this stage a verified join starts the page's process, and the
 interpreter answers through the connection's single serialized writer.
-*** TODO Socket routes event frames
-Route by topic, run the handler on the page's executor. Heartbeats on topic
-=phoenix= must still get their empty reply.
+*** DONE The interpreter holds the state                              :stage11:
+*** TODO Events reach handlers :stage12:
+=live.On='s counterpart: the interpreter decodes the event name and calls
+=HandleEvent=, which resolves it with =reflect.MethodByName=. Unknown names
+and handler errors take the crash path. The reply stays empty; the differ
+owns the rest. Heartbeats on topic =phoenix= keep their empty reply.
 *** TODO Flat differ, counter only
 Keep the previous tree per page here, not earlier. Compare dynamics by index and
 encode only changed slots. Strings only, no nesting.
+:PROPERTIES:
+:SPEC:     STATE.org, the interpreter section and the rewritten native tests
+:ACCEPTANCE: go test ./live/..., playwright; five seen-to-fail breaks, each reverted
+:END:
 *** TODO The event reply holds the diff
 A client event gets its diff inside the =phx_reply= to that event, never as a
 separate diff push.
