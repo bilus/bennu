@@ -19,31 +19,14 @@ split.
 *** DONE The contract moves messages, not closures :stage4:
 After this stage an implementation can put a session on another node.
 *** DONE The interpreter, concrete                                    :stage5:
-:PROPERTIES:
-:SPEC:     STATE.org, the interpreter section and the rewritten native tests
-:ACCEPTANCE: go test ./live/..., playwright; five seen-to-fail breaks, each reverted
-:END:
 After this stage the join protocol has one engine, =interpreter=, and
 =native= backend implementation. Nothing calls the backend yet; the
 socket still answers joins inline.
 *** DONE Page mounts to a Component :stage6:
-:PROPERTIES:
-:SPEC:     STATE.org, the interpreter section
-:ACCEPTANCE: go test ./live/..., playwright; seen-to-fail via the stage-5 breaks still failing
-:END:
 After this stage the interpreter owns the join algorithm end to end.
 *** DONE Join starts process                                          :stage7:
-:PROPERTIES:
-:SPEC:     JOIN.org, the socket connection section; BIG_PICTURE.org, the App wiring
-:ACCEPTANCE: TestJoinRepliesWithStatics and playwright unchanged; forged-token and connected-mount tests; go test ./...; four seen-to-fail breaks, each reverted
-:END:
 After this stage a verified join starts the page's process, and the
 interpreter answers through the connection's single serialized writer.
-=livePage= implements =interpreter.Page= itself; an adapter type would add
-only a name. =NewApp= builds the concrete native backend over =app.boot=;
-a =WithBackend= option is deferred until the second backend. =App.join= is
-deleted, because a second copy of the join algorithm would drift from the
-interpreter's.
 *** TODO Socket routes event frames
 Route by topic, run the handler on the page's executor. Heartbeats on topic
 =phoenix= must still get their empty reply.
@@ -63,13 +46,10 @@ separate diff push.
 ** TODO Revise the vocabulary for completeness as the library grows
 ** TODO Benchmark diffing and rendering JSON (full + diff) for a very complex page
 * Cleanup
-** DONE BUG: PathValue is empty on join and reconnect                 :stage9:
+** DONE NewConn reports a nil boot or socket as an error
+** DONE BUG: PathValue is empty on join and reconnect
 =livePage= keeps its registered pattern, and =Mount= walks the token URL
-against it and fills the values with =SetPathValue= before mount runs. The
-alternative stored the values in the claims, which threads a new field
-through the token, =message.Join=, and =interpreter.Page= for data
-re-derivable from the pattern. Seen to fail by removing the fill.
-
+against it and fills the values with =SetPathValue= before mount runs.
 ** TODO BUG: Events to two components with the same type on the same page will cross wires
 Because: live.On(c.Inc) has no notion of identity. It generates event name based on the method alone because it has no access to the receiver.
 ** DONE Cover the contracts nothing checks                          :coverage:
@@ -77,7 +57,7 @@ Because: live.On(c.Inc) has no notion of identity. It generates event name based
 recover path is untested, which is the one reason that function exists.
 
 All five seen to fail: one break per test, each reverted.
-** DONE The welcome example builds on the real API                    :stage8:
+** DONE The welcome example builds on the real API
 =main.go= imported =chanbackend= and called =WithBackend= and =Close=, none
 of which exist, and =after_tangle= failed there. The example uses
 =live.NewApp()= alone; the book shows those APIs again once the code
