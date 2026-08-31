@@ -68,6 +68,11 @@ All five seen to fail: one break per test, each reverted.
 of which exist, and =after_tangle= failed there. The example uses
 =live.NewApp()= alone; the book shows those APIs again once the code
 defines them.
+** DONE The example compiles, hand-written until livegen                :stage18:
+** TODO Nothing compiles examples/, so the example rots unnoticed
+=make check= only diffs tangled output, =go test ./...= skips the separate module,
+and =after_tangle= runs =go mod tidy=, which tolerates a missing symbol. A =go build=
+per module in =after_tangle= would catch it at tangle time.
 ** TODO Pin babble instead of @latest in the Makefile and Dockerfile
 ** TODO The join builds its reply payload by hand, in the live package
 =join= formats =({"rendered":%s,"liveview_version":"1.2.8"})= with =fmt.Appendf=.
