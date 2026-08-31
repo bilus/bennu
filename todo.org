@@ -28,11 +28,17 @@ After this stage the interpreter owns the join algorithm end to end.
 After this stage a verified join starts the page's process, and the
 interpreter answers through the connection's single serialized writer.
 *** DONE The interpreter holds the state                              :stage11:
-*** TODO Events reach handlers :stage12:
+*** DONE Events reach handlers :stage12:
 =live.On='s counterpart: the interpreter decodes the event name and calls
 =HandleEvent=, which resolves it with =reflect.MethodByName=. Unknown names
 and handler errors take the crash path. The reply stays empty; the differ
 owns the rest. Heartbeats on topic =phoenix= keep their empty reply.
+*** TODO The event handling chapter                                   :stage13:
+Event handling gets its own chapter, after Page state: the click walk,
+fig:event, the event blocks moved out of JOIN, DYNAMICS, and STATE, and a
+browser spec. The spec watches the container for =phx-error=, because a
+crashed process rejoins to a clean zero and the count alone proves too
+little; seen to fail by making dispatch reject every name.
 *** TODO Flat differ, counter only
 Keep the previous tree per page here, not earlier. Compare dynamics by index and
 encode only changed slots. Strings only, no nesting.
@@ -85,8 +91,6 @@ That is wire format, and =channel= owns the wire format.
 * Requirements
 ** Live component must have a single root DOM element
 To use "c" in diff, there has to be one root because the client stamps data-phx-component on that root to locate it.
-* Babble
-** TODO babble: dynamic blocks in included chapters are never refreshed
 * Productizing
 ** TODO CI/CD
 ** TODO WithPathPrefix, so an app can be mounted under a sub-path        :pattern:
