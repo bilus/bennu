@@ -44,13 +44,62 @@ and encode only changed slots. Strings only, no nesting.
 *** DONE Page.View replaces Page.Render :stage17:
 ** TODO TodoMvc works
 *** TODO Support parameters for handlers
+Blocked on livegen5: a parameter's key is its own name, which reflection
+cannot read.
 *** TODO Support form binding
 *** TODO Support routing to nested components (WithID)
+Blocked on livegen6.
 *** TODO Support rendering dynamics in a tree
 *** TODO Support if in templates
+Blocked on livegen7.
 *** TODO Support for in templates
+Blocked on livegen7.
 ** TODO Revise the vocabulary for completeness as the library grows
 ** TODO Benchmark diffing and rendering JSON (full + diff) for a very complex page
+* Goal: livegen, the code generator
+Goal: livegen writes the tree builders, and the book stops tangling
+them.
+** DONE The command, and statics only :livegen1:
+=cmd/livegen= parses hello.templ with templ's parser and emits
+=hello_live.go=.
+** TODO templ generate leaves the build once livegen handles every template
+livegen calls templ's generator as a library, so a caller runs livegen alone.
+The build still runs =templ generate= for the templates livegen refuses, and
+both write the same bytes for the ones it accepts. The extra run goes when
+=LIVEGEN_TEMPLATES= covers them all.
+** TODO Dynamics open slots                                           :livegen2:
+A ={ expr }= becomes a slot, and the emitted builder sets it. Counter and
+thermostat follow, and their hand-written builders go. Escaping has to match
+templ's writer byte for byte, which the existing tests check.
+** TODO Attributes, and live.On folded into the statics                :livegen3:
+=phx-click={ live.On(c.Inc) }= resolves at generation time, so the name sits
+in the statics and =On= is never called on the live path. Generation fails on
+an =On= call that is not a whole attribute expression, closing the
+registry-miss hole before it can reach a request.
+** TODO The event table replaces reflection                           :livegen4:
+livegen emits the name-to-handler map for the state type, and =dispatch=
+stops using =reflect.MethodByName=. Unknown names fail at registration
+rather than at click time.
+** TODO Typed parameters for handlers                                 :livegen5:
+The state scan reads sibling Go files for handler signatures, and the emitted
+binder converts each parameter from the event payload, keyed by the
+parameter's own name. This is what reflection cannot do, and the reason the
+parameters todo waited for the generator.
+** TODO Instance identity: ctx, WithID, nested components             :livegen6:
+=live.On(lv, c.Inc)= prefixes the event name with the ctx's path, which tells
+two instances of one component apart and fixes the cross-wires bug.
+** TODO Syntax sugar for handlers and component calls            :livegen-sugar:
+Follows livegen6, because the sugar desugars into the explicit forms that stage
+writes. A private transform rewrites the parsed AST before the walk, so
+=phx-click={ c.Inc }= becomes =live.On(lv, c.Inc)= and a component call gains
+its ctx. Opting in is per file and breaks stock =templ generate=: livegen
+stamps a guard symbol into =_templ.go= that the tree builder references,
+so a stock regeneration fails to compile instead of diverging quietly. The
+editor cost is real too, since the templ language server reports diagnostics
+on every sugared expression.
+** TODO Conditionals and loops in templates                           :livegen7:
+=if= and =for= change the statics per branch, so the tree shape is decided at
+render time rather than at generation time.
 * Cleanup
 ** DONE NewConn reports a nil boot or socket as an error
 ** DONE BUG: PathValue is empty on join and reconnect
@@ -58,6 +107,8 @@ and encode only changed slots. Strings only, no nesting.
 against it and fills the values with =SetPathValue= before mount runs.
 ** TODO BUG: Events to two components with the same type on the same page will cross wires
 Because: live.On(c.Inc) has no notion of identity. It generates event name based on the method alone because it has no access to the receiver.
+livegen6 fixes it: spike12 passes a ctx to =live.On=, and its path prefixes
+the name.
 ** DONE Cover the contracts nothing checks                          :coverage:
 =component= has no test file, so stage 1's contract is unverified. =contain='s
 recover path is untested, which is the one reason that function exists.
