@@ -9,7 +9,7 @@
 ** DONE Page ids replace generated route names                         :pageid:
 ** DONE Handler returns its mux pattern with its handler :pattern:
 ** DONE Edit join chapter
-** TODO Dynamics work (flat) with events (no parameters, no nested components)
+** DONE Dynamics work (flat) with events (no parameters, no nested components)
 *** DONE Join renders through Component.Tree                          :stage1:
 After this stage a page with one dynamic slot joins over the socket and
 changes nothing in the DOM, because the client receives the dead render's own
@@ -69,6 +69,7 @@ of which exist, and =after_tangle= failed there. The example uses
 =live.NewApp()= alone; the book shows those APIs again once the code
 defines them.
 ** DONE The example compiles, hand-written until livegen                :stage18:
+** DONE Playwright smoke-tests the thermostat example
 ** TODO Nothing compiles examples/, so the example rots unnoticed
 =make check= only diffs tangled output, =go test ./...= skips the separate module,
 and =after_tangle= runs =go mod tidy=, which tolerates a missing symbol. A =go build=
