@@ -68,11 +68,13 @@ The build still runs =templ generate= for the templates livegen refuses, and
 both write the same bytes for the ones it accepts. The extra run goes when
 =LIVEGEN_TEMPLATES= covers them all.
 ** DONE Dynamics open slots                                           :livegen2:
-** TODO Attributes, and live.On folded into the statics :livegen3:
-=phx-click={ live.On(c.Inc) }= resolves at generation time, so the name sits
-in the statics and =On= is never called on the live path. Generation fails on
-an =On= call that is not a whole attribute expression, closing the
-registry-miss hole before it can reach a request.
+** DONE Attributes, and live.On go into the statics :livegen3:
+** TODO The generated file needs the template's own imports
+A template's expression may name a package the template imports, and the
+generated file has to import it too. Copying the block verbatim does not work:
+a template imports =live= for =live.On=, which livegen folds into the statics,
+so the copy would be unused and the build would fail. livegen has to keep the
+imports its emitted expressions actually name. Today no template needs one.
 ** TODO The event table replaces reflection                           :livegen4:
 livegen emits the name-to-handler map for the state type, and =dispatch=
 stops using =reflect.MethodByName=. Unknown names fail at registration
@@ -122,6 +124,9 @@ defines them.
 =make check= only diffs tangled output, =go test ./...= skips the separate module,
 and =after_tangle= runs =go mod tidy=, which tolerates a missing symbol. A =go build=
 per module in =after_tangle= would catch it at tangle time.
+** TODO examples/thermostat/livegen.go is hand-written, and its name says otherwise
+It holds the component wrapper. The generated tree is in =thermostat_live.go=.
+
 ** TODO Pin babble instead of @latest in the Makefile and Dockerfile
 ** TODO The join builds its reply payload by hand, in the live package
 =join= formats =({"rendered":%s,"liveview_version":"1.2.8"})= with =fmt.Appendf=.
