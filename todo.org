@@ -67,11 +67,8 @@ livegen calls templ's generator as a library, so a caller runs livegen alone.
 The build still runs =templ generate= for the templates livegen refuses, and
 both write the same bytes for the ones it accepts. The extra run goes when
 =LIVEGEN_TEMPLATES= covers them all.
-** TODO Dynamics open slots                                           :livegen2:
-A ={ expr }= becomes a slot, and the emitted builder sets it. Counter and
-thermostat follow, and their hand-written builders go. Escaping has to match
-templ's writer byte for byte, which the existing tests check.
-** TODO Attributes, and live.On folded into the statics                :livegen3:
+** DONE Dynamics open slots                                           :livegen2:
+** TODO Attributes, and live.On folded into the statics :livegen3:
 =phx-click={ live.On(c.Inc) }= resolves at generation time, so the name sits
 in the statics and =On= is never called on the live path. Generation fails on
 an =On= call that is not a whole attribute expression, closing the
