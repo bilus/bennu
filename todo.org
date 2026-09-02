@@ -115,14 +115,14 @@ join's page id and URL and hands it to Mount, View, and HandleEvent.
 Request leaves. =WithSession= registers the read the dead render runs.
 
 Hole: the token does not carry the session, so TestSessionReachesTheJoin
-fails at its join assertion. ctx4 closes it.
+fails at its join assertion. ctx5 closes it.
 ** DONE The join's URL is checked against the token's :ctx3:
 A mismatch crashes the join.
-** TODO The interpreter holds a context and cancels it :ctx4:
+** DONE The interpreter holds a context and cancels it :ctx4:
 =New= creates it; =crash= and a new =Close= cancel it; the join builds the =Ctx=
 over it, so a handler can stop I/O when the process ends. =native= closes the
 interpreter on =phx_leave= and on socket close.
-** TODO The session chapter :ctx5:
+** DONE The session chapter :ctx5:
 =SESSION.org=, included after Page state, absorbs the token code from the
 dead render chapter, =joinClaims= from the join chapter, =Option= with
 =WithSession=, =readSession=, and the session test, and adds the transport:
