@@ -123,14 +123,14 @@ A mismatch crashes the join.
 over it, so a handler can stop I/O when the process ends. =native= closes the
 interpreter on =phx_leave= and on socket close.
 ** DONE The session chapter :ctx5:
-=SESSION.org=, included after Page state, absorbs the token code from the
-dead render chapter, =joinClaims= from the join chapter, =Option= with
-=WithSession=, =readSession=, and the session test, and adds the transport:
-the claims and =message.Join= carry the session, and the interpreter builds
-the =Ctx= with it. That closes ctx2's hole. The moves are section-scale, so
-each moved block is badged at both sites. Outline: why a session; the token;
-the dead render's side; the join's side; the tests and the thermostat's user
-routes, which stay in the welcome chapter.
+** DONE Handlers take lv :ctx6:
+A handler is =func (c *T) Name(lv live.Ctx)=. =dispatch= checks that shape and
+passes the join's =lv=, so a handler blocked in I/O stops when the process's
+context ends.
+** TODO Views and templates take lv :ctx7:
+=Handler= takes =page func(lv Ctx, *T) Component=, templates declare =lv
+live.Ctx= first, and livegen emits the tree function with the template's own
+parameters and no separate context.
 * Cleanup
 ** DONE NewConn reports a nil boot or socket as an error
 ** DONE BUG: PathValue is empty on join and reconnect
@@ -159,6 +159,10 @@ per module in =after_tangle= would catch it at tangle time.
 ** TODO examples/thermostat/livegen.go is hand-written, and its name says otherwise
 It holds the component wrapper. The generated tree is in =thermostat_live.go=.
 
+** DONE Tests through the public API, and the Go rules :gorules1:
+Every test is in a =_test= package, except the two =package main= directories,
+which no external package can import. =native.Boot= is =BootFn=, and
+=signSession='s discarded error carries its reason.
 ** TODO Pin babble instead of @latest in the Makefile and Dockerfile
 ** TODO The join builds its reply payload by hand, in the live package
 =join= formats =({"rendered":%s,"liveview_version":"1.2.8"})= with =fmt.Appendf=.
