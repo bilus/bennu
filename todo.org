@@ -66,7 +66,9 @@ them.
 livegen calls templ's generator as a library, so a caller runs livegen alone.
 The build still runs =templ generate= for the templates livegen refuses, and
 both write the same bytes for the ones it accepts. The extra run goes when
-=LIVEGEN_TEMPLATES= covers them all.
+=LIVEGEN_TEMPLATES= covers them all. Rather than a list, livegen should walk a
+directory for every =.templ= file, as =templ generate= does by default from the
+working directory, so the list goes with the extra run.
 ** DONE Dynamics open slots                                           :livegen2:
 ** DONE Attributes, and live.On go into the statics :livegen3:
 ** TODO The generated file needs the template's own imports
@@ -84,6 +86,8 @@ The state scan reads sibling Go files for handler signatures, and the emitted
 binder converts each parameter from the event payload, keyed by the
 parameter's own name. This is what reflection cannot do, and the reason the
 parameters todo waited for the generator.
+** TODO Support attributes that are arbitrary expressions
+live.On remains a special case for resolving at compile time.
 ** TODO Instance identity: ctx, WithID, nested components             :livegen6:
 =live.On(lv, c.Inc)= prefixes the event name with the ctx's path, which tells
 two instances of one component apart and fixes the cross-wires bug.
@@ -99,6 +103,34 @@ on every sugared expression.
 ** TODO Conditionals and loops in templates                           :livegen7:
 =if= and =for= change the statics per branch, so the tree shape is decided at
 render time rather than at generation time.
+* Goal: Ctx reaches every page callback
+** DONE Component folds into live, and View returns the tree :ctx1:
+The interpreter cannot name a type in =live= without an import cycle, and
+the tree is all it took from a component, so =Page.View= returns the tree
+and =Component= moves into =live= as the only package left naming it.
+** DONE Ctx moves to the interpreter, which builds it :ctx2:
+=interpreter.Ctx= holds the context, the URL, the path values, and the
+session, and =live.Ctx= aliases it. The interpreter builds one from the
+join's page id and URL and hands it to Mount, View, and HandleEvent.
+Request leaves. =WithSession= registers the read the dead render runs.
+
+Hole: the token does not carry the session, so TestSessionReachesTheJoin
+fails at its join assertion. ctx4 closes it.
+** DONE The join's URL is checked against the token's :ctx3:
+A mismatch crashes the join.
+** TODO The interpreter holds a context and cancels it :ctx4:
+=New= creates it; =crash= and a new =Close= cancel it; the join builds the =Ctx=
+over it, so a handler can stop I/O when the process ends. =native= closes the
+interpreter on =phx_leave= and on socket close.
+** TODO The session chapter :ctx5:
+=SESSION.org=, included after Page state, absorbs the token code from the
+dead render chapter, =joinClaims= from the join chapter, =Option= with
+=WithSession=, =readSession=, and the session test, and adds the transport:
+the claims and =message.Join= carry the session, and the interpreter builds
+the =Ctx= with it. That closes ctx2's hole. The moves are section-scale, so
+each moved block is badged at both sites. Outline: why a session; the token;
+the dead render's side; the join's side; the tests and the thermostat's user
+routes, which stay in the welcome chapter.
 * Cleanup
 ** DONE NewConn reports a nil boot or socket as an error
 ** DONE BUG: PathValue is empty on join and reconnect
@@ -145,6 +177,8 @@ That is wire format, and =channel= owns the wire format.
 To use "c" in diff, there has to be one root because the client stamps data-phx-component on that root to locate it.
 * Productizing
 ** TODO CI/CD
+** TODO Do we want to encrypt session token? How does Phoenix do it?
+While session token remains unencrypted, you cannot put secrets into it. We could encrypt just session, assuming the client never uses it. This would void the warning for WithSession about not putting secrets there.
 ** TODO WithPathPrefix, so an app can be mounted under a sub-path        :pattern:
 =live.NewApp(live.WithPathPrefix("/app"))=, after which =app.Handler("/hello", ...)=
 returns the pattern =GET /app/hello=, and =Assets= and =Socket= return =/app/assets/=
