@@ -71,7 +71,7 @@ directory for every =.templ= file, as =templ generate= does by default from the
 working directory, so the list goes with the extra run.
 ** DONE Dynamics open slots                                           :livegen2:
 ** DONE Attributes, and live.On go into the statics :livegen3:
-** TODO The generated file needs the template's own imports
+** DONE The generated file needs the template's own imports
 A template's expression may name a package the template imports, and the
 generated file has to import it too. Copying the block verbatim does not work:
 a template imports =live= for =live.On=, which livegen folds into the statics,
@@ -127,7 +127,7 @@ interpreter on =phx_leave= and on socket close.
 A handler is =func (c *T) Name(lv live.Ctx)=. =dispatch= checks that shape and
 passes the join's =lv=, so a handler blocked in I/O stops when the process's
 context ends.
-** TODO Views and templates take lv :ctx7:
+** DONE Views and templates take lv :ctx7:
 =Handler= takes =page func(lv Ctx, *T) Component=, templates declare =lv
 live.Ctx= first, and livegen emits the tree function with the template's own
 parameters and no separate context.
@@ -152,6 +152,8 @@ of which exist, and =after_tangle= failed there. The example uses
 defines them.
 ** DONE The example compiles, hand-written until livegen                :stage18:
 ** DONE Playwright smoke-tests the thermostat example
+** TODO NewApp has no Options.
+** TODO Add WithMiddleware option (argument is var arg)
 ** TODO Nothing compiles examples/, so the example rots unnoticed
 =make check= only diffs tangled output, =go test ./...= skips the separate module,
 and =after_tangle= runs =go mod tidy=, which tolerates a missing symbol. A =go build=
@@ -163,6 +165,17 @@ It holds the component wrapper. The generated tree is in =thermostat_live.go=.
 Every test is in a =_test= package, except the two =package main= directories,
 which no external package can import. =native.Boot= is =BootFn=, and
 =signSession='s discarded error carries its reason.
+** DONE The token package, and the two tokens named as Phoenix names them :token1:
+=token.Signer= signs any JSON payload in =Phoenix.Token='s three-part form,
+with a signed-at envelope and a two-week maximum age. =sessionClaims= is
+=sessionToken=, =staticToken= is a struct signed into =data-phx-static=, and
+the join verifies both.
+** TODO CSRF on the socket
+Nothing here rides on cookies, so a cross-site socket arrives with no session
+to hijack, and gorilla's default origin check refuses a foreign Origin header.
+Phoenix also checks a =_csrf_token= connect parameter against the cookie
+session at the upgrade. Decide whether the book needs the parameter once
+cookies carry anything, and state the origin check in the join chapter.
 ** TODO Pin babble instead of @latest in the Makefile and Dockerfile
 ** TODO The join builds its reply payload by hand, in the live package
 =join= formats =({"rendered":%s,"liveview_version":"1.2.8"})= with =fmt.Appendf=.
@@ -181,6 +194,7 @@ That is wire format, and =channel= owns the wire format.
 To use "c" in diff, there has to be one root because the client stamps data-phx-component on that root to locate it.
 * Productizing
 ** TODO CI/CD
+** TODO Show how to use database and pass it to mount
 ** TODO Do we want to encrypt session token? How does Phoenix do it?
 While session token remains unencrypted, you cannot put secrets into it. We could encrypt just session, assuming the client never uses it. This would void the warning for WithSession about not putting secrets there.
 ** TODO WithPathPrefix, so an app can be mounted under a sub-path        :pattern:
