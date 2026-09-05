@@ -88,8 +88,9 @@ parameter's own name. This is what reflection cannot do, and the reason the
 parameters todo waited for the generator.
 ** TODO Support attributes that are arbitrary expressions
 live.On remains a special case for resolving at compile time.
-** TODO Void elements render without a closing tag
-The markup parser writes =</br>= and =</input>= where templ's render writes nothing.
+** DONE Void elements render without a closing tag                       :void1:
+The parser asks templ's =IsVoidElement= rather than looking for a slash in the
+source: =<div/>= renders as =<div></div>=, and =<br>= renders like =<br/>=.
 ** TODO Instance identity: ctx, WithID, nested components :livegen6:
 =live.On(lv, c.Inc)= prefixes the event name with the ctx's path, which tells
 two instances of one component apart and fixes the cross-wires bug.
