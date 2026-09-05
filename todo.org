@@ -77,7 +77,7 @@ generated file has to import it too. Copying the block verbatim does not work:
 a template imports =live= for =live.On=, which livegen folds into the statics,
 so the copy would be unused and the build would fail. livegen has to keep the
 imports its emitted expressions actually name. Today no template needs one.
-** TODO The event table replaces reflection                           :livegen4:
+** DONE The event table replaces reflection                           :livegen4:
 livegen emits the name-to-handler map for the state type, and =dispatch=
 stops using =reflect.MethodByName=. Unknown names fail at registration
 rather than at click time.
@@ -88,7 +88,9 @@ parameter's own name. This is what reflection cannot do, and the reason the
 parameters todo waited for the generator.
 ** TODO Support attributes that are arbitrary expressions
 live.On remains a special case for resolving at compile time.
-** TODO Instance identity: ctx, WithID, nested components             :livegen6:
+** TODO Void elements render without a closing tag
+The markup parser writes =</br>= and =</input>= where templ's render writes nothing.
+** TODO Instance identity: ctx, WithID, nested components :livegen6:
 =live.On(lv, c.Inc)= prefixes the event name with the ctx's path, which tells
 two instances of one component apart and fixes the cross-wires bug.
 ** TODO Syntax sugar for handlers and component calls            :livegen-sugar:
