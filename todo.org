@@ -44,8 +44,9 @@ and encode only changed slots. Strings only, no nesting.
 *** DONE Page.View replaces Page.Render :stage17:
 ** TODO TodoMvc works
 *** TODO Support parameters for handlers
-Blocked on livegen5: a parameter's key is its own name, which reflection
-cannot read.
+Constant values work since livegen5. TodoMVC needs the dynamic ones,
+livegen5b.
+*** TODO stateMethods -> rename to handlerMethods and only accept ones with Ctx
 *** TODO Support form binding
 *** TODO Support routing to nested components (WithID)
 Blocked on livegen6.
@@ -72,20 +73,25 @@ working directory, so the list goes with the extra run.
 ** DONE Dynamics open slots                                           :livegen2:
 ** DONE Attributes, and live.On go into the statics :livegen3:
 ** DONE The generated file needs the template's own imports
-A template's expression may name a package the template imports, and the
-generated file has to import it too. Copying the block verbatim does not work:
-a template imports =live= for =live.On=, which livegen folds into the statics,
-so the copy would be unused and the build would fail. livegen has to keep the
-imports its emitted expressions actually name. Today no template needs one.
-** DONE The event table replaces reflection                           :livegen4:
+** DONE The event table replaces reflection :livegen4:
 livegen emits the name-to-handler map for the state type, and =dispatch=
-stops using =reflect.MethodByName=. Unknown names fail at registration
-rather than at click time.
-** TODO Typed parameters for handlers                                 :livegen5:
-The state scan reads sibling Go files for handler signatures, and the emitted
-binder converts each parameter from the event payload, keyed by the
-parameter's own name. This is what reflection cannot do, and the reason the
-parameters todo waited for the generator.
+stops using =reflect.MethodByName=.
+** DONE Typed parameters for handlers :livegen5:
+A handler takes scalar parameters after lv, bound from phx-value
+attributes.
+** DONE The scan's types, and sites :sites1:
+** DONE The event table is a dispatch table                             :dispatch1:
+** DONE Move Go lsp-like code to gosrc
+** TODO Check the book for vocabulary consistency :vocab1:
+HTML consists of elements and attributes, never nodes or fields; a node is
+the parser's syntax tree only. Decided: a signature declares parameters and
+a call passes arguments, as the Go spec has it ("Passing arguments to ...
+parameters"); the book says which it means each time.
+** TODO Dynamic phx-value expressions :livegen5b:
+A =phx-value= attribute whose value is an expression becomes a slot wrapped in
+a =live.Arg[T]= witness for the parameter's type, so a mismatch fails to
+compile, with a line directive mapping the error to the template. Waits for
+loops, where dynamic values matter.
 ** TODO Support attributes that are arbitrary expressions
 live.On remains a special case for resolving at compile time.
 ** DONE Void elements render without a closing tag                       :void1:
