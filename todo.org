@@ -43,9 +43,8 @@ and encode only changed slots. Strings only, no nesting.
 *** DONE The event reply holds the diff                               :stage16:
 *** DONE Page.View replaces Page.Render :stage17:
 ** TODO TodoMvc works
-*** TODO Support parameters for handlers
-Constant values work since livegen5. TodoMVC needs the dynamic ones,
-livegen5b.
+*** DONE Support parameters for handlers
+Constant values work since livegen5, and expressions since livegen5b.
 *** TODO stateMethods -> rename to handlerMethods and only accept ones with Ctx
 *** TODO Support form binding
 *** TODO Support routing to nested components (WithID)
@@ -82,21 +81,19 @@ attributes.
 ** DONE The scan's types, and sites :sites1:
 ** DONE The event table is a dispatch table                             :dispatch1:
 ** DONE Move Go lsp-like code to gosrc
+** DONE Void elements render without a closing tag                       :void1:
+The parser asks templ's =IsVoidElement= rather than looking for a slash in the
+source: =<div/>= renders as =<div></div>=, and =<br>= renders like =<br/>=.
+** DONE Dynamic phx-value expressions :livegen5b:
+An expression =phx-value= attrib \Rightarrow slot wrapped in a =live.Arg[T]= witness \Rightarrow a
+mismatch fails to compile.
+** TODO Support attributes that are arbitrary expressions
+live.On remains a special case for resolving at compile time.
 ** TODO Check the book for vocabulary consistency :vocab1:
 HTML consists of elements and attributes, never nodes or fields; a node is
 the parser's syntax tree only. Decided: a signature declares parameters and
 a call passes arguments, as the Go spec has it ("Passing arguments to ...
 parameters"); the book says which it means each time.
-** TODO Dynamic phx-value expressions :livegen5b:
-A =phx-value= attribute whose value is an expression becomes a slot wrapped in
-a =live.Arg[T]= witness for the parameter's type, so a mismatch fails to
-compile, with a line directive mapping the error to the template. Waits for
-loops, where dynamic values matter.
-** TODO Support attributes that are arbitrary expressions
-live.On remains a special case for resolving at compile time.
-** DONE Void elements render without a closing tag                       :void1:
-The parser asks templ's =IsVoidElement= rather than looking for a slash in the
-source: =<div/>= renders as =<div></div>=, and =<br>= renders like =<br/>=.
 ** TODO Instance identity: ctx, WithID, nested components :livegen6:
 =live.On(lv, c.Inc)= prefixes the event name with the ctx's path, which tells
 two instances of one component apart and fixes the cross-wires bug.

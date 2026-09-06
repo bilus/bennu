@@ -86,3 +86,8 @@ func Param[T Bindable](e Event, name string) (T, error) {
 	}
 	return v, nil
 }
+
+// Arg is the compile-time witness of a phx-value expression type; livegen wraps
+// the expression in Arg for the parameter's type, in the tree rendering
+// function, so an expression of another type is a compile error.
+func Arg[T Bindable](v T) T { return v }

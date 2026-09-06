@@ -232,6 +232,13 @@ all, a page nobody ran livegen over.
 it once per parameter, with the parameter's own name, and returns its error,
 which crashes the process, since no template writes a value of another type.
 
+=Arg= is =Param='s counterpart at a call site inside a =phx-value= attribute whose
+value is an expression. It returns its argument unchanged and acts as a type
+witness: livegen wraps the expression in =Arg= for the parameter's type, so an
+expression of another type is a compile error, reported at the template's line
+(see [[file:GENERATION.org::#handler-parameters][Event handler parameters]]). The tree rendering function formats the value
+the way it formats every slot, and =Param= reads it back.
+
 =Ctx= contains =context.Context=, canceled when the live page's process ends.
 
 #+name: live-dispatch
@@ -283,21 +290,26 @@ func Param[T Bindable](e Event, name string) (T, error) {
 	var err error
 	switch p := any(&v).(type) {
 	case *string:
-		*p = s
+		,*p = s
 	case *int:
-		*p, err = strconv.Atoi(s)
+		,*p, err = strconv.Atoi(s)
 	case *int64:
-		*p, err = strconv.ParseInt(s, 10, 64)
+		,*p, err = strconv.ParseInt(s, 10, 64)
 	case *float64:
-		*p, err = strconv.ParseFloat(s, 64)
+		,*p, err = strconv.ParseFloat(s, 64)
 	case *bool:
-		*p, err = strconv.ParseBool(s)
+		,*p, err = strconv.ParseBool(s)
 	}
 	if err != nil {
 		return v, fmt.Errorf("live: event %s: %s: %w", e.Name, name, err)
 	}
 	return v, nil
 }
+
+// Arg is the compile-time witness of a phx-value expression type; livegen wraps
+// the expression in Arg for the parameter's type, in the tree rendering
+// function, so an expression of another type is a compile error.
+func Arg[T Bindable](v T) T { return v }
 #+end_src
 
 #+begin_src go :tangle live/join_test.go :exports none
@@ -512,6 +524,47 @@ func TestAValueThatDoesNotBindCrashes(t *testing.T) {
 	if got := replyEvent(t, conn); got != `"phx_error"` {
 		t.Fatalf("a value that does not bind answered %s, want phx_error", got)
 	}
+}
+#+end_src
+
+#+begin_src go :tangle live/event_test.go :exports none
+package live_test
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/bilus/live-templ/interpreter"
+	"github.com/bilus/live-templ/live"
+)
+#+end_src
+
+TestParamReadsWhatTheTreeRenders checks each bindable type survives the round
+trip: formatted the way the tree formats a slot, sent back by the client as a
+string, and read by =Param=.
+
+#+name: TestParamReadsWhatTheTreeRenders
+#+begin_src go :tangle live/event_test.go :comments org
+// roundTrip formats v the way the tree formats a slot, and reads it back
+// as T, the way a dispatch table entry reads a value.
+func roundTrip[T live.Bindable](t *testing.T, v T) {
+	t.Helper()
+	e := interpreter.NewEvent("Set", map[string]string{"v": fmt.Sprint(live.Arg(v))})
+	got, err := live.Param[T](e, "v")
+	if err != nil {
+		t.Fatalf("Param[%T] of %v: %v", v, v, err)
+	}
+	if got != v {
+		t.Fatalf("Param[%T] read %v, want %v", v, got, v)
+	}
+}
+
+func TestParamReadsWhatTheTreeRenders(t *testing.T) {
+	roundTrip(t, "a b")
+	roundTrip(t, -3)
+	roundTrip(t, int64(1)<<40)
+	roundTrip(t, 0.25)
+	roundTrip(t, true)
 }
 #+end_src
 

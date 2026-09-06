@@ -4,17 +4,43 @@ package generator
 
 import (
 	"fmt"
-	goast "go/ast"
-	goparser "go/parser"
+	"strings"
+
+	"github.com/bilus/live-templ/gosrc"
 )
 
 // sourceElement is an element with live.On calls, the element the browser
 // events come from.
 type sourceElement struct {
 	name    string
-	values  map[string]string
+	values  map[string]phxValue
 	targets []handlerRef
 }
+
+// newSourceElement is a source element without values or targets yet.
+func newSourceElement(name string) sourceElement {
+	return sourceElement{name: name, values: map[string]phxValue{}}
+}
+
+// phxValue is a phx-value attribute's value: a literal, or an expression
+// and the index of its slot.
+type phxValue struct {
+	literal string
+	expr    string
+	slot    int
+}
+
+// phxLiteral is a value written as text.
+func phxLiteral(text string) phxValue { return phxValue{literal: text} }
+
+// phxExpression is a value written as an expression, which fills the slot
+// at index.
+func phxExpression(expr string, index int) phxValue {
+	return phxValue{expr: expr, slot: index}
+}
+
+// dynamic reports whether the value is an expression.
+func (v phxValue) dynamic() bool { return v.expr != "" }
 
 // handlerRef is a live.On call's argument taken apart: the receiver it
 // is called on, and the method it names.
@@ -25,25 +51,13 @@ type handlerRef struct{ receiver, method string }
 // expression is an error, and the argument has to be a method of one of
 // the template's parameters, named directly.
 func handlerRefOf(expr string) (handlerRef, error) {
-	parsed, err := goparser.ParseExpr(expr)
-	if err != nil {
-		return handlerRef{}, fmt.Errorf("%s: %w", expr, err)
-	}
-	call, ok := parsed.(*goast.CallExpr)
-	if !ok || len(call.Args) != 1 {
+	call, err := gosrc.ParseCall(expr)
+	if err != nil || !strings.HasSuffix(call.Fun, ".On") || len(call.Args) != 1 {
 		return handlerRef{}, fmt.Errorf("%s: want a live.On call", expr)
 	}
-	fn, ok := call.Fun.(*goast.SelectorExpr)
-	if !ok || fn.Sel.Name != "On" {
-		return handlerRef{}, fmt.Errorf("%s: want a live.On call", expr)
-	}
-	handler, ok := call.Args[0].(*goast.SelectorExpr)
-	if !ok {
+	sel, err := gosrc.ParseSelector(call.Args[0])
+	if err != nil || len(sel.Path) != 1 {
 		return handlerRef{}, fmt.Errorf("%s: want a method of the template's state", expr)
 	}
-	receiver, ok := handler.X.(*goast.Ident)
-	if !ok {
-		return handlerRef{}, fmt.Errorf("%s: want a method of the template's state", expr)
-	}
-	return handlerRef{receiver: receiver.Name, method: handler.Sel.Name}, nil
+	return handlerRef{receiver: sel.Path[0], method: sel.Sel}, nil
 }
