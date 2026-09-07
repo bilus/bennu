@@ -87,8 +87,12 @@ source: =<div/>= renders as =<div></div>=, and =<br>= renders like =<br/>=.
 ** DONE Dynamic phx-value expressions :livegen5b:
 An expression =phx-value= attrib \Rightarrow slot wrapped in a =live.Arg[T]= witness \Rightarrow a
 mismatch fails to compile.
-** TODO Support attributes that are arbitrary expressions
-live.On remains a special case for resolving at compile time.
+** DONE Support attributes that are arbitrary expressions
+live.On remains a special case for resolving at compile time. Done: an
+expression attribute is a text slot inside the quotes, a URL attribute on a
+link, form or object goes through =live.URL= to match templ's sanitizer, and
+=checked?={ x }= is a =tree.If= slot. Script, style, spread and conditional
+attributes are listed under Productizing.
 ** TODO Check the book for vocabulary consistency :vocab1:
 HTML consists of elements and attributes, never nodes or fields; a node is
 the parser's syntax tree only. Decided: a signature declares parameters and
