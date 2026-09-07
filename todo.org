@@ -224,3 +224,16 @@ two machines behind a load balancer reject each other's tokens.
   default, streaming is opt-in through WithStreaming.
 ** TODO Write the guides listed in GUIDES_TOC, or drop the list
 ** TODO "Desugaring" chapter, incl. an example without sugar and an explanation how it works
+** TODO Script attributes with an expression
+templ renders =onclick={ expr }= and =hx-on:*= from a =templ.ComponentScript=,
+writing its =Call= unescaped. The tree needs the same, a raw slot from the
+script's call, before livegen accepts them.
+** TODO The style attribute with an expression
+templ sanitizes =style={ expr }= through its own rules for style values, which
+the tree has to match byte for byte. Rejected until it does.
+** TODO Spread attributes
+={ attrs... }= writes a =templ.Attributes= map at render time, so the statics
+cannot hold the keys. Needs a slot that renders a whole attribute list.
+** TODO Conditional attributes
+=if cond { class="x" }= inside an element switches statics on a condition, the
+same problem as =if= in the body, so it waits for livegen7.
