@@ -101,6 +101,11 @@ parameters"); the book says which it means each time.
 ** TODO Instance identity: ctx, WithID, nested components :livegen6:
 =live.On(lv, c.Inc)= prefixes the event name with the ctx's path, which tells
 two instances of one component apart and fixes the cross-wires bug.
+*** DONE A tree fills a slot of another tree, and the diff nests
+A nested tree keeps its statics inline. The shared "p" table can come with
+keyed rows.
+*** TODO Ctx identity: WithID, live.On(lv, m), and dispatch walks the path
+*** TODO Component calls in templates, and a board example with two counters
 ** TODO Syntax sugar for handlers and component calls            :livegen-sugar:
 Follows livegen6, because the sugar desugars into the explicit forms that stage
 writes. A private transform rewrites the parsed AST before the walk, so
@@ -241,3 +246,8 @@ cannot hold the keys. Needs a slot that renders a whole attribute list.
 ** TODO Conditional attributes
 =if cond { class="x" }= inside an element switches statics on a condition, the
 same problem as =if= in the body, so it waits for livegen7.
+** TODO Dyn writes to an io.Writer, so each byte of a page is written once
+=HTML= returns a string, so a tree in a slot builds its markup and then its
+parent copies it, once per level of nesting, and =wire= takes a
+=bytes.Buffer=. Both should take an =io.Writer=, so a marshaler makes one pass
+over the tree and writes each byte once.

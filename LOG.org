@@ -131,3 +131,8 @@
 - Extracted converting strings into primitive types into a =read= package.
 - *Support for arbitrary expression in attributes.*
   - Decided to reject script, style, spread and conditional attributes for now.
+
+* 2026-09-08
+- *A tree fills a slot of another tree, and the diff nests (livegen6, first of three steps).*
+  - Decided to keep a nested tree's statics inline, without the shared "p" table, until keyed rows need it.
+  - Decided that each kind of slot value writes its own wire form and diffs itself, as =wire= and =compare= methods.
