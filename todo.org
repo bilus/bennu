@@ -107,8 +107,7 @@ keyed rows.
 *** DONE Ctx identity: WithID, live.On(lv, m).
 The event name is a slot, =Left:Inc= for a nested instance, and =dispatch= walks
 the ids through =Child=, which the next step generates.
-*** TODO Component calls in templates
-A board example with two counters.
+*** TODO Component calls in templates, and a board example with two counters
 ** TODO Syntax sugar for handlers and component calls            :livegen-sugar:
 Follows livegen6, because the sugar desugars into the explicit forms that stage
 writes. A private transform rewrites the parsed AST before the walk, so
