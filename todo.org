@@ -104,7 +104,9 @@ two instances of one component apart and fixes the cross-wires bug.
 *** DONE A tree fills a slot of another tree, and the diff nests
 A nested tree keeps its statics inline. The shared "p" table can come with
 keyed rows.
-*** TODO Ctx identity: WithID, live.On(lv, m), and dispatch walks the path
+*** DONE Ctx identity: WithID, live.On(lv, m), and dispatch walks the ids
+The event name is a slot, =Left:Inc= for a nested instance, and =dispatch= walks
+the ids through =Child=, which the next step generates.
 *** TODO Component calls in templates, and a board example with two counters
 ** TODO Syntax sugar for handlers and component calls            :livegen-sugar:
 Follows livegen6, because the sugar desugars into the explicit forms that stage

@@ -136,3 +136,9 @@
 - *A tree fills a slot of another tree, and the diff nests (livegen6, first of three steps).*
   - Decided to keep a nested tree's statics inline, without the shared "p" table, until keyed rows need it.
   - Decided that each kind of slot value writes its own wire form and diffs itself, as =wire= and =compare= methods.
+
+* 2026-09-09
+- *An event name carries the instance's id, and dispatch walks to the instance (livegen6, second step).*
+  - Decided that =live.On= takes the ctx, and the ctx's id is the ids given by =WithID=, joined by slashes.
+  - Decided that the event name is a slot, since the id is a render-time value.
+  - Decided that dispatch walks the ids through a generated =Child= method, so a table holds bare names and belongs to one type.
