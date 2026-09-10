@@ -1,5 +1,5 @@
 * Refactoring plan
-** TODO Review current changes and merge them
+** DONE Review current changes and merge them
 ** TODO The interpreter owns its crashes: a net in Handle, and native's handle goes
 =native.handle= recovers a panic that escapes =Interpreter.Handle= and builds a
 =phx_error= frame of its own, without the join ref and without ending the
@@ -11,7 +11,6 @@ chapter's =Handle= prose gains a sentence on the net.
 ** TODO Tree should not know anything about wire format. Use switch or visitor pattern.
 Tree is a render tree, has methods for walking it etc.
 ** TODO Same about diff
-** TODO Token is perfect ?
 
 * Goal: TodoMVC
 ** DONE Dead render: spec first, then the minimal handler
