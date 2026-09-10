@@ -1,4 +1,4 @@
-* Refactoring plan
+* DONE Refactoring
 ** DONE Review current changes and merge them
 ** DONE The interpreter owns its crashes: a net in Handle, and native's handle goes
 =native.handle= recovers a panic that escapes =Interpreter.Handle= and builds a
@@ -8,9 +8,9 @@ recovers around its switch and calls =crash= with the topic it remembers from
 the join, =guard= stays for the join and event labels, and =startTopic= calls
 =Handle= directly. The state chapter loses the =handle= block, and the events
 chapter's =Handle= prose gains a sentence on the net.
-** TODO Tree should not know anything about wire format. Use switch or visitor pattern.
+** DONE Tree should not know anything about wire format. Use switch or visitor pattern.
 Tree is a render tree, has methods for walking it etc.
-** TODO Same about diff
+** DONE Same about diff
 
 * Goal: TodoMVC
 ** DONE Dead render: spec first, then the minimal handler
@@ -213,7 +213,7 @@ cookies carry anything, and state the origin check in the join chapter.
 ** TODO Pin babble instead of @latest in the Makefile and Dockerfile
 ** TODO The join builds its reply payload by hand, in the live package
 =join= formats =({"rendered":%s,"liveview_version":"1.2.8"})= with =fmt.Appendf=.
-That is wire format, and =channel= owns the wire format.
+That is wire format, and =wire= owns it.
 
 ** TODO liveview_version is hard-coded in the join reply and repeated across the book
   The socket writes "1.2.8" into every reply as a string literal. The same
