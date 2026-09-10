@@ -1,3 +1,18 @@
+* Refactoring plan
+** TODO Review current changes and merge them
+** TODO The interpreter owns its crashes: a net in Handle, and native's handle goes
+=native.handle= recovers a panic that escapes =Interpreter.Handle= and builds a
+=phx_error= frame of its own, without the join ref and without ending the
+process, so the next message runs on a half-updated state. Instead =Handle=
+recovers around its switch and calls =crash= with the topic it remembers from
+the join, =guard= stays for the join and event labels, and =startTopic= calls
+=Handle= directly. The state chapter loses the =handle= block, and the events
+chapter's =Handle= prose gains a sentence on the net.
+** TODO Tree should not know anything about wire format. Use switch or visitor pattern.
+Tree is a render tree, has methods for walking it etc.
+** TODO Same about diff
+** TODO Token is perfect ?
+
 * Goal: TodoMVC
 ** DONE Dead render: spec first, then the minimal handler
 ** DONE Table-driven test for the pre-1.27 Handler argument checks
@@ -47,8 +62,8 @@ and encode only changed slots. Strings only, no nesting.
 Constant values work since livegen5, and expressions since livegen5b.
 *** TODO stateMethods -> rename to handlerMethods and only accept ones with Ctx
 *** TODO Support form binding
-*** TODO Support routing to nested components (WithID)
-Blocked on livegen6.
+*** DONE Support routing to nested components (WithID)
+Done with livegen6.
 *** TODO Support rendering dynamics in a tree
 *** TODO Support if in templates
 Blocked on livegen7.
@@ -98,7 +113,7 @@ HTML consists of elements and attributes, never nodes or fields; a node is
 the parser's syntax tree only. Decided: a signature declares parameters and
 a call passes arguments, as the Go spec has it ("Passing arguments to ...
 parameters"); the book says which it means each time.
-** TODO Instance identity: ctx, WithID, nested components :livegen6:
+** DONE Instance identity: ctx, WithID, nested components :livegen6:
 =live.On(lv, c.Inc)= prefixes the event name with the ctx's path, which tells
 two instances of one component apart and fixes the cross-wires bug.
 *** DONE Nested rendering tree difs
@@ -107,7 +122,10 @@ keyed rows.
 *** DONE Ctx identity: WithID, live.On(lv, m).
 The event name is a slot, =Left:Inc= for a nested instance, and =dispatch= walks
 the ids through =Child=, which the next step generates.
-*** TODO Component calls in templates, and a board example with two counters
+*** DONE Component calls in templates, and a board example with two counters
+=@cellPanel(lv.WithID("Left"), &b.Left)= nests the cell's tree, and the board's
+state gains =Child=, which the dispatch walk calls. The id is a literal until
+livegen7 brings keyed loops.
 ** TODO Syntax sugar for handlers and component calls            :livegen-sugar:
 Follows livegen6, because the sugar desugars into the explicit forms that stage
 writes. A private transform rewrites the parsed AST before the walk, so
@@ -153,10 +171,10 @@ parameters and no separate context.
 ** DONE BUG: PathValue is empty on join and reconnect
 =livePage= keeps its registered pattern, and =Mount= walks the token URL
 against it and fills the values with =SetPathValue= before mount runs.
-** TODO BUG: Events to two components with the same type on the same page will cross wires
-Because: live.On(c.Inc) has no notion of identity. It generates event name based on the method alone because it has no access to the receiver.
-livegen6 fixes it: spike12 passes a ctx to =live.On=, and its path prefixes
-the name.
+** DONE BUG: Events to two components with the same type on the same page will cross wires
+Because: live.On(c.Inc) had no notion of identity. It generated the event name
+from the method alone, since it had no access to the receiver. livegen6 fixed
+it: =live.On= takes the ctx, and the instance's id prefixes the name.
 ** DONE Cover the contracts nothing checks                          :coverage:
 =component= has no test file, so stage 1's contract is unverified. =contain='s
 recover path is untested, which is the one reason that function exists.
@@ -248,6 +266,11 @@ cannot hold the keys. Needs a slot that renders a whole attribute list.
 ** TODO Conditional attributes
 =if cond { class="x" }= inside an element switches statics on a condition, the
 same problem as =if= in the body, so it waits for livegen7.
+** TODO Inline dispatch across packages whose source is reachable
+livegen inlines a nested instance's handlers into the page's table only for
+templates in the same package, from the .templ files beside the page's. A
+callee in another package could be read the same way when its source is on
+disk. Until then livegen rejects a call of another package's template.
 ** TODO Dyn writes to an io.Writer, so each byte of a page is written once
 =HTML= returns a string, so a tree in a slot builds its markup and then its
 parent copies it, once per level of nesting, and =wire= takes a
