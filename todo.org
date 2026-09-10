@@ -1,6 +1,6 @@
 * Refactoring plan
 ** DONE Review current changes and merge them
-** TODO The interpreter owns its crashes: a net in Handle, and native's handle goes
+** DONE The interpreter owns its crashes: a net in Handle, and native's handle goes
 =native.handle= recovers a panic that escapes =Interpreter.Handle= and builds a
 =phx_error= frame of its own, without the join ref and without ending the
 process, so the next message runs on a half-updated state. Instead =Handle=
