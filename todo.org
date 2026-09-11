@@ -59,7 +59,6 @@ and encode only changed slots. Strings only, no nesting.
 ** TODO TodoMvc works
 *** DONE Support parameters for handlers
 Constant values work since livegen5, and expressions since livegen5b.
-*** TODO stateMethods -> rename to handlerMethods and only accept ones with Ctx
 *** TODO Support form binding
 *** DONE Support routing to nested components (WithID)
 Done with livegen6.
@@ -107,7 +106,7 @@ expression attribute is a text slot inside the quotes, a URL attribute on a
 link, form or object goes through =live.URL= to match templ's sanitizer, and
 =checked?={ x }= is a =tree.If= slot. Script, style, spread and conditional
 attributes are listed under Productizing.
-** TODO Check the book for vocabulary consistency :vocab1:
+** DONE Check the book for vocabulary consistency :vocab1:
 HTML consists of elements and attributes, never nodes or fields; a node is
 the parser's syntax tree only. Decided: a signature declares parameters and
 a call passes arguments, as the Go spec has it ("Passing arguments to ...
