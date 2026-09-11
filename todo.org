@@ -211,7 +211,7 @@ Phoenix also checks a =_csrf_token= connect parameter against the cookie
 session at the upgrade. Decide whether the book needs the parameter once
 cookies carry anything, and state the origin check in the join chapter.
 ** TODO Pin babble instead of @latest in the Makefile and Dockerfile
-** TODO The join builds its reply payload by hand, in the live package
+** DONE The join builds its reply payload by hand, in the live package
 =join= formats =({"rendered":%s,"liveview_version":"1.2.8"})= with =fmt.Appendf=.
 That is wire format, and =wire= owns it.
 
