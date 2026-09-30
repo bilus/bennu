@@ -1,0 +1,518 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
+	"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+
+<head>
+<title>form-matrix.html</title>
+<meta http-equiv="Content-Type" content="application/xhtml+xml;charset=utf-8"/>
+<link rel="stylesheet" type="text/css" media="all" href="/Users/bilus/.config/emacs/.local/straight/build-30.2.50/markdown-xwidget/resources/github_css/light.css"  />
+<link rel="stylesheet" type="text/css" media="all" href="/Users/bilus/.config/emacs/.local/straight/build-30.2.50/markdown-xwidget/resources/highlight_css/default.css"  /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<style>
+  body {
+    box-sizing: border-box;
+    min-width: 200px;
+    max-width: 980px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 45px;
+  }
+</style>
+
+<script
+  type="text/javascript"
+  id="MathJax-script"
+  src="/Users/bilus/.config/emacs/.local/straight/build-30.2.50/markdown-xwidget/resources/tex-mml-chtml.js"
+></script>
+
+<script type="text/javascript" src="/Users/bilus/.config/emacs/.local/straight/build-30.2.50/markdown-xwidget/resources/highlight.min.js"></script>
+
+<script type="text/javascript" src="/Users/bilus/.config/emacs/.local/straight/build-30.2.50/markdown-xwidget/resources/mermaid.min.js"></script>
+
+<script type="text/javascript">
+  // Use highlight.js for syntax highlighting on non-mermaid code blocks.
+  hljs.configure({ noHighlightRe: /^mermaid$/i });
+  hljs.highlightAll();
+</script>
+
+<script type="text/javascript">
+  mermaid.initialize({
+    theme: "default",
+    startOnLoad: true,
+  });
+</script>
+
+<script type="text/javascript">
+  document.addEventListener("DOMContentLoaded", () => {
+    // Add a "markdown-body" class attribute to the body. We must do this because
+    // the GitHub CSS only applies to a div with the "markdown-body" class.
+    document.body.classList.add("markdown-body");
+
+    // If there's a stored scroll location, scroll to that location. Otherwise,
+    // the document resets to the top of the page every time it is refreshed.
+    let prevScroll = sessionStorage.getItem("scrollY");
+    if (prevScroll) window.scroll(0, prevScroll);
+  });
+
+  // Save new scroll locations on scroll.
+  // See: https://developer.mozilla.org/en-US/docs/Web/API/Document/scroll_event
+  let ticking = false;
+  document.addEventListener("scroll", (event) => {
+    if (!ticking) {
+      window.requestAnimationFrame(() => {
+        sessionStorage.setItem("scrollY", window.scrollY);
+        ticking = false;
+      });
+      ticking = true;
+    }
+  });
+</script>
+
+</head>
+
+<body>
+
+<h1 id="form-test-matrix">Form test matrix</h1>
+<p>The cases the form syntax has to cover, and the level each one
+belongs to. <code>examples/signup</code> sketches the syntax:
+<code>signup.templ</code> and <code>signup.go</code> for a single form,
+<code>tasks.templ</code> and <code>tasks.go</code> for a list of
+forms.</p>
+<p>Four levels:</p>
+<ul>
+<li><code>form</code>: a Go test in the <code>form</code> package, over
+a decode, the rules and the encode.</li>
+<li><code>transform</code>: a row in a transform’s scenario table.</li>
+<li><code>generator</code>: a row in a livegen scenario table, over the
+generated entry or the tree.</li>
+<li><code>spec</code>: a Playwright spec against a fixture page.</li>
+</ul>
+<h2 id="field-states-after-a-decode">Field states after a decode</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Case</th>
+<th>Expected</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a required text, empty</td>
+<td>“is required”</td>
+<td>form</td>
+</tr>
+<tr>
+<td>a required text, present</td>
+<td>the value, no error</td>
+<td>form</td>
+</tr>
+<tr>
+<td>a text below its minimum length</td>
+<td>the tag’s error</td>
+<td>form</td>
+</tr>
+<tr>
+<td>a required int, empty</td>
+<td>“is required”, not a parse error</td>
+<td>form</td>
+</tr>
+<tr>
+<td>a required int, “abab”</td>
+<td>“must be a whole number”, no rule errors</td>
+<td>form</td>
+</tr>
+<tr>
+<td>an int that allows 0, “0”</td>
+<td>the value 0, no error</td>
+<td>form</td>
+</tr>
+<tr>
+<td>an int that allows 0, empty</td>
+<td>“is required”</td>
+<td>form</td>
+</tr>
+<tr>
+<td>an optional pointer, empty</td>
+<td>nil, no error</td>
+<td>form</td>
+</tr>
+<tr>
+<td>an optional pointer, present</td>
+<td>the value</td>
+<td>form</td>
+</tr>
+<tr>
+<td>an untouched input on a change</td>
+<td>no error, and the field keeps its value</td>
+<td>form</td>
+</tr>
+<tr>
+<td>an emptied input on a change</td>
+<td>“is required”</td>
+<td>form, spec</td>
+</tr>
+<tr>
+<td>an unchecked box</td>
+<td>false, and the acceptance rule’s error</td>
+<td>form, spec</td>
+</tr>
+<tr>
+<td>a checked box</td>
+<td>true</td>
+<td>form, spec</td>
+</tr>
+<tr>
+<td>an input missing from the event</td>
+<td>the field and its text stay as they were</td>
+<td>form</td>
+</tr>
+</tbody>
+</table>
+<h2 id="validation">Validation</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Case</th>
+<th>Expected</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a tag rule, such as <code>email</code></td>
+<td>the tag’s error under that input</td>
+<td>form</td>
+</tr>
+<tr>
+<td>a custom rule in <code>Validate</code></td>
+<td>its error under that input</td>
+<td>form</td>
+</tr>
+<tr>
+<td>a custom rule on a malformed field</td>
+<td>dropped, and the parse error stays</td>
+<td>form</td>
+</tr>
+<tr>
+<td>a rule reading two fields</td>
+<td>runs only when both parsed</td>
+<td>form</td>
+</tr>
+<tr>
+<td>an error a handler adds</td>
+<td>survives the encode</td>
+<td>form</td>
+</tr>
+<tr>
+<td>an old error of a field a handler changed</td>
+<td>dropped by the encode</td>
+<td>form</td>
+</tr>
+<tr>
+<td><code>required</code> on a checkbox</td>
+<td>no error, since the box always arrives</td>
+<td>form</td>
+</tr>
+<tr>
+<td>a second decode</td>
+<td>the errors describe the new values</td>
+<td>form, spec</td>
+</tr>
+</tbody>
+</table>
+<h2 id="render-and-encode">Render and encode</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Case</th>
+<th>Expected</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a mount using <code>form.New</code></td>
+<td>every input shows its value, 0 included</td>
+<td>form, spec</td>
+</tr>
+<tr>
+<td>a mount without <code>form.New</code></td>
+<td>every input empty</td>
+<td>form, spec</td>
+</tr>
+<tr>
+<td>a handler changing a field</td>
+<td>that input shows the new text</td>
+<td>form, spec</td>
+</tr>
+<tr>
+<td>a handler replacing the form</td>
+<td>the inputs and the errors clear</td>
+<td>form, spec</td>
+</tr>
+<tr>
+<td>a handler changing one field</td>
+<td>another input keeps its malformed text</td>
+<td>form</td>
+</tr>
+<tr>
+<td>a malformed text</td>
+<td>stays in its input until the next event</td>
+<td>spec</td>
+</tr>
+<tr>
+<td>a handler validating after its change</td>
+<td>the fresh error shows</td>
+<td>spec</td>
+</tr>
+<tr>
+<td>the tree and templ’s render</td>
+<td>identical markup for empty and filled forms</td>
+<td>generator</td>
+</tr>
+</tbody>
+</table>
+<h2 id="bindings-and-events">Bindings and events</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Case</th>
+<th>Expected</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a call binding with <code>lv</code> alone</td>
+<td><code>live.On</code>, and no <code>phx-value</code></td>
+<td>generator</td>
+</tr>
+<tr>
+<td>a call binding with a parameter</td>
+<td><code>live.On</code> plus <code>phx-value-&lt;param&gt;</code></td>
+<td>generator</td>
+</tr>
+<tr>
+<td>a parameter of the wrong type</td>
+<td>a compile error through <code>live.Arg</code></td>
+<td>generator</td>
+</tr>
+<tr>
+<td>a form with <code>for</code> and no <code>phx-change</code></td>
+<td>the attribute and an <code>id</code> are inserted</td>
+<td>transform</td>
+</tr>
+<tr>
+<td>the inserted change entry</td>
+<td>decodes, keeps the errors, skips the rules</td>
+<td>form, spec</td>
+</tr>
+<tr>
+<td>a submit with a malformed field</td>
+<td>the handler still runs</td>
+<td>spec</td>
+</tr>
+<tr>
+<td>a method on the form struct</td>
+<td>the event name from the field path</td>
+<td>generator</td>
+</tr>
+<tr>
+<td>a method on the page state</td>
+<td>the event name from the receiver’s type</td>
+<td>generator</td>
+</tr>
+<tr>
+<td>two forms of one type on a page</td>
+<td>separate state and separate event names</td>
+<td>generator, spec</td>
+</tr>
+</tbody>
+</table>
+<h2 id="lists-of-forms">Lists of forms</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Case</th>
+<th>Expected</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a row rendered with <code>WithID</code></td>
+<td>its events reach that row</td>
+<td>generator, spec</td>
+</tr>
+<tr>
+<td>typing in one row</td>
+<td>other rows keep their texts and errors</td>
+<td>spec</td>
+</tr>
+<tr>
+<td>an append</td>
+<td>every row keeps its own state</td>
+<td>spec</td>
+</tr>
+<tr>
+<td>a delete</td>
+<td>the removed row’s state goes with it</td>
+<td>spec</td>
+</tr>
+<tr>
+<td>a reorder</td>
+<td>routing and state follow the rows</td>
+<td>spec</td>
+</tr>
+<tr>
+<td>a handler on the row</td>
+<td>decodes into that row’s form</td>
+<td>generator</td>
+</tr>
+<tr>
+<td>a page handler with <code>phx-value-id</code></td>
+<td>decodes into the row named by the id</td>
+<td>generator, spec</td>
+</tr>
+<tr>
+<td>a page form and a row form of one type</td>
+<td>separate state</td>
+<td>spec</td>
+</tr>
+</tbody>
+</table>
+<h2 id="client-conformance">Client conformance</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Case</th>
+<th>Expected</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a reconnect</td>
+<td>the client replays the typed text into the form</td>
+<td>spec</td>
+</tr>
+<tr>
+<td>a change event</td>
+<td>untouched inputs come with <code>_unused_</code> markers</td>
+<td>form, spec</td>
+</tr>
+<tr>
+<td>a submit event</td>
+<td>every input counts as used</td>
+<td>form, spec</td>
+</tr>
+<tr>
+<td>a checkbox</td>
+<td>the transform writes the hidden input before it</td>
+<td>transform</td>
+</tr>
+<tr>
+<td>a repeated key</td>
+<td>the decoder keeps the last value</td>
+<td>form</td>
+</tr>
+<tr>
+<td><code>phx-debounce="blur"</code> on an input</td>
+<td>one change event per blur</td>
+<td>spec</td>
+</tr>
+</tbody>
+</table>
+<h2 id="generation">Generation</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Case</th>
+<th>Expected</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>value={ s.Profile.Age }</code></td>
+<td><code>s.Profile.Text("age")</code></td>
+<td>generator</td>
+</tr>
+<tr>
+<td><code>checked?={ s.Profile.Agree }</code></td>
+<td><code>s.Profile.Checked("agree")</code></td>
+<td>generator</td>
+</tr>
+<tr>
+<td><code>for={ s.Profile }</code></td>
+<td><code>live.For(lv, s.Profile)</code></td>
+<td>generator</td>
+</tr>
+<tr>
+<td>a component call without a ctx</td>
+<td>the call gains <code>lv</code></td>
+<td>generator</td>
+</tr>
+<tr>
+<td><code>for</code> naming a field that is not a form</td>
+<td>a generation error</td>
+<td>generator</td>
+</tr>
+<tr>
+<td>a handler on a field that is not a form</td>
+<td>a generation error</td>
+<td>generator</td>
+</tr>
+<tr>
+<td>a form inside a loop without an id</td>
+<td>a generation error</td>
+<td>generator</td>
+</tr>
+<tr>
+<td><code>value=</code> on a field without a <code>form</code> tag</td>
+<td>a generation error</td>
+<td>generator</td>
+</tr>
+</tbody>
+</table>
+
+</body>
+</html>

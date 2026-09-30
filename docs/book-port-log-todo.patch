@@ -1,0 +1,46 @@
+diff --git a/LOG.org b/LOG.org
+index 03cd379..dd35f10 100644
+--- a/LOG.org
++++ b/LOG.org
+@@ -166,3 +166,10 @@
+ 
+ * 2026-09-17
+ - Decided that a submit handler keeps calling =Validate= itself, and renamed =Valid= to =HasErrors=, so the two names differ.
++
++* 2026-09-18
++- Decided to follow a live page through the implementation, introducing each representation before its protocol exchange.
++- I moved the counter before runtime types and explained the click's diff before nested dispatch.
++- I preserved the generated source while separating reader order from file order.
++- *I reorganized the implementation around values, evaluation, processes and adapters, with separate lifecycle walkthroughs and generation chapters.*
++- Decided to reuse named fragments in the overview and examples, keeping each detailed definition in its layer.
+diff --git a/todo.org b/todo.org
+index b219bb0..fef9e49 100644
+--- a/todo.org
++++ b/todo.org
+@@ -439,3 +439,26 @@ state only after its last fallible call, since no crash resets the state. Open:
+ whether =form.ErrInvalid= gets a normal render without =Catch=, and whether a
+ nested component's =Catch= sees its own errors before the page. Follows the pain
+ point on a handler's error.
++
++* DONE Teach the implementation through a live page
++The counter introduces the caller's inputs before runtime types. Following
++the HTTP response, render tree, session, join and first click gives each type
++a purpose before its details. Grouping these explanations by source file
++would separate each protocol step from its supporting code. Named blocks
++preserve source order while the chapters follow the page's lifecycle; all
++tangled files must remain byte-identical.
++
++Verification: tangled and generated source files match the baseline byte for
++byte. Devbox build, vet, Go 1.27 tests and fourteen browser specs pass. Go 1.26
++runtime tests pass; generator fixtures require Go 1.27. The standard check
++reports the existing untangled examples/_signup directory; excluding that
++directory makes the scratch comparison pass. The PDF was woven and sampled
++for chapter order, listing captions and diagrams. Existing comment-check
++violations remain because comments are part of the required identical source.
++
++* DONE Explain the implementation through its runtime layers
++The overview and worked examples preserve the page lifecycle, while the
++implementation defines values, evaluation, processes and adapters in that
++order. Hidden assembly blocks preserve file order without constraining the
++reader's order. This separates the two useful explanations instead of making
++a lifecycle walkthrough introduce every primitive at its first call site.

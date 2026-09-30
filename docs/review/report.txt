@@ -1,0 +1,35 @@
+design flow.dfd: 1 diagram, 4 boxes
+
+items at home flow.dfd, level 0
+  Connection: process  live range 1  read distance 1  writers 2     readers 2, 3
+  Outbox: reply        live range 1  read distance 1  writers 3     readers 4
+  Mailbox: message     live range 1  read distance 0  writers 2, 3  readers 3
+
+private items
+  none
+
+pressure
+  flow.dfd  max 2 in 1 gaps, first between 2 and 3
+
+findings
+  arrow candidate  Connection: process, between 2 and 3
+  arrow candidate  Mailbox: message, between 2 and 3
+  arrow candidate  Outbox: reply, between 3 and 4
+
+design packages
+  flow.dfd, depth 0  live, native
+
+totals
+  shared items by level                               0: 3
+  private items                                       0
+  unlabeled arrow                                     0
+  dead item                                           0
+  orphan item                                         0
+  read before write                                   0
+  arrow candidate                                     3
+  unmatched summary                                   0
+  missing summary                                     0
+  summary above home                                  0
+  mixed box                                           0
+  mixed diagram                                       0
+  diagrams with two or more design packages by depth  0: 1

@@ -1,0 +1,60 @@
+# In development mode, the overlay joins the development channel like any
+# channel. The native engine runs every process the same way: it delivers each
+# page process's warnings to the development process, and tells it of each page
+# process's end, with the crash report after a crash.
+# By hand: dfd --box 300x150 --per-row 2 --number docs/flow.dfd -o flow.svg
+
+{Browser}
+> page request
+[1. Return the document the client boots from, with the overlay in development mode
+ so the overlay's join comes before the page's
+ (live.layout, live.newPageHandler)]
+    > warning
+    <Log>
+> document
+{Browser}
+> response, upgrade request
+[2. Upgrade the request to a WebSocket and route each frame by its topic
+ to spawn each join's process and reach every other message's process
+ (live.App.serveSocket)]
+    < frame
+    > frame
+    <Socket>
+    > error
+    <Log>
+    > process
+    < process
+    |Connection|
+    > message
+    |Mailbox|
+> process
+[3. Run a process's messages until it ends, and then tell its monitors
+ to queue its replies for the pump and its messages for other processes
+ (native.Conn.run)]
+    < message
+    > message
+    |Mailbox|
+    < process
+    |Connection|
+    > warning, crash, drop
+    <Log>
+    > reply
+    |Outbox|
+> socket, replies
+[4. Write each reply's frames until the replies end or a write fails
+ (live.writeReplies)]
+    < reply
+    |Outbox|
+    > frames
+    <Socket>
+    > error
+    <Log>
+
+# type: page request = *net/http.Request
+# type: document = string
+# type: response = net/http.ResponseWriter
+# type: upgrade request = *net/http.Request
+# type: frame = wire.Frame
+# type: process = *native.topicWorker
+# type: socket = *live.wsWriter
+# type: replies = <-chan message.Reply

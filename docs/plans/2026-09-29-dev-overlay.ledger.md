@@ -1,0 +1,82 @@
+# Ledger, plan: docs/plans/2026-09-29-dev-overlay.md
+
+- 2026-09-29 start: branch dev-overlay from 0cfc5de. The #1655e rejection sits in stash@{0}, outside this branch.
+- 2026-09-29 decision: the maintainer chose design B (a development channel), lv.Warn, an App option, "join crashed" for a crashed join, continue as a Refresh link, monitors for crashes and messages for warnings.
+- 2026-09-29 decision: adaptations of hole-driven-delivery for this repo: the code lives in the book and tangles; Codex writes the book's prose; the maintainer commits; the plan and the ledger live in docs/plans, with an entry in todo.org.
+- 2026-09-29 finding (dfdmetrics): arrow candidate Outbox: push, between 5 and 6. Discarded: the page and development processes share one outbox channel, and the writer reads both items from it.
+- 2026-09-29 skeleton: 18 holes and 7 skipped acceptance tests (census in the plan gate's handoff). TestDevelopmentModeSmoke passes on the holes' mock data; go test ./... and 75 Playwright specs pass, 2 skipped.
+- 2026-09-29 change: the warnings of a message go through a new helper, native.Conn.sendWarnings, and the monitors of a new page process through a hole in native.Conn.Spawn; the plan's hole lists follow the code.
+- 2026-09-29 finding: livegen writes p.Boom() for a handler declared as Boom(live.Ctx) with an unnamed parameter, and the build fails. The fixture names the parameter; the bug goes to todo.org.
+- 2026-09-29 observed: the compiler named live/internal/fixtures/live/internal/fixtures/fixtures_live.go, which is #17582.
+- 2026-09-29 reviews: vocabulary (30 findings) and design (15 findings) by sub-agents, prompts from prompts.md. Decisions below, V for vocabulary, D for design.
+- D1 applied: the development process starts when a connection opens in development mode (native.Conn.StartDevelopment from App.Socket); the overlay's join only gives it the join ref (JoinDevelopment); the backlog stays in devchannel.Process. SpawnDevelopment removed.
+- D2 applied: Close no longer closes the development mailbox; the development loop ends on c.done, and every send to it is non-blocking.
+- D3 applied: the page process's loop is the method native.Conn.runPage, and box 3 references it; Interpreter.Handle is a call inside the leaf box.
+- D4 applied: the connection's development process is a store item; the monitors travel inside the page worker, passed to startTopic by Spawn through pageMonitors.
+- D5 applied: HOLE(2) in stream.At, and the plan asks to drop TestAtKeepsAPositionBelowTheEnd's log check in stage 2.
+- D6 applied: the development process's loop is native.Conn.runDevelopment, and box 4 references it; devchannel.Process.Handle is a call inside the leaf box.
+- D7 applied: box 2 sends the join reply to <Socket>; stage 3's goal says the read loop answers the join.
+- D8 applied by rewording: boxes 1 and 2 take the doc comments of live.layout and App.Socket as action lines, with the per-request work in the purpose line; no handler bodies were extracted.
+- D9 applied: the station opens with the ward; the metaphor has four parts. The down message comes from the page process's loop in the native engine, which the metaphor's bedside monitor stands for.
+- D10 decision: the stores stay at level 0, since a child diagram of the connection would mix live and native.
+- D11 applied (a) the socket is listed as carried in the handoff; (b) sendWarnings will return the effects without the Warnings effect (HOLE(3)); (c) Push stays among the interpreter's effects, since the development process shares the outbox with the page processes.
+- D12 applied: only a connected Ctx has a warnings holder; the dead render's warnings go to the log alone.
+- D13 applied: (a) a down message after every end, with the report after a crash; (b) HOLE(1) records join for a crash during a join, event otherwise.
+- D14 applied: box 3 now references runPage, and box 4 lost its purpose line.
+- D15 applied: stage 1's acceptance names TestJoinURLMismatchCrashes; each e2e test.skip has its HOLE(5) comment; the overlay hole is named after LiveTemplDev.attach; stage 5 lists the e2e fixtures.
+- V1 applied: 'page process' kept as the book's 'process', and the book's entry widens to the development process (through Codex).
+- V2, V3 applied: 'down message' merged into 'monitor', 'stack frame' into 'crash report' with app and library frames defined.
+- V4 applied through D1.
+- V5 applied: a push is an effect; the pump writes it as a frame.
+- V6, V7, V8 applied: the read loop answers the join; the down message carries the topic and the report; the outbox holds replies and pushes.
+- V9 to V12 applied: overlay, warning, crash report and development mode reworded.
+- V13 to V17 applied: entries for the Warnings effect, development message, mailbox, native engine, page topic and the Refresh link. The 'join crashed' and 'unmatched topic' replies stay in the requirements, not the vocabulary.
+- V18 to V28 applied in the plan, the diagram and the vocabulary: page process, development process, outbox, pump, overlay, stack frame, error's text. Code comments follow in the fills.
+- V29 applied: the book's entries process, message, effect, reply, join and channel get widened through Codex, with the new terms.
+- V30 noted: the book changed during the review, by the skeleton's own edits.
+- 2026-09-29 dfdmetrics after the revision: live_range 5, read_distance 2, top_shared 3, shared 3, pressure 2, package_spread 0, findings 1. The finding, arrow candidate Connection: development process between 2 and 3, is discarded: the item is the connection's field, set once at connect and read by every page process, not a per-message input.
+- 2026-09-29 stages 3 and 4 merged into one stage; the overlay moved to stage 5, and every hole and skip tag follows the new numbers.
+- 2026-09-29 re-review of the revised design, one agent at effort high, frozen inputs, capped findings: 10 findings in 1070 s. R for re-review.
+- R1 applied: the read loop writes the ok reply, then calls JoinDevelopment, so the reply goes out before the backlog; HOLE(3) answers "unmatched topic" without development mode.
+- R2, R3, R6 applied: the arrows name the next function's parameters (page worker, development worker, socket), and the mailboxes and the outbox are stores written and read by the boxes that use them.
+- R4 applied: crash takes the message, crash(during string, m Msg, err error), so stage 4 can record the event; its three callers pass the message.
+- R5 applied: JoinDevelopment waits for room or the connection's end and no longer drops the join; runPage's HOLE(4) sends down messages waiting for room. Warnings keep the logged drop (HOLE(3)).
+- R7 applied by labels: boxes 1 and 2 take the browser's data, page request and frame, on their arrows, although their referenced functions build handlers; box 1 has a purpose line. No handler bodies were extracted, to keep the change minimal.
+- R8 applied: <Log> beside boxes 1 and 3, for the warnings logged through slog.
+- R9 applied: runPage's doc comment names the end-of-process contract, and box 3's action line follows it.
+- R10 applied: stage 3's goal says the read loop answers the join before the development process gets it.
+- 2026-09-29 dfdmetrics after the re-review: live_range 9, read_distance 2, top_shared 7, shared 7, pressure 4, package_spread 0, findings 5. The rises over the first revision come from drawing the mailboxes as stores, which R2, R3 and R6 asked for. The five findings are arrow candidates for mailbox items; discarded, since each reader's function takes the worker and the item arrives later through a channel, so an arrow would claim a parameter the function lacks.
+- 2026-09-29 decision: no third design review before the gate; the maintainer reviews at the gate.
+- 2026-09-29 decision: the maintainer rejected the gate's native design as tangled and asked for one message model: the development channel may get client events, server events stand beside client events, and the page and the development channel are two interpreters. Redesign below, a plan diff of the whole gate.
+- 2026-09-29 change: native runs every process through one loop, native.Conn.run; Spawn takes the interpreter, the join and the monitors; NewConn takes no boot function, and the socket boots a page's interpreter through engine.Engine.Boot. StartDevelopment, JoinDevelopment, runDevelopment, devWorker, sendWarnings and pageMonitors in native are gone, and native no longer imports devchannel.
+- 2026-09-29 change: interpreter.ServerEvent joins Join and ClientEvent; the effects Ack and Send replace the Warnings effect; Warnings and Down are server-event payloads. A page's warnings go out as a Send to the destination set by interpreter.WithWarningsTo; the engine delivers a Send after the sender's reply, so a page's reply precedes the pushes its warnings cause.
+- 2026-09-29 change: devchannel.Process became devchannel.Interpreter, spawned by the overlay's join; the backlog is gone, since the overlay's join comes first (phoenix.js 1.8.9 sends buffered pushes in order and rejoins channels in creation order). Requirement 4's backlog dropped.
+- 2026-09-29 change: monitors are topic names, resolved at the end; a mailbox is never closed, and the loop stops on the worker's stop channel, so a send from another process cannot panic.
+- 2026-09-29 change: an app frame is a frame of the main module, from debug.ReadBuildInfo, and a library frame is any other.
+- 2026-09-29 change: stages regrouped by the new holes: 1 warnings reach the development channel, 2 crashes reach the client, 3 the overlay. Every hole and skip tag follows the new numbers.
+- 2026-09-29 change: TestSpawnUnknownPageCreatesNothing and TestNewConnRejectsANilBoot deleted, since native no longer boots interpreters; the other native tests pass the interpreter to Spawn. Listed in the plan for the maintainer's sign-off.
+- 2026-09-29 new test: TestDevelopmentChannelAnswersAnEvent (1), for client events on the development channel.
+- 2026-09-29 skeleton: 14 holes and 9 skipped acceptance tests, 7 in Go and 2 in Playwright. TestDevelopmentModeSmoke passes on the holes' mock data; go test ./... passes, and go test -race -count=3 passes for native, live and interpreter.
+- 2026-09-29 dfdmetrics after the redesign: live_range 3, read_distance 1, top_shared 3, shared 3, pressure 2, package_spread 0, findings 3, every column lower than the last card. The three findings are arrow candidates for Connection: process, Mailbox: message and Outbox: reply; discarded for the reason given at the last card: each reader takes the worker or the socket, and the items arrive later through channels.
+- 2026-09-29 reviews of the redesign: vocabulary (12 findings, effort medium) and design (11 findings, effort high), in parallel through a workflow, 848 s, on the tangled Go files and docs frozen while Codex wrote the prose. N for the vocabulary review, G for the design review.
+- G1 applied in part: the Mailbox items share the label message, since a server event is a message, so no private item stays at level 0 and box 3 reads and writes the shared Mailbox. No flow.3.dfd: run's calls are unexported helpers of package native, which belong to the leaf box, as decided for runPage at the last gate (D3).
+- G2 applied for box 2: the socket's handler is the method App.serveSocket, which Socket returns; box 2 references it, takes the response and the upgrade request, and reads and writes frames at <Socket>. Discarded for box 1: the dead render's handler stays a closure inside newPageHandler, since this change touches only its layout, and extracting it would move the dead render chapter's code and diagram.
+- G3 applied: the arrow into box 4 names both parameters, socket and replies.
+- G4 agreed: the three arrow candidates stay stores; Mailbox and Outbox are channels between goroutines, and Connection is a registry read by topic.
+- G5, G9 applied: a new metaphor, an office with internal mail; a desk's end tells each watching desk, with an incident report after an accident, and a full in-tray refuses notes but never notices.
+- G6 discarded: the maintainer chose monitors on 2026-09-29; sending the report as a Send from crash would drop it on a full mailbox.
+- G7 applied: down's doc comment and hole say it waits for room, the monitor's end or the connection's close.
+- G8 applied: new purpose lines for boxes 1, 2 and 3.
+- G10 applied: box 2 reads Connection (Deliver); boxes 2 and 4 log errors; box 3 logs warnings, crashes and drops.
+- G11 applied: the header comment says the native engine delivers the warnings and tells of each end.
+- N1 applied: "native engine" names package native in the plan, the glossary and the prose; a glossary entry "engine" names package engine.
+- N2 applied: the glossary's reply is message.Reply, the outbox's item, and Ack names the phx_reply it becomes.
+- N3 applied: the destination and the monitor are the development channel's topic; the development process receives and pushes.
+- N4 applied: the page process entry no longer calls itself the book's process; the message and engine package comments and ClientEvent's doc cover every process.
+- N5, N6, N7 applied: entries for destination, down message and client event.
+- N8 applied: the monitor entry names monitors with a running process; the metaphor's watcher is the monitor.
+- N9 applied: the pump entry merged into outbox, which holds replies only.
+- N10 applied: the diagram says process for the worker, and the glossary has an entry for socket.
+- N11 applied: interpreter.Interpreter.Handle's doc says "has ended", as native.Interpreter's does; the interpreter entry names Handle's second result.
+- N12 applied: the Refresh link entry merged into overlay.
+- 2026-09-29 dfdmetrics after the review: live_range 3, read_distance 1, top_shared 3, shared 3, pressure 2, package_spread 0, findings 3, as before the review, and no private item. The three findings are the arrow candidates of G4.
