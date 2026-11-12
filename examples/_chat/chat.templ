@@ -1,0 +1,105 @@
+package main
+
+import "github.com/bilus/bennu"
+
+templ chatPage(lv bennu.Ctx, c *chat) {
+	<script type="module" src="https://cdn.jsdelivr.net/npm/@google-web-components/google-chart@5.1.0/+esm"></script>
+	<script>
+		// Bennu has no server push and no hooks, so the page polls: while an
+		// answer is in the making the page holds a poll button, and this
+		// clicks it.
+		setInterval(function () {
+			var b = document.getElementById("poll");
+			if (b) b.click();
+		}, 700);
+	</script>
+	<style>
+		body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #1f2937; background: #f3f4f6; }
+		.chat { display: flex; flex-direction: column; max-width: 760px; height: 100vh; margin: 0 auto; }
+		header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; }
+		header h1 { margin: 0; font-size: 18px; }
+		header button { border: 1px solid #d1d5db; border-radius: 6px; background: #fff; padding: 4px 10px; cursor: pointer; }
+		#scroller { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column-reverse; }
+		#messages { margin: 0; padding: 0 16px; list-style: none; }
+		.msg { display: flex; margin: 10px 0; }
+		.msg.user { justify-content: flex-end; }
+		.bubble { max-width: 85%; padding: 10px 14px; border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+		.msg.user .bubble { background: #2563eb; color: #fff; }
+		.msg.assistant .bubble { width: 85%; }
+		.part { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+		.part.tool { margin: 2px 0; padding-left: 10px; border-left: 2px solid #e5e7eb; color: #6b7280; font-size: 13px; white-space: normal; }
+		.part.tool code { margin-left: 4px; color: #374151; font: 12px ui-monospace, monospace; }
+		.part.tool details { display: inline-block; margin-left: 6px; vertical-align: top; }
+		.part.tool summary { cursor: pointer; font-size: 12px; }
+		.part.tool pre { margin: 4px 0; padding: 8px; border-radius: 6px; background: #f3f4f6; color: #374151; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
+		.part.error { color: #b91c1c; }
+		.part.stopped { color: #6b7280; font-style: italic; }
+		#prompt #stop { background: #b91c1c; }
+		#approval { margin: 0 16px; padding: 10px 14px; border: 1px solid #f59e0b; border-radius: 10px; background: #fffbeb; }
+		#approval p { margin: 0 0 6px; }
+		#approval pre { max-height: 160px; overflow: auto; margin: 0 0 8px; padding: 8px; border-radius: 6px; background: #fff; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
+		#approval button { margin-right: 8px; padding: 4px 12px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; font: inherit; cursor: pointer; }
+		#approval #accept { border-color: #111827; background: #111827; color: #fff; }
+		google-chart { display: block; width: 100%; height: 320px; }
+		#prompt { display: flex; gap: 8px; padding: 12px 16px 20px; }
+		#prompt input { flex: 1; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; font: inherit; }
+		#prompt button { padding: 0 18px; border: 0; border-radius: 10px; background: #111827; color: #fff; font: inherit; cursor: pointer; }
+	</style>
+	<div class="chat">
+		<header>
+			<h1>Chart agent</h1>
+			<button phx-click={ c.Clear }>Clear</button>
+		</header>
+		<div id="scroller">
+		<ul id="messages">
+			for _, m := range c.Messages {
+				<li key={ m.ID } id={ m.ID } class={ "msg " + m.Role }>
+					<div class="bubble">
+						for _, p := range m.Parts {
+							<div key={ p.ID } class={ "part " + p.Kind }>
+								if p.Chart != nil {
+									<google-chart type={ p.Chart.Type } data={ p.Chart.Data } options={ p.Chart.Options }></google-chart>
+								} else {
+									if p.Kind == "tool" {
+										<span class="label">{ p.Text }</span>
+										if p.Detail != "" {
+											<code>{ p.Detail }</code>
+										}
+										if p.Code != "" {
+											<details>
+												<summary>Show SQL</summary>
+												<pre>{ p.Code }</pre>
+											</details>
+										}
+									} else {
+										{ p.Text }
+									}
+								}
+							</div>
+						}
+					</div>
+				</li>
+			}
+		</ul>
+		</div>
+		if c.Asking {
+			<div id="approval">
+				<p>Run this query? It scans <b>{ c.Approval.Size }</b>, { c.Approval.Cost }.</p>
+				<pre>{ c.Approval.SQL }</pre>
+				<button id="accept" phx-click={ c.Accept }>Run query</button>
+				<button id="reject" phx-click={ c.Reject }>Reject</button>
+			</div>
+		}
+		<form id="prompt" for={ c.Prompt } phx-change={ c.Prompt.Changed } phx-submit={ c.Send }>
+			<input name="message" value={ c.Prompt.Message } placeholder="Ask about your data…" autocomplete="off" autofocus/>
+			if c.Busy {
+				<button id="stop" type="button" phx-click={ c.Stop }>Stop</button>
+			} else {
+				<button type="submit">Send</button>
+			}
+		</form>
+		if c.Busy {
+			<button id="poll" hidden phx-click={ c.Poll }></button>
+		}
+	</div>
+}
