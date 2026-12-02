@@ -5,16 +5,13 @@ import (
 	"fmt"
 	"go/ast"
 	goparser "go/parser"
-	"go/scanner"
 	"go/token"
 	"go/types"
+	"maps"
 	"slices"
-	"strings"
 
 	parser "github.com/a-h/templ/parser/v2"
 	"golang.org/x/tools/go/packages"
-
-	"github.com/bilus/bennu/internal/generator2/internal/generr"
 )
 
 // Expression is an expression in a template's body.
@@ -33,18 +30,13 @@ type Definitions struct {
 	expressions map[*parser.Expression]Expression
 }
 
-// ParseDefinitions checks each template's body: its expressions' text, then their types.
+// ParseDefinitions type checks the expressions in each template's body.
 func (d *Declarations) ParseDefinitions() (*Definitions, error) {
-	// The check file holds each expression as Go code, so one text that is
-	// no Go breaks the whole file.
-	if errs := validateSyntax(d.files); len(errs) > 0 {
-		return nil, errors.Join(errs...)
-	}
 	defs := &Definitions{expressions: map[*parser.Expression]Expression{}}
 	declared := collectDeclared(d.pkgs)
 	var errs []error
 	for _, pkg := range d.pkgs {
-		checked, err := d.checkDefinitions(pkg)
+		checked, nodes, err := d.checkDefinitions(pkg)
 		if err != nil {
 			return nil, err
 		}
@@ -52,9 +44,7 @@ func (d *Declarations) ParseDefinitions() (*Definitions, error) {
 			continue
 		}
 		declared[checked.Types] = checked
-		for fn, t := range templateFuncs(checked, d.templates) {
-			defs.addExpressions(checked, declared, d.templates, fn, t)
-		}
+		defs.addExpressions(checked, declared, d.templates, nodes)
 		errs = append(errs, compileErrors(checked, d.files)...)
 	}
 	if len(errs) > 0 {
@@ -62,6 +52,9 @@ func (d *Declarations) ParseDefinitions() (*Definitions, error) {
 	}
 	for at, t := range d.templates {
 		for _, e := range collectExpressions(t) {
+			if e.kind == codeBlock {
+				continue
+			}
 			if _, ok := defs.expressions[e.expr]; !ok {
 				return nil, fmt.Errorf("%s:%d: internal error: the type check gives no type for the expression %s", at.path, e.expr.Range.From.Line+1, e.expr.Value)
 			}
@@ -77,11 +70,13 @@ func (d *Definitions) LookupExpression(e *parser.Expression) (Expression, bool) 
 }
 
 // checkDefinitions type checks a package again, in memory, with the bodies
-// of its templates. The packages that it imports stay as loaded. It returns
-// nil for a package without a templ file.
-func (d *Declarations) checkDefinitions(pkg *packages.Package) (*packages.Package, error) {
+// of its templates, and returns the node of each expression in the check
+// files. The packages that it imports stay as loaded. It returns nil for a
+// package without a templ file.
+func (d *Declarations) checkDefinitions(pkg *packages.Package) (*packages.Package, map[uncheckedExpression]ast.Expr, error) {
+	nodes := map[uncheckedExpression]ast.Expr{}
 	if len(pkg.Syntax) != len(pkg.CompiledGoFiles) {
-		return nil, fmt.Errorf("internal error: the package %s has %d files and %d syntax trees", pkg.PkgPath, len(pkg.CompiledGoFiles), len(pkg.Syntax))
+		return nil, nil, fmt.Errorf("internal error: the package %s has %d files and %d syntax trees", pkg.PkgPath, len(pkg.CompiledGoFiles), len(pkg.Syntax))
 	}
 	files := slices.Clone(pkg.Syntax)
 	hasTemplates := false
@@ -91,16 +86,17 @@ func (d *Declarations) checkDefinitions(pkg *packages.Package) (*packages.Packag
 			continue
 		}
 		hasTemplates = true
-		// ParseDefinitions has reported each expression that is no Go.
+		// ParseDeclarations has reported each expression that is no Go.
 		file, err := goparser.ParseFile(pkg.Fset, path, buildCheckFileSource(s, true /* include definitions */),
-			goparser.SkipObjectResolution)
+			goparser.SkipObjectResolution|goparser.ParseComments)
 		if err != nil {
-			return nil, fmt.Errorf("internal error: the type check file of %s: %w", s.Path, err)
+			return nil, nil, fmt.Errorf("internal error: the type check file of %s: %w", s.Path, err)
 		}
 		files[i] = file
+		maps.Copy(nodes, expressionNodes(file, s))
 	}
 	if !hasTemplates {
-		return nil, nil
+		return nil, nil, nil
 	}
 	checkedPackage := &packages.Package{
 		PkgPath: pkg.PkgPath,
@@ -127,7 +123,7 @@ func (d *Declarations) checkDefinitions(pkg *packages.Package) (*packages.Packag
 	// The errors arrive through conf.Error, and a package with errors
 	// still has the types of its correct parts.
 	checkedPackage.Types, _ = conf.Check(pkg.PkgPath, pkg.Fset, files, checkedPackage.TypesInfo)
-	return checkedPackage, nil
+	return checkedPackage, nodes, nil
 }
 
 // loadedImporter resolves an import path to the loaded package's types.
@@ -144,35 +140,13 @@ func (l loadedImporter) Import(path string) (*types.Package, error) {
 	return pkg.Types, nil
 }
 
-// validateSyntax validates the syntax of expressions of each .templ source
-// file.
-func validateSyntax(files []TemplFile) []error {
-	var errs []error
-	for _, s := range files {
-		for _, n := range s.Tree.Nodes {
-			var exprs []uncheckedExpression
-			switch n := n.(type) {
-			case *parser.HTMLTemplate:
-				exprs = collectExpressions(n)
-			case *parser.CSSTemplate:
-				exprs = cssExpressions(n)
-			}
-			for _, e := range exprs {
-				if err := e.validateSyntax(s.Path); err != nil {
-					errs = append(errs, err)
-				}
-			}
-		}
-	}
-	return errs
-}
-
-// collectExpressions returns the expressions in a template, in the order they appear.
+// collectExpressions returns the expressions and the code blocks in a
+// template, in the order they appear.
 //
-//	<p>{ c.Count }</p>    c.Count
+//	{{ n := c.Count }}<p>{ n }</p>    n := c.Count, n
 //
 // TODO(bilus): Type-check all types of expressions, with a function body that
-// repeats the template's branches, loops and code blocks.
+// repeats the template's branches and loops.
 func collectExpressions(t *parser.HTMLTemplate) []uncheckedExpression {
 	exprs, flat := collectExpressionsInNodes(t.Children)
 	if !flat {
@@ -191,7 +165,9 @@ func collectExpressionsInNodes(nodes []parser.Node) ([]uncheckedExpression, bool
 		case *parser.TemplElementExpression:
 			exprs = append(exprs, uncheckedExpression{expr: &n.Expression, kind: elementExpression})
 		case *parser.StringExpression:
-			exprs = append(exprs, uncheckedExpression{expr: &n.Expression, kind: 0})
+			exprs = append(exprs, uncheckedExpression{expr: &n.Expression, kind: valueExpression})
+		case *parser.GoCode:
+			exprs = append(exprs, uncheckedExpression{expr: &n.Expression, kind: codeBlock})
 		case *parser.Element:
 			exprs = append(exprs, attributeExpressions(n)...)
 			below, flat := collectExpressionsInNodes(n.Children)
@@ -249,7 +225,8 @@ func cssExpressions(n *parser.CSSTemplate) []uncheckedExpression {
 	return exprs
 }
 
-// uncheckedExpression is an expression in a template's source, before the type check.
+// uncheckedExpression is an expression or a code block in a template's
+// source, before the type check.
 type uncheckedExpression struct {
 	expr *parser.Expression
 	kind expressionKind
@@ -271,6 +248,9 @@ const (
 	// elementExpression is the expression of a template element, a call such as
 	// @cellPanel(lv, &b.Left) or a component value such as @comp.
 	elementExpression
+	// codeBlock is the statements of a code block, {{ x := "A" }}. It has
+	// no type.
+	codeBlock
 )
 
 // isList reports whether the expression is a list, which has no type of
@@ -299,112 +279,95 @@ func (e uncheckedExpression) isStatement() bool {
 	return call
 }
 
-// validateSyntax returns an error for an expression that is empty, that is no
-// Go, or that ends in a // comment, and nil for any other. A list of classes
-// or styles gets the last check alone.
-//
-//	{ }                  an expression in braces is empty
-//	{ c. }               expected selector or type assertion, found the closing brace
-//	{ c.Count // note    a // comment after a value breaks the expression
-//	}
-func (e uncheckedExpression) validateSyntax(path string) error {
-	at := locationOf(path, *e.expr)
-	// The line directive gives each position in the templ file's terms, as
-	// the check file does.
-	src := at.lineDirective() + e.expr.Value
-	last, hasValue := lastToken(src)
-	// Go ends a // comment at the line's end, so the code that the check
-	// file and templ write after the value becomes part of the comment.
-	if hasValue && last.tok == token.COMMENT && strings.HasPrefix(last.lit, "//") {
-		return generr.NewGoError(last.pos, "a // comment after a value breaks the expression: move it before the value")
-	}
-	// A list of classes or styles holds several items, or none, so it is no
-	// single expression.
-	if e.isList() {
-		return nil
-	}
-	if !hasValue {
-		return generr.NewGoError(token.Position{Filename: at.path, Offset: 0, Line: at.line, Column: at.col}, "an expression in braces is empty")
-	}
-	_, err := goparser.ParseExprFrom(token.NewFileSet(), "", src, goparser.SkipObjectResolution)
-	if err == nil {
-		return nil
-	}
-	var list scanner.ErrorList
-	if !errors.As(err, &list) || len(list) == 0 {
-		return fmt.Errorf("%s: %w", at, err)
-	}
-	// Go's parser reaches the end of the text where templ's closing brace
-	// stands.
-	first := list[0]
-	return generr.NewGoError(first.Pos, "%s", strings.ReplaceAll(first.Msg, "'EOF'", "the closing brace"))
-}
-
-// scannedToken is a token of an expression's text, at its place in the
-// templ file.
-type scannedToken struct {
-	pos token.Position
-	tok token.Token
-	lit string
-}
-
-// lastToken returns the last token of a text that starts with a line
-// directive, and false for a text without a token other than comments.
-func lastToken(src string) (scannedToken, bool) {
-	fset := token.NewFileSet()
-	file := fset.AddFile("", fset.Base(), len(src))
-	var s scanner.Scanner
-	s.Init(file, []byte(src), nil, scanner.ScanComments)
-	var last scannedToken
-	hasValue := false
-	for {
-		pos, tok, lit := s.Scan()
-		switch {
-		case tok == token.EOF:
-			return last, hasValue
-		case pos == file.Pos(0):
-			// The line directive itself.
-			continue
-		case tok == token.SEMICOLON && lit == "\n":
-			// Go adds a semicolon at the end of a line.
-			continue
-		}
-		last = scannedToken{pos: fset.Position(pos), tok: tok, lit: lit}
-		hasValue = hasValue || tok != token.COMMENT
-	}
-}
-
-// addExpressions records an expression in the template.
-func (d *Definitions) addExpressions(pkg *packages.Package, declared declaringPackages, templates map[location]*parser.HTMLTemplate, fn *ast.FuncDecl, t *parser.HTMLTemplate) {
-	exprs := collectExpressions(t)
-	if fn.Body == nil || len(fn.Body.List) != len(exprs) {
-		return
-	}
-	for i, stmt := range fn.Body.List {
-		expr, ok := unwrapExpression(stmt, exprs[i])
-		if !ok {
-			continue
-		}
+// addExpressions records the checked expressions.
+func (d *Definitions) addExpressions(pkg *packages.Package, declared declaringPackages, templates map[location]*parser.HTMLTemplate, nodes map[uncheckedExpression]ast.Expr) {
+	for e, expr := range nodes {
 		checked, ok := pkg.TypesInfo.Types[expr]
 		if !ok || checked.Type == nil {
 			continue
 		}
 		var typ Type
-		if !exprs[i].isList() {
+		if !e.isList() {
 			typ = typeOf(pkg, checked.Type)
 		}
 		named := expr
 		// A template call names its callee in the function it calls.
-		if call, ok := expr.(*ast.CallExpr); ok && exprs[i].kind == elementExpression {
+		if call, ok := expr.(*ast.CallExpr); ok && e.kind == elementExpression {
 			named = call.Fun
 		}
-		e := exprs[i].expr
-		d.expressions[e] = Expression{
+		d.expressions[e.expr] = Expression{
 			Type:    typ,
 			Imports: collectImportsInNodes(pkg, expr),
 			Func:    declared.lookupNamed(pkg, named, templates),
 		}
 	}
+}
+
+// expressionNodes returns the node of each expression of the templ file in
+// its parsed check file. The check file writes each expression right after
+// its own line directive.
+//
+//	func(any, ...error) {}(/*line page.templ:6:8*/c.Count)    c.Count
+func expressionNodes(file *ast.File, s TemplFile) map[uncheckedExpression]ast.Expr {
+	written := expressionStarts(file, s)
+	starts := slices.Sorted(maps.Keys(written))
+	nodes := map[uncheckedExpression]ast.Expr{}
+	ast.Inspect(file, func(n ast.Node) bool {
+		node, ok := n.(ast.Expr)
+		if !ok {
+			return true
+		}
+		after, _ := slices.BinarySearch(starts, node.Pos()+1)
+		// A list may hold no item, so its node is the one around its
+		// directive: the literal or the call that holds the items.
+		for _, start := range starts[after:] {
+			if start > node.End() {
+				break
+			}
+			if e := written[start]; e.isList() {
+				nodes[e] = node
+			}
+		}
+		if after == 0 {
+			return true
+		}
+		// A comment may stand between the directive and the value, so the
+		// node is the first one that starts at the directive's end or later.
+		e := written[starts[after-1]]
+		if _, found := nodes[e]; !found && !e.isList() {
+			nodes[e] = node
+		}
+		return true
+	})
+	return nodes
+}
+
+// expressionStarts returns each expression of the templ file by the place
+// in the check file where its line directive ends.
+func expressionStarts(file *ast.File, s TemplFile) map[token.Pos]uncheckedExpression {
+	byDirective := map[string]uncheckedExpression{}
+	for _, n := range s.Tree.Nodes {
+		t, ok := n.(*parser.HTMLTemplate)
+		if !ok {
+			continue
+		}
+		for _, e := range collectExpressions(t) {
+			if e.kind != codeBlock {
+				byDirective[locationOf(s.Path, *e.expr).lineDirective()] = e
+			}
+		}
+	}
+	starts := map[token.Pos]uncheckedExpression{}
+	for _, group := range file.Comments {
+		for _, c := range group.List {
+			if e, ok := byDirective[c.Text]; ok {
+				starts[c.End()] = e
+				// A code block's own text may repeat the comment.
+				delete(byDirective, c.Text)
+			}
+		}
+	}
+	return starts
 }
 
 // typeOf returns the type with its text in the package's own code, and

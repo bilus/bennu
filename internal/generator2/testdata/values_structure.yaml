@@ -1,0 +1,97 @@
+# The generator knows the type of a plain template's expression after a code
+# block, and reports a mistake there and in the block's own text.
+
+- name: a value with a String method that a code block declares
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view() {
+      {{ at := Stamp{} }}
+      <p>{ at }</p>
+    }
+  plain: view()
+  steps:
+    - want: <p>noon</p>
+
+- name: a mistake in a text expression after a code block
+  templ: |
+    templ view() {
+      {{ x := "A" }}
+      <p>{ x.Missing }</p>
+    }
+  error: "page.templ:5:10: x.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a code block
+  templ: |
+    templ view() {
+      {{ x := missing }}
+      <p>{ x }</p>
+    }
+  error: "page.templ:4:11: undefined: missing"
+  absent:
+    - page_templ.go
+
+- name: a code block that is no Go
+  templ: |
+    templ view() {
+      {{ x := }}
+      <p>{ x }</p>
+    }
+  error: "page.templ:4:10: expected operand, found the end of the code block"
+  absent:
+    - page_templ.go
+
+- name: expressions between and after two code blocks
+  templ: |
+    templ view() {
+      {{ x := "A" }}
+      <p>{ x }</p>
+      {{
+        y := x + "B"
+        z := y + "C"
+      }}
+      <p>{ z }</p>
+    }
+  plain: view()
+  steps:
+    - want: <p>A</p><p>ABC</p>
+
+- name: a variable of a code block inside an element, used after the element
+  templ: |
+    templ view() {
+      <div>{{ x := "A" }}</div>
+      <p>{ x }</p>
+    }
+  plain: view()
+  steps:
+    - want: <div></div><p>A</p>
+
+- name: a variable of a code block that a boolean attribute alone uses
+  templ: |
+    templ view() {
+      {{ on := true }}
+      <input disabled?={ on }/>
+    }
+  plain: view()
+  steps:
+    - want: <input disabled>
+
+- name: a variable of a code block that the children of a call alone use
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view() {
+      {{ x := "A" }}
+      @wrap() {
+        <p>{ x }</p>
+      }
+    }
+  plain: view()
+  steps:
+    - want: <div><p>A</p></div>

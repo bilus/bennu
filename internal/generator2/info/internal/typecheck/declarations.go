@@ -156,6 +156,15 @@ func ParseDeclarations(files []TemplFile) (*Declarations, error) {
 			return nil, fmt.Errorf("%s:%d: internal error: the type check gives no signature for the template %s", at.path, at.line, t.Expression.Value)
 		}
 	}
+	// The readers of KindOfAttribute after this point drop its error.
+	if err := validateAttributes(files); err != nil {
+		return nil, err
+	}
+	// The check file of the definitions holds each expression as Go code,
+	// so one text that is no Go breaks the whole file.
+	if err := validateSyntax(files); err != nil {
+		return nil, err
+	}
 	return d, nil
 }
 
@@ -439,7 +448,7 @@ func compileErrors(pkg *packages.Package, files []TemplFile) []error {
 		group := pkg.TypeErrors[i:end]
 		i = end
 		// TODO(bilus): This is a hack.
-		if isUnusedImport(group[0].Msg) {
+		if isUnusedImport(group[0].Msg) || isUnusedVariable(group[0].Msg) {
 			continue
 		}
 		if !slices.ContainsFunc(group, func(e types.Error) bool { return inTemplFile(e.Fset.Position(e.Pos).Filename) }) {
@@ -488,4 +497,17 @@ func cutNumber(s string) (string, int, bool) {
 //	"strings" imported as str and not used
 func isUnusedImport(msg string) bool {
 	return strings.Contains(msg, " imported") && strings.HasSuffix(msg, " and not used")
+}
+
+// isUnusedVariable reports whether msg is the type checker's error for a
+// variable that nothing uses. The check file leaves out parts of a template
+// that may use a code block's variable, such as the children of a call, so
+// the error may be false. go build reports a true one.
+//
+//	declared and not used: x
+//
+// TODO(bilus): Report the error once the check file holds every part of a
+// template.
+func isUnusedVariable(msg string) bool {
+	return strings.HasPrefix(msg, "declared and not used: ")
 }

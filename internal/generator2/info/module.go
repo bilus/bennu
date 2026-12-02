@@ -38,9 +38,6 @@ func Load(dir string) (*Module, error) {
 	if err := validateTemplDecls(files, decls); err != nil {
 		return nil, err
 	}
-	if err := validateAttributes(files); err != nil {
-		return nil, err
-	}
 	defs, err := decls.ParseDefinitions()
 	if err != nil {
 		return nil, err

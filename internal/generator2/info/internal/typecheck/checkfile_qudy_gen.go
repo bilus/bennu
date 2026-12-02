@@ -7,7 +7,6 @@ package typecheck
 
 import (
 	"fmt"
-	"go/ast"
 	"slices"
 
 	parser "github.com/a-h/templ/parser/v2"
@@ -27,91 +26,91 @@ import (
 //		func(any, ...error) {}(/*line page.templ:6:8*/c.Count)
 //	}
 //
-//line checkfile_qudy.go:28
+//line checkfile_qudy.go:27
 func emitCheckFile(s TemplFile, definitions bool) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line checkfile_qudy.go:28
+//line checkfile_qudy.go:27
 	qudyOut(`%v
 `, s.Tree.Package.Expression.Value)
-//line checkfile_qudy.go:30
+//line checkfile_qudy.go:29
 	if !importsTempl(s) {
 		// templ always inserts the imports into the generated .go, so a templ file may
 		// use it without an implicit import.
-//line checkfile_qudy.go:33
+//line checkfile_qudy.go:32
 		qudyOut(`
 import "github.com/a-h/templ"
 `)
-//line checkfile_qudy.go:35
+//line checkfile_qudy.go:34
 	}
 	for _, n := range s.Tree.Nodes {
 		switch n := n.(type) {
 		case *parser.TemplateFileGoExpression:
 			at := locationOf(s.Path, n.Expression)
-//line checkfile_qudy.go:40
+//line checkfile_qudy.go:39
 			qudyOut(`
 %v%v
-`, /*line checkfile_qudy.go:41*/ at.lineDirective(), n.Expression.Value)
-//line checkfile_qudy.go:42
+`, /*line checkfile_qudy.go:40*/ at.lineDirective(), n.Expression.Value)
+//line checkfile_qudy.go:41
 		case *parser.CSSTemplate:
 			emitCSSDecl(s.Path, n, definitions)
 		case *parser.ScriptTemplate:
 			at := locationOf(s.Path, n.Name)
-//line checkfile_qudy.go:46
+//line checkfile_qudy.go:45
 			qudyOut(`
 func %v%v(%v) templ.ComponentScript { return templ.ComponentScript{} }
-`, /*line checkfile_qudy.go:47*/ at.lineDirective(), n.Name.Value, n.Parameters.Value)
-//line checkfile_qudy.go:48
+`, /*line checkfile_qudy.go:46*/ at.lineDirective(), n.Name.Value, n.Parameters.Value)
+//line checkfile_qudy.go:47
 		case *parser.HTMLTemplate:
 			at := locationOf(s.Path, n.Expression)
-//line checkfile_qudy.go:50
+//line checkfile_qudy.go:49
 			qudyOut(`
 func %v%v {
-`, /*line checkfile_qudy.go:51*/ at.lineDirective(), n.Expression.Value)
-//line checkfile_qudy.go:52
+`, /*line checkfile_qudy.go:50*/ at.lineDirective(), n.Expression.Value)
+//line checkfile_qudy.go:51
 			if definitions {
 				for _, e := range collectExpressions(n) {
 					at := locationOf(s.Path, *e.expr)
 					switch {
-					case e.isStatement():
-//line checkfile_qudy.go:56
+					case e.kind == codeBlock, e.isStatement():
+//line checkfile_qudy.go:55
 						qudyOut(`	%v%v
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:58
+//line checkfile_qudy.go:57
 					case e.kind == handlerExpression, e.kind == elementExpression:
-//line checkfile_qudy.go:58
+//line checkfile_qudy.go:57
 						qudyOut(`	_ = %v%v
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:60
+//line checkfile_qudy.go:59
 					case e.kind == classExpression:
 						// templ's own file holds the items in this form.
-//line checkfile_qudy.go:61
+//line checkfile_qudy.go:60
 						qudyOut(`	_ = []any{%v%v}
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:63
+//line checkfile_qudy.go:62
 					case e.kind == styleExpression:
 						// templ passes the values to a function with these
 						// parameters, SanitizeStyleAttributeValues.
-//line checkfile_qudy.go:65
+//line checkfile_qudy.go:64
 						qudyOut(`	func(...any) {}(%v%v)
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:67
+//line checkfile_qudy.go:66
 					default:
 						// A call's arguments may be the results of one call, so
 						// this accepts a value alone and a value with an error.
 						// The parameters repeat those of the witness that the
 						// generated code passes the value to, such as
 						// templ.JoinStringErrs. The two must change together.
-//line checkfile_qudy.go:72
+//line checkfile_qudy.go:71
 						qudyOut(`	func(any, ...error) {}(%v%v)
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:74
+//line checkfile_qudy.go:73
 					}
 				}
 			}
-//line checkfile_qudy.go:76
+//line checkfile_qudy.go:75
 			qudyOut(`}
 `)
-//line checkfile_qudy.go:78
+//line checkfile_qudy.go:77
 		}
 	}
 }
@@ -124,27 +123,27 @@ func %v%v {
 //	}
 func emitCSSDecl(path string, n *parser.CSSTemplate, definitions bool) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line checkfile_qudy.go:89
+//line checkfile_qudy.go:88
 	at := locationOf(path, n.Expression)
-//line checkfile_qudy.go:90
+//line checkfile_qudy.go:89
 	qudyOut(`
 func %v%v templ.CSSClass {
-`, /*line checkfile_qudy.go:91*/ at.lineDirective(), n.Expression.Value)
-//line checkfile_qudy.go:92
+`, /*line checkfile_qudy.go:90*/ at.lineDirective(), n.Expression.Value)
+//line checkfile_qudy.go:91
 	if definitions {
 		for _, e := range cssExpressions(n) {
 			at := locationOf(path, *e.expr)
-//line checkfile_qudy.go:94
+//line checkfile_qudy.go:93
 			qudyOut(`	func(any, ...error) {}(%v%v)
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:96
+//line checkfile_qudy.go:95
 		}
 	}
-//line checkfile_qudy.go:98
+//line checkfile_qudy.go:97
 	qudyOut(`	return nil
 }
 `)
-//line checkfile_qudy.go:100
+//line checkfile_qudy.go:99
 }
 
 // importsTempl reports whether the templ file imports templ's package under
@@ -153,36 +152,6 @@ func importsTempl(s TemplFile) bool {
 	return slices.ContainsFunc(s.Imports(), func(i ImportStatement) bool {
 		return i.Path == "github.com/a-h/templ" && (i.Name == "" || i.Name == "templ")
 	})
-}
-
-// unwrapExpression returns the template's expression inside its statement
-// of the check file. emitCheckFile writes one of five forms:
-//
-//	c.Inc(lv)                          a handler or a template's element that is a call
-//	_ = c.Inc                          any other handler or element
-//	func(any, ...error) {}(c.Count)    a value
-//	_ = []any{"card", c.Class}         a list of classes
-//	func(...any) {}("color:red", m)    a list of styles
-//
-// For a list it returns the expression that holds the items.
-func unwrapExpression(stmt ast.Stmt, e uncheckedExpression) (ast.Expr, bool) {
-	switch stmt := stmt.(type) {
-	case *ast.ExprStmt:
-		if e.kind == handlerExpression || e.kind == elementExpression || e.kind == styleExpression {
-			return stmt.X, true
-		}
-		call, ok := stmt.X.(*ast.CallExpr)
-		if !ok || len(call.Args) != 1 {
-			return nil, false
-		}
-		return call.Args[0], true
-	case *ast.AssignStmt:
-		if len(stmt.Rhs) != 1 {
-			return nil, false
-		}
-		return stmt.Rhs[0], true
-	}
-	return nil, false
 }
 
 func emitOutsideCapture(format string, args ...any) {

@@ -1,12 +1,9 @@
 package info
 
 import (
-	"errors"
-
 	parser "github.com/a-h/templ/parser/v2"
 
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
-	"github.com/bilus/bennu/internal/generator2/internal/generr"
 )
 
 // Attribute describes an attribute whose value is an expression.
@@ -133,7 +130,7 @@ func liveParams(decls *typecheck.Declarations, node *parser.HTMLTemplate) []Para
 // otherwise, such as phx-click={ c.Label() }.
 func newAttribute(defs *typecheck.Definitions, written uncheckedAttribute, liveParams []Param) Attribute {
 	a := written.attribute
-	// validateAttributes has reported a name that bennu refuses.
+	// ParseDeclarations has reported a name that bennu refuses.
 	kind, _ := typecheck.KindOfAttribute(written.element, a)
 	switch kind {
 	case typecheck.EventAttribute:
@@ -188,25 +185,4 @@ func uncheckedAttributes(nodes []parser.Node) []uncheckedAttribute {
 		found = append(found, uncheckedAttributes(el.Children)...)
 	}
 	return found
-}
-
-// validateAttributes returns an error for each attribute with a name that
-// bennu refuses, at the attribute's place in its templ file.
-func validateAttributes(files []TemplFile) error {
-	var errs []error
-	for _, f := range files {
-		for _, n := range f.file.Tree.Nodes {
-			node, ok := n.(*parser.HTMLTemplate)
-			if !ok {
-				continue
-			}
-			for _, written := range uncheckedAttributes(node.Children) {
-				if _, err := typecheck.KindOfAttribute(written.element, written.attribute); err != nil {
-					at := written.attribute.Range.From
-					errs = append(errs, generr.WrapTemplateError(f.file.Path, generr.NewSyntaxError(at, "%w", err)))
-				}
-			}
-		}
-	}
-	return errors.Join(errs...)
 }

@@ -4,7 +4,6 @@ package typecheck
 
 import (
 	"fmt"
-	"go/ast"
 	"slices"
 
 	parser "github.com/a-h/templ/parser/v2"
@@ -53,7 +52,7 @@ func emitCheckFile(s TemplFile, definitions bool) {
 				for _, e := range collectExpressions(n) {
 					at := locationOf(s.Path, *e.expr)
 					switch {
-					case e.isStatement():
+					case e.kind == codeBlock, e.isStatement():
 					//`	~{at.lineDirective()}~{e.expr.Value}
 					case e.kind == handlerExpression, e.kind == elementExpression:
 					//`	_ = ~{at.lineDirective()}~{e.expr.Value}
@@ -105,36 +104,6 @@ func importsTempl(s TemplFile) bool {
 	return slices.ContainsFunc(s.Imports(), func(i ImportStatement) bool {
 		return i.Path == "github.com/a-h/templ" && (i.Name == "" || i.Name == "templ")
 	})
-}
-
-// unwrapExpression returns the template's expression inside its statement
-// of the check file. emitCheckFile writes one of five forms:
-//
-//	c.Inc(lv)                          a handler or a template's element that is a call
-//	_ = c.Inc                          any other handler or element
-//	func(any, ...error) {}(c.Count)    a value
-//	_ = []any{"card", c.Class}         a list of classes
-//	func(...any) {}("color:red", m)    a list of styles
-//
-// For a list it returns the expression that holds the items.
-func unwrapExpression(stmt ast.Stmt, e uncheckedExpression) (ast.Expr, bool) {
-	switch stmt := stmt.(type) {
-	case *ast.ExprStmt:
-		if e.kind == handlerExpression || e.kind == elementExpression || e.kind == styleExpression {
-			return stmt.X, true
-		}
-		call, ok := stmt.X.(*ast.CallExpr)
-		if !ok || len(call.Args) != 1 {
-			return nil, false
-		}
-		return call.Args[0], true
-	case *ast.AssignStmt:
-		if len(stmt.Rhs) != 1 {
-			return nil, false
-		}
-		return stmt.Rhs[0], true
-	}
-	return nil, false
 }
 
 func emitOutsideCapture(format string, args ...any) {
