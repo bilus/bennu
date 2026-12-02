@@ -221,6 +221,47 @@ func TestParseDeclarations_RelativePath(t *testing.T) {
 	}
 }
 
+// The cases with an alias record the expected behavior: Elem follows the
+// aliases of its receiver, removes one pointer, and returns the target
+// without resolving it.
+func TestType_Elem(t *testing.T) {
+	decls, _, trees := runTypeCheck(t, map[string]string{
+		"state.go":   "package main\n\ntype Y struct{}\n\ntype A = *Y\n\ntype Chain = A\n\ntype X = *A\n\ntype Defined *Y\n",
+		"page.templ": "package main\n\ntempl page(direct *Y, twice **Y, alias A, chain Chain, nested X, defined Defined, plain Y) {\n\t<h1>Hi</h1>\n}\n",
+	})
+	sig, ok := decls.LookupFunctionDecl(findTemplate(t, trees["page.templ"], "page"))
+	if !ok {
+		t.Fatal("the declarations hold no declaration for a checked template")
+	}
+	cases := []struct {
+		param string
+		want  string // the target as Go code names it; empty for no pointer
+	}{
+		{param: "direct", want: "Y"},
+		{param: "twice", want: "*Y"},
+		{param: "alias", want: "main.Y"},
+		{param: "chain", want: "main.Y"},
+		{param: "nested", want: "main.A"},
+		{param: "defined", want: ""},
+		{param: "plain", want: ""},
+	}
+	for i, c := range cases {
+		t.Run(c.param, func(t *testing.T) {
+			elem, ok := sig.Params[i].Type.Elem()
+			if ok != (c.want != "") || elem.Fragment != c.want {
+				t.Errorf("got the target %q and %t, want %q", elem.Fragment, ok, c.want)
+			}
+		})
+	}
+	t.Run("the target of nested is itself a pointer", func(t *testing.T) {
+		elem, _ := sig.Params[4].Type.Elem()
+		target, ok := elem.Elem()
+		if !ok || target.Fragment != "main.Y" {
+			t.Errorf("got the target %q and %t, want %q", target.Fragment, ok, "main.Y")
+		}
+	})
+}
+
 func TestTemplFile_TemplGoPath(t *testing.T) {
 	f := typecheck.TemplFile{Path: filepath.Join("app", "page.templ"), Tree: nil}
 	if got, want := f.TemplGoPath(), filepath.Join("app", "page_templ.go"); got != want {

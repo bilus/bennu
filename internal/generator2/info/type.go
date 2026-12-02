@@ -3,7 +3,6 @@ package info
 import (
 	"go/token"
 	"go/types"
-	"strings"
 
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
 	xslices "github.com/bilus/bennu/pkg/slices"
@@ -43,16 +42,11 @@ type NonPointer struct {
 
 // Elem returns the type that the pointer points to.
 func (p Pointer) Elem() Type {
-	ptr, ok := types.Unalias(p.checked.Type).(*types.Pointer)
+	elem, ok := p.checked.Elem()
 	if !ok {
 		return zeroNonPointer
 	}
-	fragment, written := strings.CutPrefix(p.checked.Fragment, "*")
-	if !written {
-		// An alias of a pointer names no target, so Go's own name stands in.
-		fragment = types.TypeString(ptr.Elem(), func(p *types.Package) string { return p.Name() })
-	}
-	return newType(typecheck.Type{Type: ptr.Elem(), Fragment: fragment, Results: nil})
+	return newType(elem)
 }
 
 // Len returns the number of the call's results.
@@ -93,7 +87,7 @@ func (t checkedType) String() string {
 }
 
 func (t checkedType) IsRuntimeCtx() bool {
-	return isRuntimeCtx(t.checked.Type)
+	return typecheck.IsRuntimeCtx(t.checked.Type)
 }
 
 func (t checkedType) IsStringer() bool {
@@ -127,28 +121,6 @@ var stringer = types.NewInterfaceType([]*types.Func{
 	types.NewFunc(token.NoPos, nil, "String", types.NewSignatureType(nil, nil, nil, nil,
 		types.NewTuple(types.NewVar(token.NoPos, nil, "", types.Typ[types.String])), false)),
 }, nil).Complete()
-
-// runtimePath is the import path of bennu's runtime.
-const runtimePath = "github.com/bilus/bennu"
-
-// isRuntimeCtx reports whether the type is the runtime's Ctx or its alias.
-//
-//	lv bennu.Ctx     true
-//	lv Ctx           true, with type Ctx = bennu.Ctx in the package
-//	lv *bennu.Ctx    false
-func isRuntimeCtx(t types.Type) bool {
-	for {
-		alias, ok := t.(*types.Alias)
-		if !ok {
-			return false
-		}
-		obj := alias.Obj()
-		if obj.Name() == "Ctx" && obj.Pkg() != nil && obj.Pkg().Path() == runtimePath {
-			return true
-		}
-		t = alias.Rhs()
-	}
-}
 
 // zeroNonPointer is the type of a zero value, which holds no checked type.
 var zeroNonPointer NonPointer

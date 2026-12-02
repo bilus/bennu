@@ -33,6 +33,9 @@ type Declarations struct {
 // TemplSuffix ends the name of a templ file.
 const TemplSuffix = ".templ"
 
+// runtimePath is the import path of bennu's runtime.
+const runtimePath = "github.com/bilus/bennu"
+
 // The suffixes of the two Go files generated for a templ file.
 const (
 	templGoSuffix   = "_templ.go"
@@ -156,6 +159,9 @@ func ParseDeclarations(files []TemplFile) (*Declarations, error) {
 			return nil, fmt.Errorf("%s:%d: internal error: the type check gives no signature for the template %s", at.path, at.line, t.Expression.Value)
 		}
 	}
+	if err := validateTemplDecls(files, d.decls); err != nil {
+		return nil, err
+	}
 	// The readers of KindOfAttribute after this point drop its error.
 	if err := validateAttributes(files); err != nil {
 		return nil, err
@@ -166,6 +172,49 @@ func ParseDeclarations(files []TemplFile) (*Declarations, error) {
 		return nil, err
 	}
 	return d, nil
+}
+
+// IsRuntimeCtx reports whether the type is the runtime's Ctx or its alias.
+//
+//	lv bennu.Ctx     true
+//	lv Ctx           true, with type Ctx = bennu.Ctx in the package
+//	lv *bennu.Ctx    false
+func IsRuntimeCtx(t types.Type) bool {
+	for {
+		alias, ok := t.(*types.Alias)
+		if !ok {
+			return false
+		}
+		obj := alias.Obj()
+		if obj.Name() == "Ctx" && obj.Pkg() != nil && obj.Pkg().Path() == runtimePath {
+			return true
+		}
+		t = alias.Rhs()
+	}
+}
+
+// Elem returns the type that a pointer points to (false for no pointer).
+//
+// It follows every alias of the receiver, removes one pointer, and keeps
+// the target as declared. A defined type with a pointer below it is no
+// pointer.
+//
+//	*Y                             Y
+//	**Y                            *Y
+//	Chain, with type Chain = A     Y, with type A = *Y
+//	X, with type X = *A            A
+//	Defined, with type Defined *Y  false
+func (t Type) Elem() (Type, bool) {
+	ptr, ok := types.Unalias(t.Type).(*types.Pointer)
+	if !ok {
+		return Type{Type: nil, Fragment: "", Results: nil}, false
+	}
+	fragment, written := strings.CutPrefix(t.Fragment, "*")
+	if !written {
+		// An alias of a pointer names no target, so Go's own name stands in.
+		fragment = types.TypeString(ptr.Elem(), func(p *types.Package) string { return p.Name() })
+	}
+	return Type{Type: ptr.Elem(), Fragment: fragment, Results: nil}, true
 }
 
 // Imports returns the imports that the templ file declares, in its order.

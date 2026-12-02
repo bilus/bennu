@@ -13,6 +13,45 @@ import (
 	"github.com/bilus/bennu/internal/generator2/internal/generr"
 )
 
+// validateTemplDecls returns an error for each template with a declaration
+// that bennu refuses, at the declaration's place in its templ file.
+func validateTemplDecls(files []TemplFile, decls map[*parser.HTMLTemplate]FunctionDecl) error {
+	var errs []error
+	for _, f := range files {
+		for _, n := range f.Tree.Nodes {
+			t, ok := n.(*parser.HTMLTemplate)
+			if !ok {
+				continue
+			}
+			decl, ok := decls[t]
+			if !ok {
+				continue
+			}
+			if err := validateTemplDecl(decl); err != nil {
+				errs = append(errs, generr.WrapTemplateError(f.Path, generr.NewSyntaxError(t.Expression.Range.From, "%w", err)))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// validateTemplDecl returns an error for a first parameter that is a pointer
+// to the Ctx, and for a live template with type parameters.
+func validateTemplDecl(decl FunctionDecl) error {
+	if len(decl.Params) == 0 {
+		return nil
+	}
+	first := decl.Params[0].Type
+	if elem, ok := first.Elem(); ok && IsRuntimeCtx(elem.Type) { // Detect a common user error.
+		return fmt.Errorf("the first parameter of the template %s is a pointer to the Ctx (%s); use %s", decl.Name, first.Fragment, elem.Fragment)
+	}
+	if decl.Generic && IsRuntimeCtx(first.Type) {
+		// TODO(bilus): Add support for generic state types.
+		return fmt.Errorf("generic live templates are not supported: template %s has type parameters", decl.Name)
+	}
+	return nil
+}
+
 // validateAttributes returns an error for each attribute with a name that
 // bennu refuses, at the attribute's place in its templ file.
 func validateAttributes(files []TemplFile) error {

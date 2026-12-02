@@ -1,7 +1,6 @@
 package info
 
 import (
-	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -33,9 +32,6 @@ func Load(dir string) (*Module, error) {
 	}
 	decls, err := parseDeclarations(files)
 	if err != nil {
-		return nil, err
-	}
-	if err := validateTemplDecls(files, decls); err != nil {
 		return nil, err
 	}
 	defs, err := decls.ParseDefinitions()
@@ -71,47 +67,6 @@ func parseFiles(dir string) ([]TemplFile, error) {
 // returns them or their compile errors as one error.
 func parseDeclarations(files []TemplFile) (*typecheck.Declarations, error) {
 	return typecheck.ParseDeclarations(xslices.Map(files, func(f TemplFile) typecheck.TemplFile { return f.file }))
-}
-
-// validateTemplDecls verifies that every template's declaration is supported by bennu.
-func validateTemplDecls(files []TemplFile, decls *typecheck.Declarations) error {
-	var errs []error
-	for _, f := range files {
-		for _, n := range f.file.Tree.Nodes {
-			t, ok := n.(*parser.HTMLTemplate)
-			if !ok {
-				continue
-			}
-			checked, ok := decls.LookupFunctionDecl(t)
-			if !ok {
-				continue
-			}
-			decl, ok := newTemplDecl(checked)
-			if !ok {
-				continue
-			}
-			if err := validateTemplDecl(decl); err != nil {
-				errs = append(errs, generr.WrapTemplateError(f.file.Path, generr.NewSyntaxError(t.Expression.Range.From, "%w", err)))
-			}
-		}
-	}
-	return errors.Join(errs...)
-}
-
-// validateTemplDecl verifies that a template's declaration is supported by bennu.
-func validateTemplDecl(decl FunctionDecl[Templ]) error {
-	if len(decl.params) == 0 {
-		return nil
-	}
-	first := decl.params[0].Type()
-	if ptr, ok := first.(Pointer); ok && ptr.Elem().IsRuntimeCtx() {
-		return fmt.Errorf("the first parameter of the template %s is a pointer to the Ctx (%s); use %s", decl.Name(), first, ptr.Elem())
-	}
-	if decl.IsGeneric() && first.IsRuntimeCtx() {
-		// TODO(bilus): Add support for generic state types.
-		return fmt.Errorf("the live template %s has type parameters, which bennu does not support; use concrete types", decl.Name())
-	}
-	return nil
 }
 
 func newPackages(files []TemplFile, decls *typecheck.Declarations, defs *typecheck.Definitions, attributes attributes, calls map[*parser.TemplElementExpression]TemplateCall) []*Package {
