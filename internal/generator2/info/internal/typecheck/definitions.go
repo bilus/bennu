@@ -141,45 +141,115 @@ func (l loadedImporter) Import(path string) (*types.Package, error) {
 }
 
 // collectExpressions returns the expressions and the code blocks in a
-// template, in the order they appear.
+// template, in the order they appear. It leaves out a branch's conditions,
+// which have no type.
 //
 //	{{ n := c.Count }}<p>{ n }</p>    n := c.Count, n
-//
-// TODO(bilus): Type-check all types of expressions, with a function body that
-// repeats the template's branches and loops.
 func collectExpressions(t *parser.HTMLTemplate) []uncheckedExpression {
-	exprs, flat := collectExpressionsInNodes(t.Children)
-	if !flat {
-		return nil
+	return expressionsOf(templateBody(t))
+}
+
+// expressionsOf returns the expressions of the nodes and of the arms below
+// them, in the order of the markup.
+func expressionsOf(nodes []bodyNode) []uncheckedExpression {
+	var exprs []uncheckedExpression
+	for _, n := range nodes {
+		if len(n.arms) == 0 {
+			exprs = append(exprs, n.expr)
+		}
+		for _, a := range n.arms {
+			exprs = append(exprs, expressionsOf(a.body)...)
+		}
 	}
 	return exprs
 }
 
-// collectExpressionsInNodes returns the expression the nodes contain, in the order they
-// appear,
-func collectExpressionsInNodes(nodes []parser.Node) ([]uncheckedExpression, bool) {
-	var exprs []uncheckedExpression
+// bodyNode is one part of a template's body in the check file: an
+// expression or a code block, or a branch.
+type bodyNode struct {
+	expr uncheckedExpression // zero for a branch
+	arms []arm               // of a branch: the if, each else if, the else
+}
+
+// arm is one arm of a branch with the nodes below it.
+type arm struct {
+	condition *parser.Expression // nil for an else alone
+	body      []bodyNode
+}
+
+// templateBody returns the template's expressions, code blocks and
+// branches as the check file writes them. It returns nil for a template
+// with a node that the check file does not hold.
+//
+// TODO(bilus): Add loops and switches.
+func templateBody(t *parser.HTMLTemplate) []bodyNode {
+	body, ok := bodyOf(t.Children)
+	if !ok {
+		return nil
+	}
+	return body
+}
+
+// bodyOf returns the body nodes of the nodes, and false for a node that
+// the check file does not hold.
+func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
+	var body []bodyNode
 	for _, n := range nodes {
 		switch n := n.(type) {
 		case *parser.Text, *parser.Whitespace, *parser.DocType, *parser.HTMLComment:
 		case *parser.TemplElementExpression:
-			exprs = append(exprs, uncheckedExpression{expr: &n.Expression, kind: elementExpression})
+			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: elementExpression}, arms: nil})
 		case *parser.StringExpression:
-			exprs = append(exprs, uncheckedExpression{expr: &n.Expression, kind: valueExpression})
+			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: valueExpression}, arms: nil})
 		case *parser.GoCode:
-			exprs = append(exprs, uncheckedExpression{expr: &n.Expression, kind: codeBlock})
+			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: codeBlock}, arms: nil})
 		case *parser.Element:
-			exprs = append(exprs, attributeExpressions(n)...)
-			below, flat := collectExpressionsInNodes(n.Children)
-			if !flat {
+			for _, e := range attributeExpressions(n) {
+				body = append(body, bodyNode{expr: e, arms: nil})
+			}
+			below, ok := bodyOf(n.Children)
+			if !ok {
 				return nil, false
 			}
-			exprs = append(exprs, below...)
+			body = append(body, below...)
+		case *parser.IfExpression:
+			arms, ok := armsOf(n)
+			if !ok {
+				return nil, false
+			}
+			body = append(body, bodyNode{expr: uncheckedExpression{expr: nil, kind: valueExpression}, arms: arms})
 		default:
 			return nil, false
 		}
 	}
-	return exprs, true
+	return body, true
+}
+
+// armsOf returns the arms of a branch in the order of the markup, and
+// false for a node below them that the check file does not hold.
+//
+//	if a { ... } else if b { ... } else { ... }    a, b, and an arm without a condition
+func armsOf(n *parser.IfExpression) ([]arm, bool) {
+	then, ok := bodyOf(n.Then)
+	if !ok {
+		return nil, false
+	}
+	arms := []arm{{condition: &n.Expression, body: then}}
+	for i := range n.ElseIfs {
+		then, ok := bodyOf(n.ElseIfs[i].Then)
+		if !ok {
+			return nil, false
+		}
+		arms = append(arms, arm{condition: &n.ElseIfs[i].Expression, body: then})
+	}
+	if len(n.Else) > 0 {
+		otherwise, ok := bodyOf(n.Else)
+		if !ok {
+			return nil, false
+		}
+		arms = append(arms, arm{condition: nil, body: otherwise})
+	}
+	return arms, true
 }
 
 // attributeExpressions returns the expressions of an element's attributes,

@@ -1,5 +1,6 @@
 # The generator knows the type of a plain template's expression after a code
-# block, and reports a mistake there and in the block's own text.
+# block and inside a branch, and reports a mistake there, in the block's own
+# text and in a condition.
 
 - name: a value with a String method that a code block declares
   state: |
@@ -95,3 +96,162 @@
   plain: view()
   steps:
     - want: <div><p>A</p></div>
+
+- name: a value with a String method inside a branch
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view(at Stamp, on bool) {
+      if on {
+        <p>{ at }</p>
+      }
+    }
+  plain: view(Stamp{}, true)
+  steps:
+    - want: <p>noon</p>
+
+- name: a mistake in a text expression inside a branch
+  templ: |
+    templ view(name string) {
+      if name != "" {
+        <p>{ name.Missing }</p>
+      }
+    }
+  error: "page.templ:5:15: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake in a condition
+  templ: |
+    templ view(name string) {
+      if name.Missing {
+        <p>a</p>
+      }
+    }
+  error: "page.templ:4:11: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a condition that is no bool
+  templ: |
+    templ view(name string) {
+      if name {
+        <p>a</p>
+      }
+    }
+  error: "page.templ:4:6: non-boolean condition in if statement"
+  absent:
+    - page_templ.go
+
+- name: a mistake in the condition of an else if
+  templ: |
+    templ view(name string) {
+      if name == "a" {
+        <p>a</p>
+      } else if name.Missing {
+        <p>b</p>
+      }
+    }
+  error: "page.templ:6:18: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside an else if
+  templ: |
+    templ view(name string) {
+      if name == "a" {
+        <p>a</p>
+      } else if name == "b" {
+        <p>{ name.Missing }</p>
+      } else {
+        <p>c</p>
+      }
+    }
+  error: "page.templ:7:15: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside an else
+  templ: |
+    templ view(name string) {
+      if name == "a" {
+        <p>a</p>
+      } else if name == "b" {
+        <p>b</p>
+      } else {
+        <p>{ name.Missing }</p>
+      }
+    }
+  error: "page.templ:9:15: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a branch of a branch
+  templ: |
+    templ view(name string) {
+      if name != "" {
+        <div>
+          if name != "a" {
+            <p>{ name.Missing }</p>
+          }
+        </div>
+      }
+    }
+  error: "page.templ:7:19: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake after a branch
+  templ: |
+    templ view(name string) {
+      if name != "" {
+        <p>a</p>
+      }
+      <p>{ name.Missing }</p>
+    }
+  error: "page.templ:7:13: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a branch with an else if and an else
+  templ: |
+    templ view(name string) {
+      if name == "a" {
+        <p>a</p>
+      } else if name == "b" {
+        <p>{ name }</p>
+      } else {
+        <p>c</p>
+      }
+    }
+  plain: view("b")
+  steps:
+    - want: <p>b</p>
+
+- name: a variable that a condition declares
+  templ: |
+    templ view(name string) {
+      if n := len(name); n > 0 {
+        <p>{ n }</p>
+      }
+    }
+  plain: view("abc")
+  steps:
+    - want: <p>3</p>
+
+- name: code blocks of two arms that declare one name with two types
+  templ: |
+    templ view(on bool) {
+      if on {
+        {{ x := 1 }}
+        <p>{ x }</p>
+      } else {
+        {{ x := "s" }}
+        <p>{ x }</p>
+      }
+    }
+  plain: view(false)
+  steps:
+    - want: <p>s</p>

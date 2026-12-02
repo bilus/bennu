@@ -136,8 +136,8 @@ func templateCalls(nodes []parser.Node) []*parser.TemplElementExpression {
 	return found
 }
 
-// textExpressions returns the text expressions among the nodes and below
-// their elements.
+// textExpressions returns the text expressions among the nodes, below
+// their elements and in the arms of their branches.
 func textExpressions(nodes []parser.Node) []*parser.Expression {
 	var found []*parser.Expression
 	for _, n := range nodes {
@@ -146,6 +146,12 @@ func textExpressions(nodes []parser.Node) []*parser.Expression {
 			found = append(found, &n.Expression)
 		case *parser.Element:
 			found = append(found, textExpressions(n.Children)...)
+		case *parser.IfExpression:
+			found = append(found, textExpressions(n.Then)...)
+			for _, elseIf := range n.ElseIfs {
+				found = append(found, textExpressions(elseIf.Then)...)
+			}
+			found = append(found, textExpressions(n.Else)...)
 		}
 	}
 	return found

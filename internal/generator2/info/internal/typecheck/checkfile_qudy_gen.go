@@ -68,51 +68,104 @@ func %v%v {
 `, /*line checkfile_qudy.go:50*/ at.lineDirective(), n.Expression.Value)
 //line checkfile_qudy.go:51
 			if definitions {
-				for _, e := range collectExpressions(n) {
-					at := locationOf(s.Path, *e.expr)
-					switch {
-					case e.kind == codeBlock, e.isStatement():
-//line checkfile_qudy.go:55
-						qudyOut(`	%v%v
-`, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:57
-					case e.kind == handlerExpression, e.kind == elementExpression:
-//line checkfile_qudy.go:57
-						qudyOut(`	_ = %v%v
-`, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:59
-					case e.kind == classExpression:
-						// templ's own file holds the items in this form.
-//line checkfile_qudy.go:60
-						qudyOut(`	_ = []any{%v%v}
-`, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:62
-					case e.kind == styleExpression:
-						// templ passes the values to a function with these
-						// parameters, SanitizeStyleAttributeValues.
-//line checkfile_qudy.go:64
-						qudyOut(`	func(...any) {}(%v%v)
-`, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:66
-					default:
-						// A call's arguments may be the results of one call, so
-						// this accepts a value alone and a value with an error.
-						// The parameters repeat those of the witness that the
-						// generated code passes the value to, such as
-						// templ.JoinStringErrs. The two must change together.
-//line checkfile_qudy.go:71
-						qudyOut(`	func(any, ...error) {}(%v%v)
-`, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:73
-					}
-				}
+				emitBody(s.Path, templateBody(n))
 			}
-//line checkfile_qudy.go:75
+//line checkfile_qudy.go:53
 			qudyOut(`}
 `)
-//line checkfile_qudy.go:77
+//line checkfile_qudy.go:55
 		}
 	}
+}
+
+// emitBody writes the statements of a template's body.
+//
+//	func(any, ...error) {}(/*line page.templ:6:8*/c.Count)
+//	if /*line page.templ:7:5*/c.Count > 0 {
+//	func(any, ...error) {}(/*line page.templ:8:9*/c.Label)
+//	}
+func emitBody(path string, nodes []bodyNode) {
+	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
+//line checkfile_qudy.go:66
+	for _, n := range nodes {
+		if len(n.arms) > 0 {
+			emitBranch(path, n.arms)
+			continue
+		}
+		e := n.expr
+		at := locationOf(path, *e.expr)
+		switch {
+		case e.kind == codeBlock, e.isStatement():
+//line checkfile_qudy.go:74
+			qudyOut(`	%v%v
+`, at.lineDirective(), e.expr.Value)
+//line checkfile_qudy.go:76
+		case e.kind == handlerExpression, e.kind == elementExpression:
+//line checkfile_qudy.go:76
+			qudyOut(`	_ = %v%v
+`, at.lineDirective(), e.expr.Value)
+//line checkfile_qudy.go:78
+		case e.kind == classExpression:
+			// templ's own file holds the items in this form.
+//line checkfile_qudy.go:79
+			qudyOut(`	_ = []any{%v%v}
+`, at.lineDirective(), e.expr.Value)
+//line checkfile_qudy.go:81
+		case e.kind == styleExpression:
+			// templ passes the values to a function with these
+			// parameters, SanitizeStyleAttributeValues.
+//line checkfile_qudy.go:83
+			qudyOut(`	func(...any) {}(%v%v)
+`, at.lineDirective(), e.expr.Value)
+//line checkfile_qudy.go:85
+		default:
+			// A call's arguments may be the results of one call, so
+			// this accepts a value alone and a value with an error:
+			// { name } and { greeting(name) }, where greeting
+			// returns (string, error). _ = greeting(name) would not
+			// compile. The parameters repeat those of the witness that the
+			// generated code passes the value to, such as
+			// templ.JoinStringErrs. The two must change together.
+//line checkfile_qudy.go:92
+			qudyOut(`	func(any, ...error) {}(%v%v)
+`, at.lineDirective(), e.expr.Value)
+//line checkfile_qudy.go:94
+		}
+	}
+}
+
+// emitBranch writes a branch as Go's if statement, so each arm keeps the
+// variables of its condition and of its code blocks to itself.
+func emitBranch(path string, arms []arm) {
+	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
+//line checkfile_qudy.go:101
+	for i, a := range arms {
+		if a.condition == nil {
+//line checkfile_qudy.go:102
+			qudyOut(`	} else {
+`)
+//line checkfile_qudy.go:104
+			emitBody(path, a.body)
+			continue
+		}
+		at := locationOf(path, *a.condition)
+		if i == 0 {
+//line checkfile_qudy.go:108
+			qudyOut(`	if %v%v {
+`, at.lineDirective(), a.condition.Value)
+//line checkfile_qudy.go:110
+		} else {
+//line checkfile_qudy.go:110
+			qudyOut(`	} else if %v%v {
+`, at.lineDirective(), a.condition.Value)
+//line checkfile_qudy.go:112
+		}
+		emitBody(path, a.body)
+	}
+//line checkfile_qudy.go:114
+	qudyOut(`	}
+`)
+//line checkfile_qudy.go:116
 }
 
 // emitCSSDecl writes the function of a css declaration.
@@ -123,27 +176,27 @@ func %v%v {
 //	}
 func emitCSSDecl(path string, n *parser.CSSTemplate, definitions bool) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line checkfile_qudy.go:88
+//line checkfile_qudy.go:125
 	at := locationOf(path, n.Expression)
-//line checkfile_qudy.go:89
+//line checkfile_qudy.go:126
 	qudyOut(`
 func %v%v templ.CSSClass {
-`, /*line checkfile_qudy.go:90*/ at.lineDirective(), n.Expression.Value)
-//line checkfile_qudy.go:91
+`, /*line checkfile_qudy.go:127*/ at.lineDirective(), n.Expression.Value)
+//line checkfile_qudy.go:128
 	if definitions {
 		for _, e := range cssExpressions(n) {
 			at := locationOf(path, *e.expr)
-//line checkfile_qudy.go:93
+//line checkfile_qudy.go:130
 			qudyOut(`	func(any, ...error) {}(%v%v)
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:95
+//line checkfile_qudy.go:132
 		}
 	}
-//line checkfile_qudy.go:97
+//line checkfile_qudy.go:134
 	qudyOut(`	return nil
 }
 `)
-//line checkfile_qudy.go:99
+//line checkfile_qudy.go:136
 }
 
 // importsTempl reports whether the templ file imports templ's package under

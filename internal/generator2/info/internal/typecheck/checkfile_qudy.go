@@ -49,33 +49,69 @@ func emitCheckFile(s TemplFile, definitions bool) {
 			//`
 			//`func ~{at.lineDirective()}~{n.Expression.Value} {
 			if definitions {
-				for _, e := range collectExpressions(n) {
-					at := locationOf(s.Path, *e.expr)
-					switch {
-					case e.kind == codeBlock, e.isStatement():
-					//`	~{at.lineDirective()}~{e.expr.Value}
-					case e.kind == handlerExpression, e.kind == elementExpression:
-					//`	_ = ~{at.lineDirective()}~{e.expr.Value}
-					case e.kind == classExpression:
-					// templ's own file holds the items in this form.
-					//`	_ = []any{~{at.lineDirective()}~{e.expr.Value}}
-					case e.kind == styleExpression:
-					// templ passes the values to a function with these
-					// parameters, SanitizeStyleAttributeValues.
-					//`	func(...any) {}(~{at.lineDirective()}~{e.expr.Value})
-					default:
-						// A call's arguments may be the results of one call, so
-						// this accepts a value alone and a value with an error.
-						// The parameters repeat those of the witness that the
-						// generated code passes the value to, such as
-						// templ.JoinStringErrs. The two must change together.
-						//`	func(any, ...error) {}(~{at.lineDirective()}~{e.expr.Value})
-					}
-				}
+				emitBody(s.Path, templateBody(n))
 			}
 			//`}
 		}
 	}
+}
+
+// emitBody writes the statements of a template's body.
+//
+//	func(any, ...error) {}(/*line page.templ:6:8*/c.Count)
+//	if /*line page.templ:7:5*/c.Count > 0 {
+//	func(any, ...error) {}(/*line page.templ:8:9*/c.Label)
+//	}
+func emitBody(path string, nodes []bodyNode) {
+	for _, n := range nodes {
+		if len(n.arms) > 0 {
+			emitBranch(path, n.arms)
+			continue
+		}
+		e := n.expr
+		at := locationOf(path, *e.expr)
+		switch {
+		case e.kind == codeBlock, e.isStatement():
+		//`	~{at.lineDirective()}~{e.expr.Value}
+		case e.kind == handlerExpression, e.kind == elementExpression:
+		//`	_ = ~{at.lineDirective()}~{e.expr.Value}
+		case e.kind == classExpression:
+		// templ's own file holds the items in this form.
+		//`	_ = []any{~{at.lineDirective()}~{e.expr.Value}}
+		case e.kind == styleExpression:
+		// templ passes the values to a function with these
+		// parameters, SanitizeStyleAttributeValues.
+		//`	func(...any) {}(~{at.lineDirective()}~{e.expr.Value})
+		default:
+			// A call's arguments may be the results of a call, so
+			// this accepts a single value and a value plus an error:
+			// { name } and { greeting(name) }, where greeting
+			// returns (string, error). _ = greeting(name) would not
+			// compile.
+			// NOTE: templ.JoinStringErrs duplicates the logic.
+			//`	func(any, ...error) {}(~{at.lineDirective()}~{e.expr.Value})
+		}
+	}
+}
+
+// emitBranch writes a branch as Go's if statement, so each arm keeps the
+// variables of its condition and of its code blocks to itself.
+func emitBranch(path string, arms []arm) {
+	for i, a := range arms {
+		if a.condition == nil {
+			//`	} else {
+			emitBody(path, a.body)
+			continue
+		}
+		at := locationOf(path, *a.condition)
+		if i == 0 {
+			//`	if ~{at.lineDirective()}~{a.condition.Value} {
+		} else {
+			//`	} else if ~{at.lineDirective()}~{a.condition.Value} {
+		}
+		emitBody(path, a.body)
+	}
+	//`	}
 }
 
 // emitCSSDecl writes the function of a css declaration.

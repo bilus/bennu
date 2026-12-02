@@ -7,7 +7,7 @@
     templ list[T any](lv bennu.Ctx, xs []T) {
       <h1>Hi</h1>
     }
-  error: "page.templ:5:7: the live template list has type parameters, which bennu does not support; use concrete types"
+  error: "page.templ:5:7: generic live templates are not supported: template list has type parameters"
 
 - name: a live template whose receiver has type parameters
   state: |
@@ -18,7 +18,7 @@
     templ (b Box[T]) view(lv bennu.Ctx) {
       <h1>Hi</h1>
     }
-  error: "page.templ:5:7: the live template view has type parameters, which bennu does not support; use concrete types"
+  error: "page.templ:5:7: generic live templates are not supported: template view has type parameters"
 
 - name: a pointer to the Ctx as the first parameter
   templ: |
