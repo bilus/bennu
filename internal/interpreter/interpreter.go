@@ -135,8 +135,12 @@ const (
 )
 
 // crash logs the error and any panic stack, cancels the process context,
-// and returns a Crash effect containing the report.
+// and returns a Crash effect containing the report. It logs and returns
+// nothing for a process that Close ended, since bennu ended it on purpose.
 func (s *Interpreter) crash(during string, m event.Event, err error) []effect.Effect {
+	if errors.Is(context.Cause(s.ctx), errClosed) {
+		return nil
+	}
 	log.Printf("interpreter: %s crashed the process: %v%s", during, err, effect.StackText(err))
 	s.cancel(err)
 	return []effect.Effect{effect.NewCrash(newCrashReport(during, m, err, s.state))}
@@ -154,7 +158,8 @@ func guard(f func() error) (err error) {
 
 // Close ends the process from any goroutine: its context is cancelled, so
 // a running handler can stop its I/O, and every later message is ignored.
-// Closing twice is harmless.
+// A handler that then fails ends the process without a crash. Closing twice
+// is harmless.
 func (s *Interpreter) Close() { s.cancel(errClosed) }
 
 // errClosed is the cause of the context of a process that Close ended.
