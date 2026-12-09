@@ -89,3 +89,17 @@ func TestARejoinDuringTheJoinEndsTheFirstProcessWithoutACrash(t *testing.T) {
 		close(first.gate)
 	})
 }
+
+// REQ(#10)
+func TestARejoinDuringAnEventEndsTheFirstProcessWithoutACrash(t *testing.T) {
+	t.Skip("REQ(#10): a replaced process still reports a crash")
+	first := new(ctxPage)
+	first.wait, first.entered = true, make(chan struct{}, 1)
+	checkRejoin(t, first, func(c *native.Conn[message.Reply]) {
+		var click event.ClientEvent
+		waitFor(t, "the first render", func() bool { return first.mountCtx().Context != nil })
+		c.Deliver(message.NewMessage("t", "2", "5", click))
+		<-first.entered
+		c.Spawn(interpreter.New(new(ctxPage)), joinOf("t", "3", "3", hello), "m")
+	})
+}
