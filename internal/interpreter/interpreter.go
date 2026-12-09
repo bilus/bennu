@@ -6,6 +6,7 @@ package interpreter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/url"
@@ -32,9 +33,10 @@ type View interface {
 type Interpreter struct {
 	view View
 	// ctx is the process's context. crash and Close cancel it, so a
-	// handler can stop its I/O when the process ends.
+	// handler can stop its I/O when the process ends. Close sets the cause
+	// errClosed, and crash sets the error it reports.
 	ctx    context.Context
-	cancel context.CancelFunc
+	cancel context.CancelCauseFunc
 	// lv is built at the join over ctx and reused by every event.
 	lv    livectx.Ctx
 	state any
@@ -43,7 +45,7 @@ type Interpreter struct {
 
 // New creates an [Interpreter] for v.
 func New(v View) *Interpreter {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancelCause(context.Background())
 	return &Interpreter{view: v, ctx: ctx, cancel: cancel}
 }
 
@@ -136,7 +138,7 @@ const (
 // and returns a Crash effect containing the report.
 func (s *Interpreter) crash(during string, m event.Event, err error) []effect.Effect {
 	log.Printf("interpreter: %s crashed the process: %v%s", during, err, effect.StackText(err))
-	s.cancel()
+	s.cancel(err)
 	return []effect.Effect{effect.NewCrash(newCrashReport(during, m, err, s.state))}
 }
 
@@ -153,7 +155,10 @@ func guard(f func() error) (err error) {
 // Close ends the process from any goroutine: its context is cancelled, so
 // a running handler can stop its I/O, and every later message is ignored.
 // Closing twice is harmless.
-func (s *Interpreter) Close() { s.cancel() }
+func (s *Interpreter) Close() { s.cancel(errClosed) }
+
+// errClosed is the cause of the context of a process that Close ended.
+var errClosed = errors.New("interpreter: the process was closed")
 
 // dead reports whether the process has ended, by a crash or by Close.
 func (s *Interpreter) dead() bool { return s.ctx.Err() != nil }
