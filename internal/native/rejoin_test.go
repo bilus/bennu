@@ -80,7 +80,6 @@ func checkRejoin(t *testing.T, first *ctxPage, rejoin func(*native.Conn[message.
 
 // REQ(#10)
 func TestARejoinDuringTheJoinEndsTheFirstProcessWithoutACrash(t *testing.T) {
-	t.Skip("REQ(#10): a replaced process still reports a crash")
 	first := new(ctxPage)
 	first.gate = make(chan struct{})
 	checkRejoin(t, first, func(c *native.Conn[message.Reply]) {
@@ -92,7 +91,6 @@ func TestARejoinDuringTheJoinEndsTheFirstProcessWithoutACrash(t *testing.T) {
 
 // REQ(#10)
 func TestARejoinDuringAnEventEndsTheFirstProcessWithoutACrash(t *testing.T) {
-	t.Skip("REQ(#10): a replaced process still reports a crash")
 	first := new(ctxPage)
 	first.wait, first.entered = true, make(chan struct{}, 1)
 	checkRejoin(t, first, func(c *native.Conn[message.Reply]) {
