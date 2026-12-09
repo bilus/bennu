@@ -169,20 +169,38 @@ type uncheckedAttribute struct {
 }
 
 // uncheckedAttributes returns the attributes with an expression of the nodes
-// and of the elements below them, in the order of the markup.
+// and of the elements below them, in the order of the markup. It reads the
+// branches of an if and of a conditional attribute.
 func uncheckedAttributes(nodes []parser.Node) []uncheckedAttribute {
 	var found []uncheckedAttribute
 	for _, n := range nodes {
-		el, ok := n.(*parser.Element)
-		if !ok {
-			continue
-		}
-		for _, a := range el.Attributes {
-			if ea, ok := a.(*parser.ExpressionAttribute); ok {
-				found = append(found, uncheckedAttribute{element: el, attribute: ea})
+		switch n := n.(type) {
+		case *parser.Element:
+			found = append(found, elementAttributes(n, n.Attributes)...)
+			found = append(found, uncheckedAttributes(n.Children)...)
+		case *parser.IfExpression:
+			found = append(found, uncheckedAttributes(n.Then)...)
+			for _, elseIf := range n.ElseIfs {
+				found = append(found, uncheckedAttributes(elseIf.Then)...)
 			}
+			found = append(found, uncheckedAttributes(n.Else)...)
 		}
-		found = append(found, uncheckedAttributes(el.Children)...)
+	}
+	return found
+}
+
+// elementAttributes returns the attributes with an expression among an
+// element's attributes, those inside a conditional attribute included.
+func elementAttributes(el *parser.Element, attrs []parser.Attribute) []uncheckedAttribute {
+	var found []uncheckedAttribute
+	for _, a := range attrs {
+		switch a := a.(type) {
+		case *parser.ExpressionAttribute:
+			found = append(found, uncheckedAttribute{element: el, attribute: a})
+		case *parser.ConditionalAttribute:
+			found = append(found, elementAttributes(el, a.Then)...)
+			found = append(found, elementAttributes(el, a.Else)...)
+		}
 	}
 	return found
 }

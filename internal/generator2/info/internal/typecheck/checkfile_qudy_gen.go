@@ -88,8 +88,8 @@ func emitBody(path string, nodes []bodyNode) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
 //line checkfile_qudy.go:66
 	for _, n := range nodes {
-		if len(n.arms) > 0 {
-			emitBranch(path, n.arms)
+		if len(n.branches) > 0 {
+			emitIf(path, n.branches)
 			continue
 		}
 		e := n.expr
@@ -119,53 +119,52 @@ func emitBody(path string, nodes []bodyNode) {
 `, at.lineDirective(), e.expr.Value)
 //line checkfile_qudy.go:85
 		default:
-			// A call's arguments may be the results of one call, so
-			// this accepts a value alone and a value with an error:
+			// A call's arguments may be the results of a call, so
+			// this accepts a single value and a value plus an error:
 			// { name } and { greeting(name) }, where greeting
 			// returns (string, error). _ = greeting(name) would not
-			// compile. The parameters repeat those of the witness that the
-			// generated code passes the value to, such as
-			// templ.JoinStringErrs. The two must change together.
-//line checkfile_qudy.go:92
+			// compile.
+			// NOTE: templ.JoinStringErrs duplicates the logic.
+//line checkfile_qudy.go:91
 			qudyOut(`	func(any, ...error) {}(%v%v)
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:94
+//line checkfile_qudy.go:93
 		}
 	}
 }
 
-// emitBranch writes a branch as Go's if statement, so each arm keeps the
+// emitIf writes an if as Go's if statement, so each branch keeps the
 // variables of its condition and of its code blocks to itself.
-func emitBranch(path string, arms []arm) {
+func emitIf(path string, branches []branch) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
+//line checkfile_qudy.go:100
+	for i, b := range branches {
+		if b.condition == nil {
 //line checkfile_qudy.go:101
-	for i, a := range arms {
-		if a.condition == nil {
-//line checkfile_qudy.go:102
 			qudyOut(`	} else {
 `)
-//line checkfile_qudy.go:104
-			emitBody(path, a.body)
+//line checkfile_qudy.go:103
+			emitBody(path, b.body)
 			continue
 		}
-		at := locationOf(path, *a.condition)
+		at := locationOf(path, *b.condition)
 		if i == 0 {
-//line checkfile_qudy.go:108
+//line checkfile_qudy.go:107
 			qudyOut(`	if %v%v {
-`, at.lineDirective(), a.condition.Value)
-//line checkfile_qudy.go:110
+`, at.lineDirective(), b.condition.Value)
+//line checkfile_qudy.go:109
 		} else {
-//line checkfile_qudy.go:110
+//line checkfile_qudy.go:109
 			qudyOut(`	} else if %v%v {
-`, at.lineDirective(), a.condition.Value)
-//line checkfile_qudy.go:112
+`, at.lineDirective(), b.condition.Value)
+//line checkfile_qudy.go:111
 		}
-		emitBody(path, a.body)
+		emitBody(path, b.body)
 	}
-//line checkfile_qudy.go:114
+//line checkfile_qudy.go:113
 	qudyOut(`	}
 `)
-//line checkfile_qudy.go:116
+//line checkfile_qudy.go:115
 }
 
 // emitCSSDecl writes the function of a css declaration.
@@ -176,27 +175,27 @@ func emitBranch(path string, arms []arm) {
 //	}
 func emitCSSDecl(path string, n *parser.CSSTemplate, definitions bool) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line checkfile_qudy.go:125
+//line checkfile_qudy.go:124
 	at := locationOf(path, n.Expression)
-//line checkfile_qudy.go:126
+//line checkfile_qudy.go:125
 	qudyOut(`
 func %v%v templ.CSSClass {
-`, /*line checkfile_qudy.go:127*/ at.lineDirective(), n.Expression.Value)
-//line checkfile_qudy.go:128
+`, /*line checkfile_qudy.go:126*/ at.lineDirective(), n.Expression.Value)
+//line checkfile_qudy.go:127
 	if definitions {
 		for _, e := range cssExpressions(n) {
 			at := locationOf(path, *e.expr)
-//line checkfile_qudy.go:130
+//line checkfile_qudy.go:129
 			qudyOut(`	func(any, ...error) {}(%v%v)
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:132
+//line checkfile_qudy.go:131
 		}
 	}
-//line checkfile_qudy.go:134
+//line checkfile_qudy.go:133
 	qudyOut(`	return nil
 }
 `)
-//line checkfile_qudy.go:136
+//line checkfile_qudy.go:135
 }
 
 // importsTempl reports whether the templ file imports templ's package under

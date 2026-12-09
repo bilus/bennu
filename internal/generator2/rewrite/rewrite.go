@@ -137,7 +137,7 @@ func templateCalls(nodes []parser.Node) []*parser.TemplElementExpression {
 }
 
 // textExpressions returns the text expressions among the nodes, below
-// their elements and in the arms of their branches.
+// their elements and in the branches of their ifs.
 func textExpressions(nodes []parser.Node) []*parser.Expression {
 	var found []*parser.Expression
 	for _, n := range nodes {
@@ -180,20 +180,38 @@ func withPathCtx(call string, path info.Path) (string, error) {
 }
 
 // expressionAttributes returns the attributes of the nodes, and of the
-// elements below them, whose value is an expression.
+// elements below them, whose value is an expression. It reads the branches
+// of an if and of a conditional attribute.
 func expressionAttributes(nodes []parser.Node) []*parser.ExpressionAttribute {
 	var found []*parser.ExpressionAttribute
 	for _, n := range nodes {
-		el, ok := n.(*parser.Element)
-		if !ok {
-			continue
-		}
-		for _, a := range el.Attributes {
-			if ea, ok := a.(*parser.ExpressionAttribute); ok {
-				found = append(found, ea)
+		switch n := n.(type) {
+		case *parser.Element:
+			found = append(found, attributesOf(n.Attributes)...)
+			found = append(found, expressionAttributes(n.Children)...)
+		case *parser.IfExpression:
+			found = append(found, expressionAttributes(n.Then)...)
+			for _, elseIf := range n.ElseIfs {
+				found = append(found, expressionAttributes(elseIf.Then)...)
 			}
+			found = append(found, expressionAttributes(n.Else)...)
 		}
-		found = append(found, expressionAttributes(el.Children)...)
+	}
+	return found
+}
+
+// attributesOf returns the attributes whose value is an expression, those
+// inside a conditional attribute included.
+func attributesOf(attrs []parser.Attribute) []*parser.ExpressionAttribute {
+	var found []*parser.ExpressionAttribute
+	for _, a := range attrs {
+		switch a := a.(type) {
+		case *parser.ExpressionAttribute:
+			found = append(found, a)
+		case *parser.ConditionalAttribute:
+			found = append(found, attributesOf(a.Then)...)
+			found = append(found, attributesOf(a.Else)...)
+		}
 	}
 	return found
 }

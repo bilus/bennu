@@ -64,8 +64,8 @@ func emitCheckFile(s TemplFile, definitions bool) {
 //	}
 func emitBody(path string, nodes []bodyNode) {
 	for _, n := range nodes {
-		if len(n.arms) > 0 {
-			emitBranch(path, n.arms)
+		if len(n.branches) > 0 {
+			emitIf(path, n.branches)
 			continue
 		}
 		e := n.expr
@@ -94,22 +94,22 @@ func emitBody(path string, nodes []bodyNode) {
 	}
 }
 
-// emitBranch writes a branch as Go's if statement, so each arm keeps the
+// emitIf writes an if as Go's if statement, so each branch keeps the
 // variables of its condition and of its code blocks to itself.
-func emitBranch(path string, arms []arm) {
-	for i, a := range arms {
-		if a.condition == nil {
+func emitIf(path string, branches []branch) {
+	for i, b := range branches {
+		if b.condition == nil {
 			//`	} else {
-			emitBody(path, a.body)
+			emitBody(path, b.body)
 			continue
 		}
-		at := locationOf(path, *a.condition)
+		at := locationOf(path, *b.condition)
 		if i == 0 {
-			//`	if ~{at.lineDirective()}~{a.condition.Value} {
+			//`	if ~{at.lineDirective()}~{b.condition.Value} {
 		} else {
-			//`	} else if ~{at.lineDirective()}~{a.condition.Value} {
+			//`	} else if ~{at.lineDirective()}~{b.condition.Value} {
 		}
-		emitBody(path, a.body)
+		emitBody(path, b.body)
 	}
 	//`	}
 }

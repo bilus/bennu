@@ -1,0 +1,148 @@
+# The generator knows the type of an expression in every part of a plain
+# template's element, and reports a mistake there.
+
+- name: a value with a String method inside a conditional attribute
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view(at Stamp, ok bool) {
+      <p if ok { title={ at } }>x</p>
+    }
+  plain: view(Stamp{}, true)
+  steps:
+    - want: <p title="noon">x</p>
+
+- name: a mistake in a value inside a conditional attribute
+  templ: |
+    templ view(name string, ok bool) {
+      <p if ok { title={ name.Missing } }>x</p>
+    }
+  error: "page.templ:4:27: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake in a conditional attribute's condition
+  templ: |
+    templ view(name string) {
+      <p if name.Missing { title="a" }>x</p>
+    }
+  error: "page.templ:4:14: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a conditional attribute's condition that is no bool
+  templ: |
+    templ view(name string) {
+      <p if name { title="a" }>x</p>
+    }
+  error: "page.templ:4:9: non-boolean condition in if statement"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a conditional attribute's else
+  templ: |
+    templ view(name string, ok bool) {
+      <p if ok { title="a" } else { title={ name.Missing } }>x</p>
+    }
+  error: "page.templ:4:46: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a conditional attribute of a conditional attribute
+  templ: |
+    templ view(name string, ok bool) {
+      <p if ok { if ok { title={ name.Missing } } }>x</p>
+    }
+  error: "page.templ:4:35: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake in a class item inside a conditional attribute
+  templ: |
+    templ view(name string, ok bool) {
+      <p if ok { class={ "a", name.Missing } }>x</p>
+    }
+  error: "page.templ:4:32: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a value with a String method in an attribute of an element inside a branch
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view(at Stamp, ok bool) {
+      if ok {
+        <p title={ at }>x</p>
+      }
+    }
+  plain: view(Stamp{}, true)
+  steps:
+    - want: <p title="noon">x</p>
+
+- name: a value with a String method in an attribute of an element inside an else
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view(at Stamp, ok bool) {
+      if ok {
+        <p>a</p>
+      } else {
+        <p if !ok { title={ at } }>x</p>
+      }
+    }
+  plain: view(Stamp{}, false)
+  steps:
+    - want: <p title="noon">x</p>
+
+- name: a mistake inside a conditional attribute of an element inside a branch
+  templ: |
+    templ view(name string, ok bool) {
+      if ok {
+        <p if ok { title={ name.Missing } }>x</p>
+      }
+    }
+  error: "page.templ:5:29: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake in an attribute after a conditional attribute
+  templ: |
+    templ view(name string, ok bool) {
+      <p if ok { title="a" } lang={ name.Missing }>x</p>
+    }
+  error: "page.templ:4:38: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a conditional attribute with an else renders the else's attribute
+  templ: |
+    templ view(a, b string, ok bool) {
+      <p if ok { title={ a } } else { title={ b } }>x</p>
+    }
+  plain: view("a", "b", false)
+  steps:
+    - want: <p title="b">x</p>
+
+- name: a variable that a conditional attribute's condition declares
+  templ: |
+    templ view(name string) {
+      <p if n := len(name); n > 0 { title={ name[:n] } }>x</p>
+    }
+  plain: view("abc")
+  steps:
+    - want: <p title="abc">x</p>
+
+- name: the conditions of two conditional attributes declare one name with two types
+  templ: |
+    templ view(name string) {
+      <p if n := len(name); n > 0 { title={ name[:n] } } if n := name; n != "" { lang={ n } }>x</p>
+    }
+  plain: view("en")
+  steps:
+    - want: <p title="en" lang="en">x</p>

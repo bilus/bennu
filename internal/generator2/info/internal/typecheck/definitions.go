@@ -141,7 +141,7 @@ func (l loadedImporter) Import(path string) (*types.Package, error) {
 }
 
 // collectExpressions returns the expressions and the code blocks in a
-// template, in the order they appear. It leaves out a branch's conditions,
+// template, in the order they appear. It leaves out the conditions of an if,
 // which have no type.
 //
 //	{{ n := c.Count }}<p>{ n }</p>    n := c.Count, n
@@ -149,36 +149,36 @@ func collectExpressions(t *parser.HTMLTemplate) []uncheckedExpression {
 	return expressionsOf(templateBody(t))
 }
 
-// expressionsOf returns the expressions of the nodes and of the arms below
+// expressionsOf returns the expressions of the nodes and of the branches below
 // them, in the order of the markup.
 func expressionsOf(nodes []bodyNode) []uncheckedExpression {
 	var exprs []uncheckedExpression
 	for _, n := range nodes {
-		if len(n.arms) == 0 {
+		if len(n.branches) == 0 {
 			exprs = append(exprs, n.expr)
 		}
-		for _, a := range n.arms {
-			exprs = append(exprs, expressionsOf(a.body)...)
+		for _, b := range n.branches {
+			exprs = append(exprs, expressionsOf(b.body)...)
 		}
 	}
 	return exprs
 }
 
 // bodyNode is one part of a template's body in the check file: an
-// expression or a code block, or a branch.
+// expression or a code block, or an if.
 type bodyNode struct {
-	expr uncheckedExpression // zero for a branch
-	arms []arm               // of a branch: the if, each else if, the else
+	expr     uncheckedExpression // zero for an if
+	branches []branch            // of an if: the if, each else if, the else
 }
 
-// arm is one arm of a branch with the nodes below it.
-type arm struct {
+// branch is one branch of an if with the nodes below it.
+type branch struct {
 	condition *parser.Expression // nil for an else alone
 	body      []bodyNode
 }
 
 // templateBody returns the template's expressions, code blocks and
-// branches as the check file writes them. It returns nil for a template
+// ifs as the check file writes them. It returns nil for a template
 // with a node that the check file does not hold.
 //
 // TODO(bilus): Add loops and switches.
@@ -198,26 +198,24 @@ func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
 		switch n := n.(type) {
 		case *parser.Text, *parser.Whitespace, *parser.DocType, *parser.HTMLComment:
 		case *parser.TemplElementExpression:
-			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: elementExpression}, arms: nil})
+			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: elementExpression}, branches: nil})
 		case *parser.StringExpression:
-			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: valueExpression}, arms: nil})
+			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: valueExpression}, branches: nil})
 		case *parser.GoCode:
-			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: codeBlock}, arms: nil})
+			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: codeBlock}, branches: nil})
 		case *parser.Element:
-			for _, e := range attributeExpressions(n) {
-				body = append(body, bodyNode{expr: e, arms: nil})
-			}
+			body = append(body, attributesBody(n, n.Attributes)...)
 			below, ok := bodyOf(n.Children)
 			if !ok {
 				return nil, false
 			}
 			body = append(body, below...)
 		case *parser.IfExpression:
-			arms, ok := armsOf(n)
+			branches, ok := branchesOf(n)
 			if !ok {
 				return nil, false
 			}
-			body = append(body, bodyNode{expr: uncheckedExpression{expr: nil, kind: valueExpression}, arms: arms})
+			body = append(body, bodyNode{expr: uncheckedExpression{expr: nil, kind: valueExpression}, branches: branches})
 		default:
 			return nil, false
 		}
@@ -225,60 +223,73 @@ func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
 	return body, true
 }
 
-// armsOf returns the arms of a branch in the order of the markup, and
+// branchesOf returns the branches of an if in the order of the markup, and
 // false for a node below them that the check file does not hold.
 //
-//	if a { ... } else if b { ... } else { ... }    a, b, and an arm without a condition
-func armsOf(n *parser.IfExpression) ([]arm, bool) {
+//	if a { ... } else if b { ... } else { ... }    a, b, and a branch without a condition
+func branchesOf(n *parser.IfExpression) ([]branch, bool) {
 	then, ok := bodyOf(n.Then)
 	if !ok {
 		return nil, false
 	}
-	arms := []arm{{condition: &n.Expression, body: then}}
+	branches := []branch{{condition: &n.Expression, body: then}}
 	for i := range n.ElseIfs {
 		then, ok := bodyOf(n.ElseIfs[i].Then)
 		if !ok {
 			return nil, false
 		}
-		arms = append(arms, arm{condition: &n.ElseIfs[i].Expression, body: then})
+		branches = append(branches, branch{condition: &n.ElseIfs[i].Expression, body: then})
 	}
 	if len(n.Else) > 0 {
 		otherwise, ok := bodyOf(n.Else)
 		if !ok {
 			return nil, false
 		}
-		arms = append(arms, arm{condition: nil, body: otherwise})
+		branches = append(branches, branch{condition: nil, body: otherwise})
 	}
-	return arms, true
+	return branches, true
 }
 
-// attributeExpressions returns the expressions of an element's attributes,
-// in the order of the markup.
+// attributesBody returns the body nodes of an element's attributes, in the
+// order of the markup. A conditional attribute becomes an if.
 //
-//	<button title={ c.Label } phx-click={ c.Inc }>+</button>    c.Label, c.Inc
-func attributeExpressions(el *parser.Element) []uncheckedExpression {
-	var exprs []uncheckedExpression
-	for _, a := range el.Attributes {
-		ea, ok := a.(*parser.ExpressionAttribute)
-		if !ok {
-			continue
+//	<p title={ a } if ok { lang={ b } }>    a, then an if on ok with b
+func attributesBody(el *parser.Element, attrs []parser.Attribute) []bodyNode {
+	var body []bodyNode
+	for _, a := range attrs {
+		switch a := a.(type) {
+		case *parser.ExpressionAttribute:
+			body = append(body, bodyNode{expr: attributeExpression(el, a), branches: nil})
+		case *parser.ConditionalAttribute:
+			branches := []branch{{condition: &a.Expression, body: attributesBody(el, a.Then)}}
+			if len(a.Else) > 0 {
+				branches = append(branches, branch{condition: nil, body: attributesBody(el, a.Else)})
+			}
+			body = append(body, bodyNode{expr: uncheckedExpression{expr: nil, kind: valueExpression}, branches: branches})
 		}
-		// A URL and a script hold one value each, as any other value does.
-		kind := valueExpression
-		// A name that bennu refuses holds a value here; the caller
-		// reports it.
-		switch written, _ := KindOfAttribute(el, ea); written {
-		case EventAttribute:
-			kind = handlerExpression
-		case ClassAttribute:
-			kind = classExpression
-		case StyleAttribute:
-			kind = styleExpression
-		case ValueAttribute, URLAttribute, ScriptAttribute:
-		}
-		exprs = append(exprs, uncheckedExpression{expr: &ea.Expression, kind: kind})
 	}
-	return exprs
+	return body
+}
+
+// attributeExpression returns the expression of an element's attribute
+// with the kind that decides its statement in the check file.
+//
+//	<button phx-click={ c.Inc }>+</button>    c.Inc, a handler
+func attributeExpression(el *parser.Element, ea *parser.ExpressionAttribute) uncheckedExpression {
+	// A URL and a script hold one value each, as any other value does.
+	kind := valueExpression
+	// A name that bennu refuses holds a value here; the caller
+	// reports it.
+	switch written, _ := KindOfAttribute(el, ea); written {
+	case EventAttribute:
+		kind = handlerExpression
+	case ClassAttribute:
+		kind = classExpression
+	case StyleAttribute:
+		kind = styleExpression
+	case ValueAttribute, URLAttribute, ScriptAttribute:
+	}
+	return uncheckedExpression{expr: &ea.Expression, kind: kind}
 }
 
 // cssExpressions returns the expressions of a css declaration's properties,
