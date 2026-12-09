@@ -5,6 +5,8 @@ node_modules/
 test-results/
 .claude/
 *_templ.go
+# Other modules import devtool, and they cannot generate this file.
+!/devtool/devtool_templ.go
 *.pdf
 /lit/
 /.DS_Store
