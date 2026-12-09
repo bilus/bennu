@@ -76,3 +76,48 @@ func isURLAttribute(element, key string) bool {
 	}
 	return false
 }
+
+// elementAttribute is an attribute with an expression, and its element.
+type elementAttribute struct {
+	element   *parser.Element
+	attribute *parser.ExpressionAttribute
+}
+
+// expressionAttributes returns the attributes with an expression among the
+// nodes and the elements below them, in the order of the markup. It reads
+// the branches of an if and of a conditional attribute.
+//
+//	<p title={ a } if ok { lang={ b } }>    title, lang
+func expressionAttributes(nodes []parser.Node) []elementAttribute {
+	var found []elementAttribute
+	for _, n := range nodes {
+		switch n := n.(type) {
+		case *parser.Element:
+			found = append(found, attributesOf(n, n.Attributes)...)
+			found = append(found, expressionAttributes(n.Children)...)
+		case *parser.IfExpression:
+			found = append(found, expressionAttributes(n.Then)...)
+			for _, elseIf := range n.ElseIfs {
+				found = append(found, expressionAttributes(elseIf.Then)...)
+			}
+			found = append(found, expressionAttributes(n.Else)...)
+		}
+	}
+	return found
+}
+
+// attributesOf returns the attributes with an expression among an element's
+// attributes, those inside a conditional attribute included.
+func attributesOf(el *parser.Element, attrs []parser.Attribute) []elementAttribute {
+	var found []elementAttribute
+	for _, a := range attrs {
+		switch a := a.(type) {
+		case *parser.ExpressionAttribute:
+			found = append(found, elementAttribute{element: el, attribute: a})
+		case *parser.ConditionalAttribute:
+			found = append(found, attributesOf(el, a.Then)...)
+			found = append(found, attributesOf(el, a.Else)...)
+		}
+	}
+	return found
+}

@@ -13,23 +13,27 @@ import (
 	"github.com/bilus/bennu/internal/generator2/internal/generr"
 )
 
-// validateTemplDecls returns an error for each template with a declaration
-// that bennu refuses, at the declaration's place in its templ file.
-func validateTemplDecls(files []TemplFile, decls map[*parser.HTMLTemplate]FunctionDecl) error {
+// validateTemplFile returns an error for each declaration, attribute name
+// and expression of the file that bennu refuses, at its place in the file.
+func validateTemplFile(f TemplFile, decls map[*parser.HTMLTemplate]FunctionDecl) error {
 	var errs []error
-	for _, f := range files {
-		for _, n := range f.Tree.Nodes {
-			t, ok := n.(*parser.HTMLTemplate)
-			if !ok {
-				continue
+	for _, n := range f.Tree.Nodes {
+		switch n := n.(type) {
+		case *parser.HTMLTemplate:
+			if decl, ok := decls[n]; ok {
+				if err := validateTemplDecl(decl); err != nil {
+					errs = append(errs, generr.WrapTemplateError(f.Path, generr.NewSyntaxError(n.Expression.Range.From, "%w", err)))
+				}
 			}
-			decl, ok := decls[t]
-			if !ok {
-				continue
-			}
-			if err := validateTemplDecl(decl); err != nil {
-				errs = append(errs, generr.WrapTemplateError(f.Path, generr.NewSyntaxError(t.Expression.Range.From, "%w", err)))
-			}
+			// The readers of KindOfAttribute after this point drop
+			// its error.
+			errs = append(errs, validateAttributes(f.Path, n.Children))
+			// The check file of the definitions holds each expression
+			// as Go code, so one text that is no Go breaks the whole
+			// file.
+			errs = append(errs, validateExpressions(f.Path, collectExpressions(n)))
+		case *parser.CSSTemplate:
+			errs = append(errs, validateExpressions(f.Path, cssExpressions(n)))
 		}
 	}
 	return errors.Join(errs...)
@@ -52,39 +56,25 @@ func validateTemplDecl(decl FunctionDecl) error {
 	return nil
 }
 
-// validateAttributes returns an error for each attribute with a name that
-// bennu refuses, at the attribute's place in its templ file.
-func validateAttributes(files []TemplFile) error {
+// validateAttributes returns an error for each attribute name that bennu
+// refuses, among the nodes and the elements below them, in the order of
+// the markup.
+func validateAttributes(path string, nodes []parser.Node) error {
 	var errs []error
-	for _, f := range files {
-		for _, n := range f.Tree.Nodes {
-			if t, ok := n.(*parser.HTMLTemplate); ok {
-				errs = append(errs, refusedAttributes(f.Path, t.Children)...)
-			}
+	for _, a := range expressionAttributes(nodes) {
+		if _, err := KindOfAttribute(a.element, a.attribute); err != nil {
+			errs = append(errs, generr.WrapTemplateError(path, generr.NewSyntaxError(a.attribute.Range.From, "%w", err)))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// validateSyntax validates the syntax of expressions of each .templ source
-// file.
-func validateSyntax(files []TemplFile) error {
+// validateExpressions returns an error for each expression with malformed
+// Go source.
+func validateExpressions(path string, exprs []uncheckedExpression) error {
 	var errs []error
-	for _, s := range files {
-		for _, n := range s.Tree.Nodes {
-			var exprs []uncheckedExpression
-			switch n := n.(type) {
-			case *parser.HTMLTemplate:
-				exprs = collectExpressions(n)
-			case *parser.CSSTemplate:
-				exprs = cssExpressions(n)
-			}
-			for _, e := range exprs {
-				if err := e.validateSyntax(s.Path); err != nil {
-					errs = append(errs, err)
-				}
-			}
-		}
+	for _, e := range exprs {
+		errs = append(errs, e.validateSyntax(path))
 	}
 	return errors.Join(errs...)
 }
@@ -195,27 +185,4 @@ func lastToken(src string) (scannedToken, bool) {
 		last = scannedToken{pos: fset.Position(pos), tok: tok, lit: lit}
 		hasValue = hasValue || tok != token.COMMENT
 	}
-}
-
-// refusedAttributes returns an error for each refused attribute name of the
-// nodes and of the elements below them, in the order of the markup.
-func refusedAttributes(path string, nodes []parser.Node) []error {
-	var errs []error
-	for _, n := range nodes {
-		el, ok := n.(*parser.Element)
-		if !ok {
-			continue
-		}
-		for _, a := range el.Attributes {
-			ea, ok := a.(*parser.ExpressionAttribute)
-			if !ok {
-				continue
-			}
-			if _, err := KindOfAttribute(el, ea); err != nil {
-				errs = append(errs, generr.WrapTemplateError(path, generr.NewSyntaxError(ea.Range.From, "%w", err)))
-			}
-		}
-		errs = append(errs, refusedAttributes(path, el.Children)...)
-	}
-	return errs
 }

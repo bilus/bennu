@@ -146,3 +146,49 @@
   plain: view("en")
   steps:
     - want: <p title="en" lang="en">x</p>
+
+- name: an attribute's name that bennu refuses inside a conditional attribute
+  templ: |
+    templ view(name string, ok bool) {
+      <p if ok { phx-clck={ name } }>x</p>
+    }
+  error: "page.templ:4:14: the attribute phx-clck is not a LiveView binding"
+  absent:
+    - page_templ.go
+
+- name: an attribute's name that bennu refuses inside a conditional attribute's else
+  templ: |
+    templ view(name string, ok bool) {
+      <p if ok { title="a" } else { phx-clck={ name } }>x</p>
+    }
+  error: "page.templ:4:33: the attribute phx-clck is not a LiveView binding"
+  absent:
+    - page_templ.go
+
+- name: an attribute's name that bennu refuses in an element inside a branch
+  templ: |
+    templ view(name string, ok bool) {
+      if ok {
+        <p phx-clck={ name }>x</p>
+      }
+    }
+  error: "page.templ:5:8: the attribute phx-clck is not a LiveView binding"
+  absent:
+    - page_templ.go
+
+- name: names that bennu refuses in elements inside an else if and an else
+  templ: |
+    templ view(name string, a, b bool) {
+      if a {
+        <p>x</p>
+      } else if b {
+        <p phx-clck={ name }>x</p>
+      } else {
+        <p phx-window-click={ name }>x</p>
+      }
+    }
+  error: |-
+    page.templ:7:8: the attribute phx-clck is not a LiveView binding
+    page.templ:9:8: the attribute phx-window-click is not a LiveView binding
+  absent:
+    - page_templ.go

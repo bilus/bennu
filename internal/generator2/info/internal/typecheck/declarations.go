@@ -20,6 +20,7 @@ import (
 	"golang.org/x/tools/go/packages"
 
 	"github.com/bilus/bennu/internal/generator2/internal/generr"
+	xslices "github.com/bilus/bennu/pkg/slices"
 )
 
 // Declarations holds type-checked declarations of .templ files.
@@ -159,16 +160,8 @@ func ParseDeclarations(files []TemplFile) (*Declarations, error) {
 			return nil, fmt.Errorf("%s:%d: internal error: the type check gives no signature for the template %s", at.path, at.line, t.Expression.Value)
 		}
 	}
-	if err := validateTemplDecls(files, d.decls); err != nil {
-		return nil, err
-	}
-	// The readers of KindOfAttribute after this point drop its error.
-	if err := validateAttributes(files); err != nil {
-		return nil, err
-	}
-	// The check file of the definitions holds each expression as Go code,
-	// so one text that is no Go breaks the whole file.
-	if err := validateSyntax(files); err != nil {
+	validate := func(f TemplFile) error { return validateTemplFile(f, d.decls) }
+	if err := errors.Join(xslices.Map(files, validate)...); err != nil {
 		return nil, err
 	}
 	return d, nil
