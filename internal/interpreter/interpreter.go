@@ -33,8 +33,8 @@ type View interface {
 type Interpreter struct {
 	view View
 	// ctx is the process's context. crash and Close cancel it, so a
-	// handler can stop its I/O when the process ends. Close sets the cause
-	// errClosed, and crash sets the error it reports.
+	// handler can stop its I/O when the process ends. The first of them
+	// sets the cause: errClosed for Close, the reported error for crash.
 	ctx    context.Context
 	cancel context.CancelCauseFunc
 	// lv is built at the join over ctx and reused by every event.
@@ -135,9 +135,8 @@ const (
 )
 
 // crash logs the error and any panic stack, cancels the process context,
-// and returns a Crash effect containing the report. It logs and returns
-// nothing for the cancellation that Close caused, since bennu ended the
-// process on purpose.
+// and returns a Crash effect containing the report. It returns nil without
+// logging when err is context.Canceled and Close set the cause.
 func (s *Interpreter) crash(during string, m event.Event, err error) []effect.Effect {
 	if errors.Is(err, context.Canceled) && errors.Is(context.Cause(s.ctx), errClosed) {
 		return nil
@@ -159,11 +158,11 @@ func guard(f func() error) (err error) {
 
 // Close ends the process from any goroutine: its context is cancelled, so
 // a running handler can stop its I/O, and every later message is ignored.
-// A handler that then fails with the canceled context's error ends the
-// process without a crash. Closing twice is harmless.
+// A handler or render that then returns context.Canceled reports no crash.
+// Closing twice is harmless.
 func (s *Interpreter) Close() { s.cancel(errClosed) }
 
-// errClosed is the cause of the context of a process that Close ended.
+// errClosed marks a cancellation by Close.
 var errClosed = errors.New("interpreter: the process was closed")
 
 // dead reports whether the process has ended, by a crash or by Close.
