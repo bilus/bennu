@@ -91,7 +91,30 @@ func emitBody(path string, nodes []bodyNode) {
 			// NOTE: templ.JoinStringErrs duplicates the logic.
 			//`	func(any, ...error) {}(~{at.lineDirective()}~{e.expr.Value})
 		}
+		if len(n.children) > 0 {
+			emitChildren(path, n.children)
+		}
 	}
+}
+
+// emitChildren writes a call's children as a function of their own, so a
+// code block in them may return and use ctx.
+//
+//	_ = func() (_ error) {
+//	ctx := templ.InitializeContext(nil)
+//	_ = ctx
+//	func(any, ...error) {}(/*line page.templ:8:9*/c.Label)
+//	return nil
+//	}
+//
+// NOTE: templ's generator writes them as a call of templruntime.GeneratedTemplate.
+func emitChildren(path string, children []bodyNode) {
+	//`	_ = func() (_ error) {
+	//`	ctx := templ.InitializeContext(nil)
+	//`	_ = ctx
+	emitBody(path, children)
+	//`	return nil
+	//`	}
 }
 
 // emitIf writes an if as Go's if statement, so each branch keeps the

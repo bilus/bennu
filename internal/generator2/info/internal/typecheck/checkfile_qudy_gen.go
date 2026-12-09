@@ -130,41 +130,71 @@ func emitBody(path string, nodes []bodyNode) {
 `, at.lineDirective(), e.expr.Value)
 //line checkfile_qudy.go:93
 		}
+		if len(n.children) > 0 {
+			emitChildren(path, n.children)
+		}
 	}
+}
+
+// emitChildren writes a call's children as a function of their own, so a
+// code block in them may return and use ctx.
+//
+//	_ = func() (_ error) {
+//	ctx := templ.InitializeContext(nil)
+//	_ = ctx
+//	func(any, ...error) {}(/*line page.templ:8:9*/c.Label)
+//	return nil
+//	}
+//
+// NOTE: templ's generator writes them as a call of templruntime.GeneratedTemplate.
+func emitChildren(path string, children []bodyNode) {
+	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
+//line checkfile_qudy.go:112
+	qudyOut(`	_ = func() (_ error) {
+	ctx := templ.InitializeContext(nil)
+	_ = ctx
+`)
+//line checkfile_qudy.go:115
+	emitBody(path, children)
+//line checkfile_qudy.go:116
+	qudyOut(`	return nil
+	}
+`)
+//line checkfile_qudy.go:118
 }
 
 // emitIf writes an if as Go's if statement, so each branch keeps the
 // variables of its condition and of its code blocks to itself.
 func emitIf(path string, branches []branch) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line checkfile_qudy.go:100
+//line checkfile_qudy.go:123
 	for i, b := range branches {
 		if b.condition == nil {
-//line checkfile_qudy.go:101
+//line checkfile_qudy.go:124
 			qudyOut(`	} else {
 `)
-//line checkfile_qudy.go:103
+//line checkfile_qudy.go:126
 			emitBody(path, b.body)
 			continue
 		}
 		at := locationOf(path, *b.condition)
 		if i == 0 {
-//line checkfile_qudy.go:107
+//line checkfile_qudy.go:130
 			qudyOut(`	if %v%v {
 `, at.lineDirective(), b.condition.Value)
-//line checkfile_qudy.go:109
+//line checkfile_qudy.go:132
 		} else {
-//line checkfile_qudy.go:109
+//line checkfile_qudy.go:132
 			qudyOut(`	} else if %v%v {
 `, at.lineDirective(), b.condition.Value)
-//line checkfile_qudy.go:111
+//line checkfile_qudy.go:134
 		}
 		emitBody(path, b.body)
 	}
-//line checkfile_qudy.go:113
+//line checkfile_qudy.go:136
 	qudyOut(`	}
 `)
-//line checkfile_qudy.go:115
+//line checkfile_qudy.go:138
 }
 
 // emitCSSDecl writes the function of a css declaration.
@@ -175,27 +205,27 @@ func emitIf(path string, branches []branch) {
 //	}
 func emitCSSDecl(path string, n *parser.CSSTemplate, definitions bool) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line checkfile_qudy.go:124
+//line checkfile_qudy.go:147
 	at := locationOf(path, n.Expression)
-//line checkfile_qudy.go:125
+//line checkfile_qudy.go:148
 	qudyOut(`
 func %v%v templ.CSSClass {
-`, /*line checkfile_qudy.go:126*/ at.lineDirective(), n.Expression.Value)
-//line checkfile_qudy.go:127
+`, /*line checkfile_qudy.go:149*/ at.lineDirective(), n.Expression.Value)
+//line checkfile_qudy.go:150
 	if definitions {
 		for _, e := range cssExpressions(n) {
 			at := locationOf(path, *e.expr)
-//line checkfile_qudy.go:129
+//line checkfile_qudy.go:152
 			qudyOut(`	func(any, ...error) {}(%v%v)
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:131
+//line checkfile_qudy.go:154
 		}
 	}
-//line checkfile_qudy.go:133
+//line checkfile_qudy.go:156
 	qudyOut(`	return nil
 }
 `)
-//line checkfile_qudy.go:135
+//line checkfile_qudy.go:158
 }
 
 // importsTempl reports whether the templ file imports templ's package under

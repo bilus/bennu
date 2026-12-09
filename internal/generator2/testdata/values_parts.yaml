@@ -192,3 +192,250 @@
     page.templ:9:8: the attribute phx-window-click is not a LiveView binding
   absent:
     - page_templ.go
+
+- name: a mistake in a text inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        <p>{ name.Missing }</p>
+      }
+    }
+  error: "page.templ:9:15: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake in an attribute's value inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        <p title={ name.Missing }>x</p>
+      }
+    }
+  error: "page.templ:9:21: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a code block inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        {{ n := name.Missing }}
+        <p>{ n }</p>
+      }
+    }
+  error: "page.templ:9:18: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a branch inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        if name != "" {
+          <p>{ name.Missing }</p>
+        }
+      }
+    }
+  error: "page.templ:10:17: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside the children of a call inside a branch
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      if name != "" {
+        @wrap() {
+          <p>{ name.Missing }</p>
+        }
+      }
+    }
+  error: "page.templ:10:17: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside the children of a call inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        @wrap() {
+          <p>{ name.Missing }</p>
+        }
+      }
+    }
+  error: "page.templ:10:17: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside the children of a component value
+  templ: |
+    templ view(c templ.Component, name string) {
+      @c {
+        <p>{ name.Missing }</p>
+      }
+    }
+  error: "page.templ:5:15: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a code block that is no Go inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        {{ x := }}
+        <p>{ name }</p>
+      }
+    }
+  error: "page.templ:9:12: expected operand, found the end of the code block"
+  absent:
+    - page_templ.go
+
+- name: a variable that a code block declares inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        {{ n := len(name) }}
+        <p>{ name[:n] }</p>
+      }
+    }
+  plain: view("abc")
+  steps:
+    - want: <div><p>abc</p></div>
+
+- name: the children of two calls declare one name with two types
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        {{ n := len(name) }}
+        <p>{ name[:n] }</p>
+      }
+      @wrap() {
+        {{ n := name }}
+        <p>{ n }</p>
+      }
+    }
+  plain: view("ab")
+  steps:
+    - want: <div><p>ab</p></div><div><p>ab</p></div>
+
+- name: a return inside a code block inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        {{ if name == "" { return nil } }}
+        <p>{ name }</p>
+      }
+    }
+  plain: view("ab")
+  steps:
+    - want: <div><p>ab</p></div>
+
+- name: a bare return inside a code block inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        {{ if name == "" { return } }}
+        <p>{ name }</p>
+      }
+    }
+  plain: view("ab")
+  steps:
+    - want: <div><p>ab</p></div>
+
+- name: templ's ctx inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        if ctx.Err() == nil {
+          <p>{ name }</p>
+        }
+      }
+    }
+  plain: view("ab")
+  steps:
+    - want: <div><p>ab</p></div>
+
+- name: a mistake in a text after a call with children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        <p>a</p>
+      }
+      <p>{ name.Missing }</p>
+    }
+  error: "page.templ:11:13: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a String value after a call whose children hold a for
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(at Stamp, names []string) {
+      @wrap() {
+        for _, n := range names {
+          <i>{ n }</i>
+        }
+      }
+      <p>{ at }</p>
+    }
+  plain: view(Stamp{}, []string{"a"})
+  steps:
+    - want: <div><i>a</i></div><p>noon</p>

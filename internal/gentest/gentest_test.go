@@ -57,3 +57,15 @@ templ page(lv bennu.Ctx, c *Counter) {
 		},
 	})
 }
+
+// TestRun_SkipsCase checks that Run leaves out a case with a skip reason.
+func TestRun_SkipsCase(t *testing.T) {
+	generate := func(string) error {
+		t.Error("the generator ran for a skipped case")
+		return nil
+	}
+	gentest.Run(t, generate, []gentest.Case{
+		{Name: "a template", Templ: "templ view() {}", Plain: "view()", Skip: "the feature is missing"},
+		{Name: "a body", Body: "<p>x</p>", Skip: "the feature is missing"},
+	})
+}

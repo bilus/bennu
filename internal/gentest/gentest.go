@@ -71,6 +71,8 @@ type Case struct {
 	// Names of files that must not exist after the generator's run, such as a
 	// component file of a templ file that fails to generate.
 	Absent []string `yaml:"absent"` //exhaustruct:optional
+	// Skip is the reason why the case does not run. Empty means that it runs.
+	Skip string `yaml:"skip"` //exhaustruct:optional
 }
 
 // RunFile runs the cases of a YAML file against the generator.
@@ -187,6 +189,9 @@ func (c Case) plainAndLive() map[string]Case {
 }
 
 func run(t *testing.T, generate Generator, c Case) {
+	if c.Skip != "" {
+		t.Skip(c.Skip)
+	}
 	files := map[string]string{
 		"state.go":   "package main\n\n" + c.State + "\n",
 		"page.templ": "package main\n\n" + c.Templ + "\n",
