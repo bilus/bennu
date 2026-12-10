@@ -28,10 +28,13 @@ func TextExpressions(nodes []parser.Node) []*parser.Expression {
 }
 
 // nodesBelow returns the nodes one level below a node, in the order of the
-// markup: an element's children, or the nodes of every branch of an if.
+// markup: the children of an element or of a call, or the nodes of every
+// branch of an if.
 func nodesBelow(n parser.Node) []parser.Node {
 	switch n := n.(type) {
 	case *parser.Element:
+		return n.Children
+	case *parser.TemplElementExpression:
 		return n.Children
 	case *parser.IfExpression:
 		below := slices.Clone(n.Then)

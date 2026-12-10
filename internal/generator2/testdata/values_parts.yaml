@@ -439,3 +439,75 @@
   plain: view(Stamp{}, []string{"a"})
   steps:
     - want: <div><i>a</i></div><p>noon</p>
+
+- name: a text with a String method inside a call's children
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(at Stamp) {
+      @wrap() {
+        <p>{ at }</p>
+      }
+    }
+  plain: view(Stamp{})
+  steps:
+    - want: <div><p>noon</p></div>
+
+- name: an attribute's value with a String method inside a call's children
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(at Stamp) {
+      @wrap() {
+        <p title={ at }>x</p>
+      }
+    }
+  plain: view(Stamp{})
+  steps:
+    - want: <div><p title="noon">x</p></div>
+
+- name: a link with a String method inside a call's children
+  state: |
+    type Link struct{}
+
+    func (Link) String() string { return "/a" }
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(to Link) {
+      @wrap() {
+        <a href={ to }>x</a>
+      }
+    }
+  plain: view(Link{})
+  steps:
+    - want: <div><a href="/a">x</a></div>
+
+- name: an attribute's name that bennu refuses inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        <p phx-clck={ name }>x</p>
+      }
+    }
+  error: "page.templ:9:8: the attribute phx-clck is not a LiveView binding"
+  absent:
+    - page_templ.go
