@@ -154,24 +154,37 @@ func collectExpressions(t *parser.HTMLTemplate) []uncheckedExpression {
 func expressionsOf(nodes []bodyNode) []uncheckedExpression {
 	var exprs []uncheckedExpression
 	for _, n := range nodes {
-		if len(n.branches) == 0 {
+		switch n := n.(type) {
+		case expressionNode:
 			exprs = append(exprs, n.expr)
+			exprs = append(exprs, expressionsOf(n.children)...)
+		case ifNode:
+			for _, b := range n.branches {
+				exprs = append(exprs, expressionsOf(b.body)...)
+			}
 		}
-		for _, b := range n.branches {
-			exprs = append(exprs, expressionsOf(b.body)...)
-		}
-		exprs = append(exprs, expressionsOf(n.children)...)
 	}
 	return exprs
 }
 
-// bodyNode is one part of a template's body in the check file: an
-// expression or a code block, or an if.
-type bodyNode struct {
-	expr     uncheckedExpression // zero for an if
-	branches []branch            // of an if: the if, each else if, the else
-	children []bodyNode          // of a call: the nodes between its braces
+// bodyNode is one part of a template's body in the check file.
+type bodyNode interface {
+	isBodyNode()
 }
+
+// expressionNode is an expression or a code block.
+type expressionNode struct {
+	expr     uncheckedExpression
+	children []bodyNode // of a call: the nodes between its braces
+}
+
+// ifNode is an if with its branches: the if, each else if, the else.
+type ifNode struct {
+	branches []branch
+}
+
+func (expressionNode) isBodyNode() {}
+func (ifNode) isBodyNode()         {}
 
 // branch is one branch of an if with the nodes below it.
 type branch struct {
@@ -204,11 +217,11 @@ func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
 			// { children... }. Children with one stay out, and the call
 			// keeps its types.
 			children, _ := bodyOf(n.Children)
-			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: elementExpression}, branches: nil, children: children})
+			body = append(body, expressionNode{expr: uncheckedExpression{expr: &n.Expression, kind: elementExpression}, children: children})
 		case *parser.StringExpression:
-			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: valueExpression}, branches: nil, children: nil})
+			body = append(body, expressionNode{expr: uncheckedExpression{expr: &n.Expression, kind: valueExpression}, children: nil})
 		case *parser.GoCode:
-			body = append(body, bodyNode{expr: uncheckedExpression{expr: &n.Expression, kind: codeBlock}, branches: nil, children: nil})
+			body = append(body, expressionNode{expr: uncheckedExpression{expr: &n.Expression, kind: codeBlock}, children: nil})
 		case *parser.Element:
 			body = append(body, attributesBody(n, n.Attributes)...)
 			below, ok := bodyOf(n.Children)
@@ -221,7 +234,7 @@ func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
 			if !ok {
 				return nil, false
 			}
-			body = append(body, bodyNode{expr: uncheckedExpression{expr: nil, kind: valueExpression}, branches: branches, children: nil})
+			body = append(body, ifNode{branches: branches})
 		default:
 			return nil, false
 		}
@@ -265,13 +278,13 @@ func attributesBody(el *parser.Element, attrs []parser.Attribute) []bodyNode {
 	for _, a := range attrs {
 		switch a := a.(type) {
 		case *parser.ExpressionAttribute:
-			body = append(body, bodyNode{expr: attributeExpression(el, a), branches: nil, children: nil})
+			body = append(body, expressionNode{expr: attributeExpression(el, a), children: nil})
 		case *parser.ConditionalAttribute:
 			branches := []branch{{condition: &a.Expression, body: attributesBody(el, a.Then)}}
 			if len(a.Else) > 0 {
 				branches = append(branches, branch{condition: nil, body: attributesBody(el, a.Else)})
 			}
-			body = append(body, bodyNode{expr: uncheckedExpression{expr: nil, kind: valueExpression}, branches: branches, children: nil})
+			body = append(body, ifNode{branches: branches})
 		}
 	}
 	return body

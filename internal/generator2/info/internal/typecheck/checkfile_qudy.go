@@ -69,36 +69,41 @@ func emitCheckFile(s TemplFile, definitions bool) {
 //	}
 func emitBody(path string, nodes []bodyNode) {
 	for _, n := range nodes {
-		if len(n.branches) > 0 {
+		switch n := n.(type) {
+		case ifNode:
 			emitIf(path, n.branches)
-			continue
+		case expressionNode:
+			emitExpression(path, n.expr)
+			if len(n.children) > 0 {
+				emitChildren(path, n.children)
+			}
 		}
-		e := n.expr
-		at := locationOf(path, *e.expr)
-		switch {
-		case e.kind == codeBlock, e.isStatement():
-		//`	~{at.lineDirective()}~{e.expr.Value}
-		case e.kind == handlerExpression, e.kind == elementExpression:
-		//`	_ = ~{at.lineDirective()}~{e.expr.Value}
-		case e.kind == classExpression:
-		// templ's own file holds the items in this form.
-		//`	_ = []any{~{at.lineDirective()}~{e.expr.Value}}
-		case e.kind == styleExpression:
-		// templ passes the values to a function with these
-		// parameters, SanitizeStyleAttributeValues.
-		//`	func(...any) {}(~{at.lineDirective()}~{e.expr.Value})
-		default:
-			// A call's arguments may be the results of a call, so
-			// this accepts a single value and a value plus an error:
-			// { name } and { greeting(name) }, where greeting
-			// returns (string, error). _ = greeting(name) would not
-			// compile.
-			// NOTE: templ.JoinStringErrs duplicates the logic.
-			//`	func(any, ...error) {}(~{at.lineDirective()}~{e.expr.Value})
-		}
-		if len(n.children) > 0 {
-			emitChildren(path, n.children)
-		}
+	}
+}
+
+// emitExpression writes the statement of an expression or of a code block.
+func emitExpression(path string, e uncheckedExpression) {
+	at := locationOf(path, *e.expr)
+	switch {
+	case e.kind == codeBlock, e.isStatement():
+	//`	~{at.lineDirective()}~{e.expr.Value}
+	case e.kind == handlerExpression, e.kind == elementExpression:
+	//`	_ = ~{at.lineDirective()}~{e.expr.Value}
+	case e.kind == classExpression:
+	// templ's own file holds the items in this form.
+	//`	_ = []any{~{at.lineDirective()}~{e.expr.Value}}
+	case e.kind == styleExpression:
+	// templ passes the values to a function with these
+	// parameters, SanitizeStyleAttributeValues.
+	//`	func(...any) {}(~{at.lineDirective()}~{e.expr.Value})
+	default:
+		// A call's arguments may be the results of a call, so
+		// this accepts a single value and a value plus an error:
+		// { name } and { greeting(name) }, where greeting
+		// returns (string, error). _ = greeting(name) would not
+		// compile.
+		// NOTE: templ.JoinStringErrs duplicates the logic.
+		//`	func(any, ...error) {}(~{at.lineDirective()}~{e.expr.Value})
 	}
 }
 
