@@ -60,7 +60,7 @@ func (p *Package) Attributes(f TemplFile) []Attribute {
 			continue
 		}
 		for _, a := range typecheck.ExpressionAttributes(node.Children) {
-			found = append(found, p.attributes.byAttribute[a.Attribute])
+			found = append(found, p.attributes.byAttribute[a.Node])
 		}
 	}
 	return found

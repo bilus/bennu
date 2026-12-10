@@ -117,7 +117,7 @@ func collectAttributes(files []TemplFile, decls *typecheck.Declarations, defs *t
 			params := liveParams(decls, node)
 			for _, written := range typecheck.ExpressionAttributes(node.Children) {
 				a := newAttribute(defs, written, params)
-				found.byAttribute[written.Attribute] = a
+				found.byAttribute[written.Node] = a
 				if h, ok := a.(HandlerAttribute); ok {
 					found.handlers[node] = append(found.handlers[node], h)
 				}
@@ -149,8 +149,8 @@ func liveParams(decls *typecheck.Declarations, node *parser.HTMLTemplate) []Para
 // parameters of a live template. An event binding is a handler only when
 // it names a member of one of those parameters; it holds a value
 // otherwise, such as phx-click={ c.Label() }.
-func newAttribute(defs *typecheck.Definitions, written typecheck.ElementAttribute, liveParams []Param) Attribute {
-	a := written.Attribute
+func newAttribute(defs *typecheck.Definitions, written typecheck.ExpressionAttribute, liveParams []Param) Attribute {
+	a := written.Node
 	// ParseDeclarations has reported a name that bennu refuses.
 	kind, _ := typecheck.KindOfAttribute(written.Element, a)
 	switch kind {

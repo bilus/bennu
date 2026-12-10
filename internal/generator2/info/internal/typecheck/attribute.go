@@ -27,10 +27,13 @@ const (
 	ScriptAttribute
 )
 
-// ElementAttribute is an attribute with an expression, and its element.
-type ElementAttribute struct {
-	Element   *parser.Element
-	Attribute *parser.ExpressionAttribute
+// ExpressionAttribute is an attribute whose value is an expression, with
+// its element.
+//
+//	<a href={ c.Link }>    href, with the element a
+type ExpressionAttribute struct {
+	Node    *parser.ExpressionAttribute
+	Element *parser.Element
 }
 
 // KindOfAttribute returns the kind of an attribute of the element. It
@@ -80,8 +83,8 @@ func KindOfAttribute(el *parser.Element, a *parser.ExpressionAttribute) (Attribu
 //	</div>
 //
 // For these nodes it returns id, title, lang and class.
-func ExpressionAttributes(nodes []parser.Node) []ElementAttribute {
-	var found []ElementAttribute
+func ExpressionAttributes(nodes []parser.Node) []ExpressionAttribute {
+	var found []ExpressionAttribute
 	for _, n := range nodes {
 		if el, ok := n.(*parser.Element); ok {
 			found = append(found, attributesOf(el, el.Attributes)...)
@@ -107,12 +110,12 @@ func isURLAttribute(element, key string) bool {
 
 // attributesOf returns the attributes with an expression among an element's
 // attributes, those inside a conditional attribute included.
-func attributesOf(el *parser.Element, attrs []parser.Attribute) []ElementAttribute {
-	var found []ElementAttribute
+func attributesOf(el *parser.Element, attrs []parser.Attribute) []ExpressionAttribute {
+	var found []ExpressionAttribute
 	for _, a := range attrs {
 		switch a := a.(type) {
 		case *parser.ExpressionAttribute:
-			found = append(found, ElementAttribute{Element: el, Attribute: a})
+			found = append(found, ExpressionAttribute{Node: a, Element: el})
 		case *parser.ConditionalAttribute:
 			found = append(found, attributesOf(el, a.Then)...)
 			found = append(found, attributesOf(el, a.Else)...)

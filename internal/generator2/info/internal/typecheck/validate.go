@@ -62,8 +62,8 @@ func validateTemplDecl(decl FunctionDecl) error {
 func validateAttributes(path string, nodes []parser.Node) error {
 	var errs []error
 	for _, a := range ExpressionAttributes(nodes) {
-		if _, err := KindOfAttribute(a.Element, a.Attribute); err != nil {
-			errs = append(errs, generr.WrapTemplateError(path, generr.NewSyntaxError(a.Attribute.Range.From, "%w", err)))
+		if _, err := KindOfAttribute(a.Element, a.Node); err != nil {
+			errs = append(errs, generr.WrapTemplateError(path, generr.NewSyntaxError(a.Node.Range.From, "%w", err)))
 		}
 	}
 	return errors.Join(errs...)
