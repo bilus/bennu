@@ -100,7 +100,7 @@
 - name: templ's ctx in a code block
   templ: |
     templ view() {
-      {{ _ = ctx }}
+      {{ _ = ctx.Done() }}
       <p>x</p>
     }
   plain: view()

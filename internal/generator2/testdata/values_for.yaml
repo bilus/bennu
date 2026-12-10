@@ -294,7 +294,7 @@
 - name: templ's ctx beside a for
   templ: |
     templ view(names []string) {
-      {{ _ = ctx }}
+      {{ _ = ctx.Done() }}
       for _, n := range names {
         <i>{ n }</i>
       }
@@ -307,10 +307,28 @@
   templ: |
     templ view(names []string) {
       for _, n := range names {
-        {{ _ = ctx }}
+        {{ _ = ctx.Done() }}
         <i>{ n }</i>
       }
     }
   plain: view([]string{"a"})
+  steps:
+    - want: <i>a</i>
+
+- name: a return of an error inside a for
+  state: |
+    func failure() error { return nil }
+  templ: |
+    templ view(names []string) {
+      for _, n := range names {
+        {{
+          if n == "" {
+            return failure()
+          }
+        }}
+        <i>{ n }</i>
+      }
+    }
+  plain: view([]string{"a", "", "b"})
   steps:
     - want: <i>a</i>

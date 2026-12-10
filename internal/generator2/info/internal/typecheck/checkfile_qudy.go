@@ -22,10 +22,11 @@ import (
 //	/*line page.templ:3:1*/import "github.com/bilus/bennu"
 //
 //	func /*line page.templ:5:7*/page(lv bennu.Ctx, c *Counter) (_ templ.Component) {
-//		{
+//		_ = func() (_ error) {
 //		ctx := templ.InitializeContext(nil)
 //		_ = ctx
 //		func(any, ...error) {}(/*line page.templ:6:8*/c.Count)
+//		return nil
 //		}
 //		return nil
 //	}
@@ -52,19 +53,11 @@ func emitCheckFile(s TemplFile, definitions bool) {
 		case *parser.HTMLTemplate:
 			at := locationOf(s.Path, n.Expression)
 			// A template's call is a value in templ's own file, as in
-			// @card(badge()). The result has a name, so a code block may
-			// hold a bare return.
+			// @card(badge()).
 			//`
 			//`func ~{at.lineDirective()}~{n.Expression.Value} (_ templ.Component) {
 			if definitions {
-				// templ's own file declares ctx inside the template's
-				// function. The block keeps it apart from a parameter
-				// of that name.
-				//`	{
-				//`	ctx := templ.InitializeContext(nil)
-				//`	_ = ctx
-				emitBody(s.Path, templateBody(n))
-				//`	}
+				emitRenderer(s.Path, templateBody(n))
 			}
 			//`	return nil
 			//`}
@@ -88,7 +81,7 @@ func emitBody(path string, nodes []bodyNode) {
 		case expressionNode:
 			emitExpression(path, n.expr)
 			if len(n.children) > 0 {
-				emitChildren(path, n.children)
+				emitRenderer(path, n.children)
 			}
 		}
 	}
@@ -120,8 +113,8 @@ func emitExpression(path string, e uncheckedExpression) {
 	}
 }
 
-// emitChildren writes a call's children as a function of their own, so a
-// code block in them may return and use ctx.
+// emitRenderer writes a template's body or a call's children as a function
+// of their own, so a code block in them may return an error and use ctx.
 //
 //	_ = func() (_ error) {
 //	ctx := templ.InitializeContext(nil)
@@ -130,12 +123,12 @@ func emitExpression(path string, e uncheckedExpression) {
 //	return nil
 //	}
 //
-// NOTE: templ's generator writes them as a call of templruntime.GeneratedTemplate.
-func emitChildren(path string, children []bodyNode) {
+// NOTE: templ's generator writes both as a call of templruntime.GeneratedTemplate.
+func emitRenderer(path string, nodes []bodyNode) {
 	//`	_ = func() (_ error) {
 	//`	ctx := templ.InitializeContext(nil)
 	//`	_ = ctx
-	emitBody(path, children)
+	emitBody(path, nodes)
 	//`	return nil
 	//`	}
 }
