@@ -153,7 +153,7 @@ templ other(c *Card) {
 	})
 	var got []string
 	for _, a := range p.Attributes(p.Files()[0]) {
-		got = append(got, a.Node.Key.String()+" "+describeAttribute(a.Checked))
+		got = append(got, a.Node().Key.String()+" "+describeAttribute(a))
 	}
 	want := []string{
 		"title info.ValueAttribute string",

@@ -8,6 +8,8 @@ import (
 
 // Attribute describes an attribute whose value is an expression.
 type Attribute interface {
+	// Node returns the attribute in the templ file.
+	Node() *parser.ExpressionAttribute
 	isAttribute()
 }
 
@@ -21,6 +23,7 @@ type ExpressionAttribute interface {
 //
 //	<button phx-click={ c.Inc }>
 type HandlerAttribute struct {
+	attributeNode
 	ctx      Param
 	receiver Param
 	method   string
@@ -31,6 +34,7 @@ type HandlerAttribute struct {
 //
 //	<p title={ c.Title }>
 type ValueAttribute struct {
+	attributeNode
 	expr Expression
 }
 
@@ -38,23 +42,30 @@ type ValueAttribute struct {
 //
 //	<a href={ c.Link }>
 type URLAttribute struct {
+	attributeNode
 	expr Expression
 }
 
 // ClassAttribute holds a list of classes.
 //
 //	<p class={ "card", c.Class }>
-type ClassAttribute struct{}
+type ClassAttribute struct {
+	attributeNode
+}
 
 // StyleAttribute holds a list of style values.
 //
 //	<p style={ c.Style }>
-type StyleAttribute struct{}
+type StyleAttribute struct {
+	attributeNode
+}
 
 // ScriptAttribute holds a call of a templ script.
 //
 //	<button onclick={ greet(c.Name) }>
-type ScriptAttribute struct{}
+type ScriptAttribute struct {
+	attributeNode
+}
 
 // Expression returns the checked expression of the value.
 func (a ValueAttribute) Expression() Expression {
@@ -73,11 +84,14 @@ func (ClassAttribute) isAttribute()   {}
 func (StyleAttribute) isAttribute()   {}
 func (ScriptAttribute) isAttribute()  {}
 
-// WrittenAttribute is an expression attribute in a templ file, with its
-// description.
-type WrittenAttribute struct {
-	Node    *parser.ExpressionAttribute
-	Checked Attribute
+// attributeNode gives each attribute type its node in the templ file.
+type attributeNode struct {
+	node *parser.ExpressionAttribute
+}
+
+// Node returns the attribute in the templ file.
+func (n attributeNode) Node() *parser.ExpressionAttribute {
+	return n.node
 }
 
 // attributes holds the attributes with an expression of a module's templ
@@ -144,18 +158,18 @@ func newAttribute(defs *typecheck.Definitions, written typecheck.ElementAttribut
 		if h, ok := newHandlerAttribute(defs, a, liveParams); ok {
 			return h
 		}
-		return ValueAttribute{expr: checkedExpression(defs, a)}
+		return ValueAttribute{attributeNode: attributeNode{node: a}, expr: checkedExpression(defs, a)}
 	case typecheck.URLAttribute:
-		return URLAttribute{expr: checkedExpression(defs, a)}
+		return URLAttribute{attributeNode: attributeNode{node: a}, expr: checkedExpression(defs, a)}
 	case typecheck.ClassAttribute:
-		return ClassAttribute{}
+		return ClassAttribute{attributeNode: attributeNode{node: a}}
 	case typecheck.StyleAttribute:
-		return StyleAttribute{}
+		return StyleAttribute{attributeNode: attributeNode{node: a}}
 	case typecheck.ScriptAttribute:
-		return ScriptAttribute{}
+		return ScriptAttribute{attributeNode: attributeNode{node: a}}
 	case typecheck.ValueAttribute:
 	}
-	return ValueAttribute{expr: checkedExpression(defs, a)}
+	return ValueAttribute{attributeNode: attributeNode{node: a}, expr: checkedExpression(defs, a)}
 }
 
 // checkedExpression returns the attribute's expression as the type check
@@ -163,7 +177,7 @@ func newAttribute(defs *typecheck.Definitions, written typecheck.ElementAttribut
 func checkedExpression(defs *typecheck.Definitions, a *parser.ExpressionAttribute) Expression {
 	checked, ok := defs.LookupExpression(&a.Expression)
 	if !ok {
-		return zeroExpression
+		return untypedExpression(&a.Expression)
 	}
-	return newExpression(checked)
+	return newExpression(&a.Expression, checked)
 }

@@ -52,15 +52,15 @@ func (p *Package) LookupAttribute(a *parser.ExpressionAttribute) (Attribute, boo
 
 // Attributes returns a file's expression attributes in markup order, without
 // those inside a for or a switch.
-func (p *Package) Attributes(f TemplFile) []WrittenAttribute {
-	var found []WrittenAttribute
+func (p *Package) Attributes(f TemplFile) []Attribute {
+	var found []Attribute
 	for _, n := range f.file.Tree.Nodes {
 		node, ok := n.(*parser.HTMLTemplate)
 		if !ok {
 			continue
 		}
 		for _, a := range typecheck.ExpressionAttributes(node.Children) {
-			found = append(found, WrittenAttribute{Node: a.Attribute, Checked: p.attributes.byAttribute[a.Attribute]})
+			found = append(found, p.attributes.byAttribute[a.Attribute])
 		}
 	}
 	return found
@@ -81,21 +81,24 @@ func (p *Package) LookupExpression(e *parser.Expression) (Expression, bool) {
 	if !ok {
 		return zeroExpression, false
 	}
-	return newExpression(checked), true
+	return newExpression(e, checked), true
 }
 
 // Texts returns a file's text expressions in markup order, without those
-// inside a for or a switch.
-func (p *Package) Texts(f TemplFile) []WrittenText {
-	var found []WrittenText
+// inside a for or a switch. A text without a type has the zero type.
+func (p *Package) Texts(f TemplFile) []Expression {
+	var found []Expression
 	for _, n := range f.file.Tree.Nodes {
 		node, ok := n.(*parser.HTMLTemplate)
 		if !ok {
 			continue
 		}
 		for _, e := range typecheck.TextExpressions(node.Children) {
-			checked, _ := p.LookupExpression(e)
-			found = append(found, WrittenText{Node: e, Checked: checked})
+			checked, ok := p.LookupExpression(e)
+			if !ok {
+				checked = untypedExpression(e)
+			}
+			found = append(found, checked)
 		}
 	}
 	return found

@@ -29,12 +29,12 @@ const livegenPath = "github.com/bilus/bennu/livegen"
 func Handlers(p *info.Package, f info.TemplFile) {
 	rewritten := false
 	for _, a := range p.Attributes(f) {
-		h, ok := a.Checked.(info.HandlerAttribute)
+		h, ok := a.(info.HandlerAttribute)
 		if !ok {
 			continue
 		}
-		witnessed := witnessedHandler(h, a.Node.Expression, f.Path())
-		a.Node.Expression.Value = qudyCapture(func() { emitHandlerCall(h, witnessed) })
+		witnessed := witnessedHandler(h, a.Node().Expression, f.Path())
+		a.Node().Expression.Value = qudyCapture(func() { emitHandlerCall(h, witnessed) })
 		rewritten = true
 	}
 	if rewritten {
@@ -53,19 +53,19 @@ func Handlers(p *info.Package, f info.TemplFile) {
 func Values(p *info.Package, f info.TemplFile) {
 	usesRuntime := false
 	for _, text := range p.Texts(f) {
-		text.Node.Value = marked(*text.Node, f.Path())
-		if text.Checked.Type().IsStringer() {
-			text.Node.Value = stringCall(text.Node.Value)
+		text.Node().Value = marked(*text.Node(), f.Path())
+		if text.Type().IsStringer() {
+			text.Node().Value = stringCall(text.Node().Value)
 			usesRuntime = true
 		}
 	}
 	for _, a := range p.Attributes(f) {
-		if _, ok := a.Checked.(info.HandlerAttribute); ok {
+		if _, ok := a.(info.HandlerAttribute); ok {
 			continue // Handlers has marked the handler's method.
 		}
-		a.Node.Expression.Value = marked(a.Node.Expression, f.Path())
-		if valued, ok := a.Checked.(info.ExpressionAttribute); ok && valued.Expression().Type().IsStringer() {
-			a.Node.Expression.Value = stringCall(a.Node.Expression.Value)
+		a.Node().Expression.Value = marked(a.Node().Expression, f.Path())
+		if valued, ok := a.(info.ExpressionAttribute); ok && valued.Expression().Type().IsStringer() {
+			a.Node().Expression.Value = stringCall(a.Node().Expression.Value)
 			usesRuntime = true
 		}
 	}

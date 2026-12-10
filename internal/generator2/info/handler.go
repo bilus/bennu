@@ -71,7 +71,7 @@ func newHandlerAttribute(defs *typecheck.Definitions, a *parser.ExpressionAttrib
 	if i < 0 {
 		return zeroHandlerAttribute, false
 	}
-	return HandlerAttribute{ctx: params[0], receiver: params[1:][i], method: sel.Sel.Name, decl: methodDecl(defs, a)}, true
+	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: params[0], receiver: params[1:][i], method: sel.Sel.Name, decl: methodDecl(defs, a)}, true
 }
 
 // zeroHandlerAttribute is the result beside false: the attribute names no

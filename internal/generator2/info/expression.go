@@ -13,19 +13,24 @@ import (
 //
 //	<p>{ strings.ToUpper(c.Name) }</p>
 type Expression struct {
+	node    *parser.Expression
 	typ     Type
 	imports []ImportReference
 }
 
-// WrittenText is a text expression in a templ file, with its checked
-// expression. Checked is zero for a text without a type.
-type WrittenText struct {
-	Node    *parser.Expression
-	Checked Expression
+func newExpression(node *parser.Expression, e typecheck.Expression) Expression {
+	return Expression{node: node, typ: newType(e.Type), imports: xslices.Map(e.Imports, newImportReference)}
 }
 
-func newExpression(e typecheck.Expression) Expression {
-	return Expression{typ: newType(e.Type), imports: xslices.Map(e.Imports, newImportReference)}
+// untypedExpression describes an expression that the type check does not
+// hold.
+func untypedExpression(node *parser.Expression) Expression {
+	return Expression{node: node, typ: nil, imports: nil}
+}
+
+// Node returns the expression in the templ file.
+func (e Expression) Node() *parser.Expression {
+	return e.node
 }
 
 // Type returns the expression's inferred type.

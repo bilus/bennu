@@ -194,7 +194,7 @@ templ unchecked(c *Card) {
 	})
 	var got []string
 	for _, text := range p.Texts(p.Files()[0]) {
-		got = append(got, text.Node.Value+" "+text.Checked.Type().String())
+		got = append(got, text.Node().Value+" "+text.Type().String())
 	}
 	// The type check leaves out the body of the template unchecked, which
 	// holds a for, and Texts reads no body of a for.
