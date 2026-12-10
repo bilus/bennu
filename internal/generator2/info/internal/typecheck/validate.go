@@ -32,6 +32,7 @@ func validateTemplFile(f TemplFile, decls map[*parser.HTMLTemplate]FunctionDecl)
 			// as Go code, so one text that is no Go breaks the whole
 			// file.
 			errs = append(errs, validateExpressions(f.Path, collectExpressions(n)))
+			errs = append(errs, validateHeaders(f.Path, templateBody(n))...)
 		case *parser.CSSTemplate:
 			errs = append(errs, validateExpressions(f.Path, cssExpressions(n)))
 		}
@@ -151,6 +152,46 @@ func (e uncheckedExpression) validateStatements(path string) error {
 	// braces stand.
 	end := token.Position{Filename: at.path, Offset: 0, Line: int(e.expr.Range.To.Line) + 1, Column: int(e.expr.Range.To.Col) + 1}
 	return generr.NewGoError(end, "%s", strings.ReplaceAll(first.Msg, "'}'", "the end of the code block"))
+}
+
+// validateHeaders returns an error for each condition of an if with
+// malformed Go source, among the nodes and the nodes below them.
+func validateHeaders(path string, nodes []bodyNode) []error {
+	var errs []error
+	for _, n := range nodes {
+		switch n := n.(type) {
+		case expressionNode:
+			errs = append(errs, validateHeaders(path, n.children)...)
+		case ifNode:
+			for _, b := range n.branches {
+				if b.condition != nil {
+					errs = append(errs, validateHeader(path, "if", b.condition))
+				}
+				errs = append(errs, validateHeaders(path, b.body)...)
+			}
+		}
+	}
+	return errs
+}
+
+// validateHeader returns an error for the text between a keyword and its
+// opening brace with malformed Go source. templ's parser accepts some of
+// them, example:
+//
+//	if n == 09 {    invalid digit '9' in octal literal
+func validateHeader(path, keyword string, header *parser.Expression) error {
+	at := locationOf(path, *header)
+	// A function's body holds the statement, as in the check file.
+	src := "package p\nfunc _() {\n" + keyword + " " + at.lineDirective() + header.Value + " {\n}\n}"
+	_, err := goparser.ParseFile(token.NewFileSet(), "", src, goparser.SkipObjectResolution)
+	if err == nil {
+		return nil
+	}
+	var list scanner.ErrorList
+	if !errors.As(err, &list) || len(list) == 0 {
+		return fmt.Errorf("%s: %w", at, err)
+	}
+	return generr.NewGoError(list[0].Pos, "%s", list[0].Msg)
 }
 
 // scannedToken is a token of an expression's text, at its place in the

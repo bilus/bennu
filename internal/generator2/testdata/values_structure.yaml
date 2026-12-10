@@ -144,6 +144,17 @@
   absent:
     - page_templ.go
 
+- name: a condition with a number that is no Go
+  templ: |
+    templ view(n int) {
+      if n == 09 {
+        <p>x</p>
+      }
+    }
+  error: "page.templ:4:12: invalid digit '9' in octal literal"
+  absent:
+    - page_templ.go
+
 - name: a condition that is no bool
   templ: |
     templ view(name string) {
