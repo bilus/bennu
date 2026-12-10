@@ -84,6 +84,23 @@ func (p *Package) LookupExpression(e *parser.Expression) (Expression, bool) {
 	return newExpression(checked), true
 }
 
+// Texts returns a file's text expressions in markup order, without those
+// inside a for or a switch.
+func (p *Package) Texts(f TemplFile) []WrittenText {
+	var found []WrittenText
+	for _, n := range f.file.Tree.Nodes {
+		node, ok := n.(*parser.HTMLTemplate)
+		if !ok {
+			continue
+		}
+		for _, e := range typecheck.TextExpressions(node.Children) {
+			checked, _ := p.LookupExpression(e)
+			found = append(found, WrittenText{Node: e, Checked: checked})
+		}
+	}
+	return found
+}
+
 // LookupTemplateCall returns information about a call to a template.
 func (p *Package) LookupTemplateCall(n *parser.TemplElementExpression) (TemplateCall, bool) {
 	c, ok := p.calls[n]

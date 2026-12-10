@@ -1,0 +1,44 @@
+package typecheck
+
+import (
+	"slices"
+
+	parser "github.com/a-h/templ/parser/v2"
+)
+
+// TextExpressions returns the text expressions of the nodes and of every
+// node nested in them, in markup order. It reads no body of a for or a
+// switch.
+//
+//	<p>{ a }</p>
+//	if ok {
+//		<div><b>{ b }</b></div>
+//	}
+//
+// For these nodes it returns a and b.
+func TextExpressions(nodes []parser.Node) []*parser.Expression {
+	var found []*parser.Expression
+	for _, n := range nodes {
+		if text, ok := n.(*parser.StringExpression); ok {
+			found = append(found, &text.Expression)
+		}
+		found = append(found, TextExpressions(nodesBelow(n))...)
+	}
+	return found
+}
+
+// nodesBelow returns the nodes one level below a node, in the order of the
+// markup: an element's children, or the nodes of every branch of an if.
+func nodesBelow(n parser.Node) []parser.Node {
+	switch n := n.(type) {
+	case *parser.Element:
+		return n.Children
+	case *parser.IfExpression:
+		below := slices.Clone(n.Then)
+		for _, elseIf := range n.ElseIfs {
+			below = append(below, elseIf.Then...)
+		}
+		return append(below, n.Else...)
+	}
+	return nil
+}

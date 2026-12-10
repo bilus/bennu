@@ -51,19 +51,12 @@ func Handlers(p *info.Package, f info.TemplFile) {
 //	<p title={ s.At }>{ s.At }</p>
 //	<p title={ livegen.String(s.At) }>{ livegen.String(s.At) }</p>
 func Values(p *info.Package, f info.TemplFile) {
-	tree := f.Tree()
 	usesRuntime := false
-	for _, n := range tree.Nodes {
-		node, ok := n.(*parser.HTMLTemplate)
-		if !ok {
-			continue
-		}
-		for _, e := range textExpressions(node.Children) {
-			e.Value = marked(*e, f.Path())
-			if checked, ok := p.LookupExpression(e); ok && checked.Type().IsStringer() {
-				e.Value = stringCall(e.Value)
-				usesRuntime = true
-			}
+	for _, text := range p.Texts(f) {
+		text.Node.Value = marked(*text.Node, f.Path())
+		if text.Checked.Type().IsStringer() {
+			text.Node.Value = stringCall(text.Node.Value)
+			usesRuntime = true
 		}
 	}
 	for _, a := range p.Attributes(f) {
@@ -122,27 +115,6 @@ func templateCalls(nodes []parser.Node) []*parser.TemplElementExpression {
 			found = append(found, n)
 		case *parser.Element:
 			found = append(found, templateCalls(n.Children)...)
-		}
-	}
-	return found
-}
-
-// textExpressions returns the text expressions among the nodes, below
-// their elements and in the branches of their ifs.
-func textExpressions(nodes []parser.Node) []*parser.Expression {
-	var found []*parser.Expression
-	for _, n := range nodes {
-		switch n := n.(type) {
-		case *parser.StringExpression:
-			found = append(found, &n.Expression)
-		case *parser.Element:
-			found = append(found, textExpressions(n.Children)...)
-		case *parser.IfExpression:
-			found = append(found, textExpressions(n.Then)...)
-			for _, elseIf := range n.ElseIfs {
-				found = append(found, textExpressions(elseIf.Then)...)
-			}
-			found = append(found, textExpressions(n.Else)...)
 		}
 	}
 	return found

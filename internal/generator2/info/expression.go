@@ -3,6 +3,8 @@ package info
 import (
 	"slices"
 
+	parser "github.com/a-h/templ/parser/v2"
+
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
 	xslices "github.com/bilus/bennu/pkg/slices"
 )
@@ -13,6 +15,13 @@ import (
 type Expression struct {
 	typ     Type
 	imports []ImportReference
+}
+
+// WrittenText is a text expression in a templ file, with its checked
+// expression. Checked is zero for a text without a type.
+type WrittenText struct {
+	Node    *parser.Expression
+	Checked Expression
 }
 
 func newExpression(e typecheck.Expression) Expression {

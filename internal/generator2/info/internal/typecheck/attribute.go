@@ -2,7 +2,6 @@ package typecheck
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	parser "github.com/a-h/templ/parser/v2"
@@ -104,22 +103,6 @@ func isURLAttribute(element, key string) bool {
 		return key == "data"
 	}
 	return false
-}
-
-// nodesBelow returns the nodes one level below a node, in the order of the
-// markup: an element's children, or the nodes of every branch of an if.
-func nodesBelow(n parser.Node) []parser.Node {
-	switch n := n.(type) {
-	case *parser.Element:
-		return n.Children
-	case *parser.IfExpression:
-		below := slices.Clone(n.Then)
-		for _, elseIf := range n.ElseIfs {
-			below = append(below, elseIf.Then...)
-		}
-		return append(below, n.Else...)
-	}
-	return nil
 }
 
 // attributesOf returns the attributes with an expression among an element's

@@ -169,3 +169,37 @@ func TestPackage_LookupExpression_AttributeValue(t *testing.T) {
 		t.Errorf("got the imports %q, want %q", imports, want)
 	}
 }
+
+func TestPackage_Texts(t *testing.T) {
+	p := firstPackage(t, map[string]string{
+		"state.go": "package page\n\ntype Card struct {\n\tTitle string\n\tID    int\n\tNote  string\n\tTags  []string\n}\n",
+		"page.templ": `package page
+
+templ page(c *Card) {
+	<p>{ c.Title }</p>
+	if c.ID > 0 {
+		<b>{ c.ID }</b>
+	} else {
+		{ c.Note }
+	}
+}
+
+templ unchecked(c *Card) {
+	for _, tag := range c.Tags {
+		<i>{ tag }</i>
+	}
+	<p>{ c.Title }</p>
+}
+`,
+	})
+	var got []string
+	for _, text := range p.Texts(p.Files()[0]) {
+		got = append(got, text.Node.Value+" "+text.Checked.Type().String())
+	}
+	// The type check leaves out the body of the template unchecked, which
+	// holds a for, and Texts reads no body of a for.
+	want := []string{"c.Title string", "c.ID int", "c.Note string", "c.Title "}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

@@ -192,3 +192,18 @@
         <div>
       }
   error: "ui/card.templ:5:1: <div>: close tag not found"
+
+- name: a mistake in a text of a template that the type check leaves out
+  templ: |
+    templ view(names []string, n string) {
+      for _, name := range names {
+        <i>{ name }</i>
+      }
+      <p>{ n.Missing }</p>
+    }
+  files:
+    main.go: |
+      package main
+
+      func main() {}
+  build_error: "page.templ:7:10: n.Missing undefined (type string has no field or method Missing)"
