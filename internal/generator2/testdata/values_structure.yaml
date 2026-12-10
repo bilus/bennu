@@ -97,6 +97,16 @@
   steps:
     - want: <div><p>A</p></div>
 
+- name: templ's ctx in a code block
+  templ: |
+    templ view() {
+      {{ _ = ctx }}
+      <p>x</p>
+    }
+  plain: view()
+  steps:
+    - want: <p>x</p>
+
 - name: a value with a String method inside a branch
   state: |
     type Stamp struct{}

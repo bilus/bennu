@@ -22,7 +22,11 @@ import (
 //	/*line page.templ:3:1*/import "github.com/bilus/bennu"
 //
 //	func /*line page.templ:5:7*/page(lv bennu.Ctx, c *Counter) (_ templ.Component) {
+//		{
+//		ctx := templ.InitializeContext(nil)
+//		_ = ctx
 //		func(any, ...error) {}(/*line page.templ:6:8*/c.Count)
+//		}
 //		return nil
 //	}
 func emitCheckFile(s TemplFile, definitions bool) {
@@ -53,7 +57,14 @@ func emitCheckFile(s TemplFile, definitions bool) {
 			//`
 			//`func ~{at.lineDirective()}~{n.Expression.Value} (_ templ.Component) {
 			if definitions {
+				// templ's own file declares ctx inside the template's
+				// function. The block keeps it apart from a parameter
+				// of that name.
+				//`	{
+				//`	ctx := templ.InitializeContext(nil)
+				//`	_ = ctx
 				emitBody(s.Path, templateBody(n))
+				//`	}
 			}
 			//`	return nil
 			//`}
