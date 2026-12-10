@@ -1,5 +1,6 @@
 # The generator knows the type of a plain template's expression inside a
-# for and after it, and reports a mistake there and in the for's clause.
+# for and after it, and reports a mistake there and in the for's clause. A
+# value with a String method inside a for renders through String.
 
 - name: a mistake in a text expression inside a for
   templ: |
@@ -157,6 +158,47 @@
   plain: view(Stamp{}, []string{"a"})
   steps:
     - want: <i>a</i><p>noon</p>
+
+- name: a text with a String method inside a for
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view(stamps []Stamp) {
+      for _, at := range stamps {
+        <p>{ at }</p>
+      }
+    }
+  plain: view([]Stamp{{}, {}})
+  steps:
+    - want: <p>noon</p><p>noon</p>
+
+- name: an attribute's value with a String method inside a for
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view(stamps []Stamp) {
+      for _, at := range stamps {
+        <p title={ at }>x</p>
+      }
+    }
+  plain: view([]Stamp{{}})
+  steps:
+    - want: <p title="noon">x</p>
+
+- name: an attribute's name that bennu refuses inside a for
+  templ: |
+    templ view(names []string) {
+      for _, n := range names {
+        <button phx-clck={ n }>x</button>
+      }
+    }
+  error: "page.templ:5:13: the attribute phx-clck is not a LiveView binding"
+  absent:
+    - page_templ.go
 
 - name: a for with an index and a branch on it
   templ: |

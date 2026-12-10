@@ -73,8 +73,7 @@ func KindOfAttribute(el *parser.Element, a *parser.ExpressionAttribute) (Attribu
 }
 
 // ExpressionAttributes returns the expression attributes of the nodes and of
-// every node nested in them, in markup order. It reads no body of a for or a
-// switch.
+// every node nested in them, in markup order. It reads no body of a switch.
 //
 //	<div id={ a }>
 //		<p title={ b } if ok { lang={ c } }>
