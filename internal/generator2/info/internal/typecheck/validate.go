@@ -104,8 +104,13 @@ func (e uncheckedExpression) validateSyntax(path string) error {
 	}
 	// A list of classes or styles holds several items, or none, so it is no
 	// single expression.
+	if e.kind == styleExpression {
+		// templ passes a style list to a function, so an item may be a
+		// slice with three dots.
+		return validateList(at, "f("+src+")", "')'")
+	}
 	if e.isList() {
-		return validateList(at, src)
+		return validateList(at, "[]any{"+src+"}", "'}'")
 	}
 	if !hasValue {
 		return generr.NewGoError(token.Position{Filename: at.path, Offset: 0, Line: at.line, Column: at.col}, "an expression in braces is empty")
@@ -125,13 +130,14 @@ func (e uncheckedExpression) validateSyntax(path string) error {
 }
 
 // validateList returns an error for a list of classes or styles with
-// malformed Go source. The text starts with its line directive.
+// malformed Go source. The text holds the list as the check file does, and
+// closing is Go's name for the token after the list.
 //
 //	class={ "card", 09 }    invalid digit '9' in octal literal
-func validateList(at location, src string) error {
-	// A slice holds the items, as in the check file. The caller has
-	// refused a // comment at the text's end, so the brace stays in place.
-	_, err := goparser.ParseExprFrom(token.NewFileSet(), "", "[]any{"+src+"}", goparser.SkipObjectResolution)
+func validateList(at location, src, closing string) error {
+	// The caller has refused a // comment at the list's end, so the closing
+	// token stays in place.
+	_, err := goparser.ParseExprFrom(token.NewFileSet(), "", src, goparser.SkipObjectResolution)
 	if err == nil {
 		return nil
 	}
@@ -139,10 +145,10 @@ func validateList(at location, src string) error {
 	if !errors.As(err, &list) || len(list) == 0 {
 		return fmt.Errorf("%s: %w", at, err)
 	}
-	// Go's parser reaches the slice's closing brace where templ's closing
-	// brace stands.
+	// Go's parser reaches the closing token where templ's closing brace
+	// stands.
 	first := list[0]
-	return generr.NewGoError(first.Pos, "%s", strings.ReplaceAll(first.Msg, "'}'", "the closing brace"))
+	return generr.NewGoError(first.Pos, "%s", strings.ReplaceAll(first.Msg, closing, "the closing brace"))
 }
 
 // validateStatements returns an error for a code block with malformed Go

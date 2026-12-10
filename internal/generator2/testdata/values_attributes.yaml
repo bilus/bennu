@@ -206,3 +206,12 @@
   error: "page.templ:4:28: invalid digit '9' in octal literal"
   absent:
     - page_templ.go
+
+- name: a style list that spreads a slice
+  templ: |
+    templ view() {
+      <p style={ []any{"color:red", "width:1px"}... }>x</p>
+    }
+  plain: view()
+  steps:
+    - want: <p style="color:red;width:1px;">x</p>
