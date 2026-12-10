@@ -50,6 +50,22 @@ func (p *Package) LookupAttribute(a *parser.ExpressionAttribute) (Attribute, boo
 	return found, ok
 }
 
+// Attributes returns a file's expression attributes in markup order, without
+// those inside a for or a switch.
+func (p *Package) Attributes(f TemplFile) []WrittenAttribute {
+	var found []WrittenAttribute
+	for _, n := range f.file.Tree.Nodes {
+		node, ok := n.(*parser.HTMLTemplate)
+		if !ok {
+			continue
+		}
+		for _, a := range typecheck.ExpressionAttributes(node.Children) {
+			found = append(found, WrittenAttribute{Node: a.Attribute, Checked: p.attributes.byAttribute[a.Attribute]})
+		}
+	}
+	return found
+}
+
 // LookupHandlers returns all handler attributes found in a template, in the
 // same order they appear in the template's source code.
 func (p *Package) LookupHandlers(t *parser.HTMLTemplate) []HandlerAttribute {

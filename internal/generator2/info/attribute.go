@@ -73,6 +73,13 @@ func (ClassAttribute) isAttribute()   {}
 func (StyleAttribute) isAttribute()   {}
 func (ScriptAttribute) isAttribute()  {}
 
+// WrittenAttribute is an expression attribute in a templ file, with its
+// description.
+type WrittenAttribute struct {
+	Node    *parser.ExpressionAttribute
+	Checked Attribute
+}
+
 // attributes holds the attributes with an expression of a module's templ
 // files.
 type attributes struct {

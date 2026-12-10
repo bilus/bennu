@@ -27,23 +27,15 @@ const livegenPath = "github.com/bilus/bennu/livegen"
 //	<button phx-click={ c.Inc }>+</button>
 //	<button phx-click={ livegen.On(lv, "Inc", livegen.Method[func(bennu.Ctx)](c.Inc)) }>+</button>
 func Handlers(p *info.Package, f info.TemplFile) {
-	tree := f.Tree()
 	rewritten := false
-	for _, n := range tree.Nodes {
-		node, ok := n.(*parser.HTMLTemplate)
+	for _, a := range p.Attributes(f) {
+		h, ok := a.Checked.(info.HandlerAttribute)
 		if !ok {
 			continue
 		}
-		for _, a := range expressionAttributes(node.Children) {
-			found, _ := p.LookupAttribute(a)
-			h, ok := found.(info.HandlerAttribute)
-			if !ok {
-				continue
-			}
-			witnessed := witnessedHandler(h, a.Expression, f.Path())
-			a.Expression.Value = qudyCapture(func() { emitHandlerCall(h, witnessed) })
-			rewritten = true
-		}
+		witnessed := witnessedHandler(h, a.Node.Expression, f.Path())
+		a.Node.Expression.Value = qudyCapture(func() { emitHandlerCall(h, witnessed) })
+		rewritten = true
 	}
 	if rewritten {
 		addImport(f, livegenPath)
@@ -73,16 +65,15 @@ func Values(p *info.Package, f info.TemplFile) {
 				usesRuntime = true
 			}
 		}
-		for _, a := range expressionAttributes(node.Children) {
-			found, _ := p.LookupAttribute(a)
-			if _, ok := found.(info.HandlerAttribute); ok {
-				continue // Handlers has marked the handler's method.
-			}
-			a.Expression.Value = marked(a.Expression, f.Path())
-			if valued, ok := found.(info.ExpressionAttribute); ok && valued.Expression().Type().IsStringer() {
-				a.Expression.Value = stringCall(a.Expression.Value)
-				usesRuntime = true
-			}
+	}
+	for _, a := range p.Attributes(f) {
+		if _, ok := a.Checked.(info.HandlerAttribute); ok {
+			continue // Handlers has marked the handler's method.
+		}
+		a.Node.Expression.Value = marked(a.Node.Expression, f.Path())
+		if valued, ok := a.Checked.(info.ExpressionAttribute); ok && valued.Expression().Type().IsStringer() {
+			a.Node.Expression.Value = stringCall(a.Node.Expression.Value)
+			usesRuntime = true
 		}
 	}
 	if usesRuntime {
@@ -177,43 +168,6 @@ func withPathCtx(call string, path info.Path) (string, error) {
 		return "", emitErr
 	}
 	return call[:from] + ctx + call[to:], nil
-}
-
-// expressionAttributes returns the attributes of the nodes, and of the
-// elements below them, whose value is an expression. It reads the branches
-// of an if and of a conditional attribute.
-func expressionAttributes(nodes []parser.Node) []*parser.ExpressionAttribute {
-	var found []*parser.ExpressionAttribute
-	for _, n := range nodes {
-		switch n := n.(type) {
-		case *parser.Element:
-			found = append(found, attributesOf(n.Attributes)...)
-			found = append(found, expressionAttributes(n.Children)...)
-		case *parser.IfExpression:
-			found = append(found, expressionAttributes(n.Then)...)
-			for _, elseIf := range n.ElseIfs {
-				found = append(found, expressionAttributes(elseIf.Then)...)
-			}
-			found = append(found, expressionAttributes(n.Else)...)
-		}
-	}
-	return found
-}
-
-// attributesOf returns the attributes whose value is an expression, those
-// inside a conditional attribute included.
-func attributesOf(attrs []parser.Attribute) []*parser.ExpressionAttribute {
-	var found []*parser.ExpressionAttribute
-	for _, a := range attrs {
-		switch a := a.(type) {
-		case *parser.ExpressionAttribute:
-			found = append(found, a)
-		case *parser.ConditionalAttribute:
-			found = append(found, attributesOf(a.Then)...)
-			found = append(found, attributesOf(a.Else)...)
-		}
-	}
-	return found
 }
 
 // addImport adds the import of path to the templ file, unless the file

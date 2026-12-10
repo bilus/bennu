@@ -2,6 +2,8 @@ package info_test
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	parser "github.com/a-h/templ/parser/v2"
@@ -125,5 +127,44 @@ func TestAttribute_Zero(t *testing.T) {
 		if e.Type() == nil || e.Type().String() != "" || len(e.Imports()) != 0 {
 			t.Errorf("a zero %s has the type %v and the imports %v, want a zero expression", name, e.Type(), e.Imports())
 		}
+	}
+}
+
+func TestPackage_Attributes(t *testing.T) {
+	p := firstPackage(t, map[string]string{
+		"state.go": "package page\n\ntype Card struct {\n\tTitle string\n\tLink  string\n\tID    int\n}\n",
+		"page.templ": `package page
+
+templ page(c *Card) {
+	<div title={ c.Title } if c.ID > 0 { lang={ c.Link } } else { dir={ c.Title } }>
+		<a href={ c.Link }>x</a>
+		if c.ID > 0 {
+			<b id={ c.ID }>x</b>
+		} else {
+			<p class={ c.Title }>x</p>
+		}
+	</div>
+}
+
+templ other(c *Card) {
+	<i id={ c.ID }>x</i>
+}
+`,
+	})
+	var got []string
+	for _, a := range p.Attributes(p.Files()[0]) {
+		got = append(got, a.Node.Key.String()+" "+describeAttribute(a.Checked))
+	}
+	want := []string{
+		"title info.ValueAttribute string",
+		"lang info.ValueAttribute string",
+		"dir info.ValueAttribute string",
+		"href info.URLAttribute string",
+		"id info.ValueAttribute int",
+		"class info.ClassAttribute",
+		"id info.ValueAttribute int",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
