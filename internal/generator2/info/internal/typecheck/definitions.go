@@ -347,9 +347,8 @@ func (e uncheckedExpression) isList() bool {
 }
 
 // isStatement reports whether the body holds the expression as a statement
-// of its own. A handler or a template's call may be a call without a value,
-// which Go accepts as a statement alone; every other expression must have a
-// value. The check file declares a template without a result.
+// of its own. A handler or a call after @ may be a call without a value,
+// which Go accepts as a statement alone.
 //
 //	c.Inc(lv)                 c.Inc(lv)
 //	c.Inc                     _ = c.Inc

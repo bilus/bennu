@@ -79,3 +79,42 @@ func TestImportStatement(t *testing.T) {
 		t.Errorf("got the name %q and the path %q", i.Name(), i.Path())
 	}
 }
+
+func TestFunctionDecl_Imports_goFunction(t *testing.T) {
+	p := firstPackage(t, map[string]string{
+		"state.go": `package page
+
+import (
+	"time"
+
+	"github.com/bilus/bennu"
+)
+
+type Counter struct{}
+
+func (c *Counter) Inc(lv bennu.Ctx) time.Duration { return 0 }
+`,
+		"page.templ": `package page
+
+import "github.com/bilus/bennu"
+
+templ page(lv bennu.Ctx, c *Counter) {
+	<button phx-click={ c.Inc }>+</button>
+}
+`,
+	})
+	h := lookupHandlerAttribute(t, p, firstExpressionAttribute(t, firstTemplate(t, p).Children))
+	decl, ok := h.Decl()
+	if !ok {
+		t.Fatal("got no declaration of the handler")
+	}
+	var got []info.ImportStatement
+	for _, r := range decl.Imports() {
+		got = append(got, r.Statement())
+	}
+	// A Go function writes its own result, so the result's import counts.
+	want := []info.ImportStatement{info.NewImportStatement("", "github.com/bilus/bennu"), info.NewImportStatement("", "time")}
+	if !slices.Equal(got, want) {
+		t.Errorf("got the imports %v, want %v", got, want)
+	}
+}

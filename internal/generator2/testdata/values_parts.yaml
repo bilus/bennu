@@ -511,3 +511,63 @@
   error: "page.templ:9:8: the attribute phx-clck is not a LiveView binding"
   absent:
     - page_templ.go
+
+- name: a template's component as an argument of a call
+  templ: |
+    templ badge() {
+      <b>ok</b>
+    }
+
+    templ card(icon templ.Component) {
+      <p>@icon</p>
+    }
+
+    templ view() {
+      @card(badge())
+    }
+  plain: view()
+  steps:
+    - want: <p><b>ok</b></p>
+
+- name: a template's component as an argument inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ badge() {
+      <b>ok</b>
+    }
+
+    templ card(icon templ.Component) {
+      <p>@icon</p>
+    }
+
+    templ view() {
+      @wrap() {
+        @card(badge())
+      }
+    }
+  plain: view()
+  steps:
+    - want: <div><p><b>ok</b></p></div>
+
+- name: a template's component in a variable inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ badge() {
+      <b>ok</b>
+    }
+
+    templ view() {
+      @wrap() {
+        {{ item := badge() }}
+        @item
+      }
+    }
+  plain: view()
+  steps:
+    - want: <div><b>ok</b></div>

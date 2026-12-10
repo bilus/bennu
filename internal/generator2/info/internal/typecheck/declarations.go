@@ -367,7 +367,7 @@ func newFunctionDecl(pkg *packages.Package, fn *ast.FuncDecl, checked *types.Sig
 		PkgPath:  pkg.PkgPath,
 		IsTempl:  isTempl,
 		Generic:  checked.TypeParams().Len() > 0 || checked.RecvTypeParams().Len() > 0,
-		Imports:  collectImportsInFuncDecl(pkg, fn),
+		Imports:  collectImportsInFuncDecl(pkg, fn, isTempl),
 		Receiver: nil,
 		Params:   nil,
 	}
@@ -411,13 +411,21 @@ func sourceText(fset *token.FileSet, e ast.Expr) string {
 }
 
 // collectImportsInFuncDecl returns the imports named by a function's receiver,
-// type parameters, parameters and results, sorted by path, then name.
+// type parameters, parameters and results, sorted by path, then name. A
+// template's result stays out, since the check file writes it and the templ
+// file does not.
 //
 //	func page(lv bennu.Ctx, at Time)
 //	             ^^^^^         ^^^^
 //	             the import of bennu, and the dot import of time
-func collectImportsInFuncDecl(pkg *packages.Package, fn *ast.FuncDecl) []ImportReference {
+func collectImportsInFuncDecl(pkg *packages.Package, fn *ast.FuncDecl, isTempl bool) []ImportReference {
 	nodes := []ast.Node{fn.Type}
+	if isTempl {
+		nodes = []ast.Node{fn.Type.Params}
+		if fn.Type.TypeParams != nil {
+			nodes = append(nodes, fn.Type.TypeParams)
+		}
+	}
 	if fn.Recv != nil {
 		nodes = append(nodes, fn.Recv)
 	}
