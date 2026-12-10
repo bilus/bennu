@@ -2,6 +2,7 @@ package typecheck
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	parser "github.com/a-h/templ/parser/v2"
@@ -26,6 +27,12 @@ const (
 	// ScriptAttribute holds a call of a templ script.
 	ScriptAttribute
 )
+
+// ElementAttribute is an attribute with an expression, and its element.
+type ElementAttribute struct {
+	Element   *parser.Element
+	Attribute *parser.ExpressionAttribute
+}
 
 // KindOfAttribute returns the kind of an attribute of the element. It
 // returns an error for a phx- name that bennu refuses.
@@ -63,6 +70,28 @@ func KindOfAttribute(el *parser.Element, a *parser.ExpressionAttribute) (Attribu
 	return ValueAttribute, nil
 }
 
+// ExpressionAttributes returns the expression attributes of the nodes and of
+// every node nested in them, in markup order. It reads no body of a for or a
+// switch.
+//
+//	<div id={ a }>
+//		<p title={ b } if ok { lang={ c } }>
+//			<i class={ d }></i>
+//		</p>
+//	</div>
+//
+// For these nodes it returns id, title, lang and class.
+func ExpressionAttributes(nodes []parser.Node) []ElementAttribute {
+	var found []ElementAttribute
+	for _, n := range nodes {
+		if el, ok := n.(*parser.Element); ok {
+			found = append(found, attributesOf(el, el.Attributes)...)
+		}
+		found = append(found, ExpressionAttributes(nodesBelow(n))...)
+	}
+	return found
+}
+
 // isURLAttribute reports whether templ passes the attribute's value through
 // its URL sanitizer. The list is templ's own.
 func isURLAttribute(element, key string) bool {
@@ -77,43 +106,30 @@ func isURLAttribute(element, key string) bool {
 	return false
 }
 
-// elementAttribute is an attribute with an expression, and its element.
-type elementAttribute struct {
-	element   *parser.Element
-	attribute *parser.ExpressionAttribute
-}
-
-// expressionAttributes returns the attributes with an expression among the
-// nodes and the elements below them, in the order of the markup. It reads
-// the branches of an if and of a conditional attribute.
-//
-//	<p title={ a } if ok { lang={ b } }>    title, lang
-func expressionAttributes(nodes []parser.Node) []elementAttribute {
-	var found []elementAttribute
-	for _, n := range nodes {
-		switch n := n.(type) {
-		case *parser.Element:
-			found = append(found, attributesOf(n, n.Attributes)...)
-			found = append(found, expressionAttributes(n.Children)...)
-		case *parser.IfExpression:
-			found = append(found, expressionAttributes(n.Then)...)
-			for _, elseIf := range n.ElseIfs {
-				found = append(found, expressionAttributes(elseIf.Then)...)
-			}
-			found = append(found, expressionAttributes(n.Else)...)
+// nodesBelow returns the nodes one level below a node, in the order of the
+// markup: an element's children, or the nodes of every branch of an if.
+func nodesBelow(n parser.Node) []parser.Node {
+	switch n := n.(type) {
+	case *parser.Element:
+		return n.Children
+	case *parser.IfExpression:
+		below := slices.Clone(n.Then)
+		for _, elseIf := range n.ElseIfs {
+			below = append(below, elseIf.Then...)
 		}
+		return append(below, n.Else...)
 	}
-	return found
+	return nil
 }
 
 // attributesOf returns the attributes with an expression among an element's
 // attributes, those inside a conditional attribute included.
-func attributesOf(el *parser.Element, attrs []parser.Attribute) []elementAttribute {
-	var found []elementAttribute
+func attributesOf(el *parser.Element, attrs []parser.Attribute) []ElementAttribute {
+	var found []ElementAttribute
 	for _, a := range attrs {
 		switch a := a.(type) {
 		case *parser.ExpressionAttribute:
-			found = append(found, elementAttribute{element: el, attribute: a})
+			found = append(found, ElementAttribute{Element: el, Attribute: a})
 		case *parser.ConditionalAttribute:
 			found = append(found, attributesOf(el, a.Then)...)
 			found = append(found, attributesOf(el, a.Else)...)

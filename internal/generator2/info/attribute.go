@@ -94,9 +94,9 @@ func collectAttributes(files []TemplFile, decls *typecheck.Declarations, defs *t
 				continue
 			}
 			params := liveParams(decls, node)
-			for _, written := range uncheckedAttributes(node.Children) {
+			for _, written := range typecheck.ExpressionAttributes(node.Children) {
 				a := newAttribute(defs, written, params)
-				found.byAttribute[written.attribute] = a
+				found.byAttribute[written.Attribute] = a
 				if h, ok := a.(HandlerAttribute); ok {
 					found.handlers[node] = append(found.handlers[node], h)
 				}
@@ -128,10 +128,10 @@ func liveParams(decls *typecheck.Declarations, node *parser.HTMLTemplate) []Para
 // parameters of a live template. An event binding is a handler only when
 // it names a member of one of those parameters; it holds a value
 // otherwise, such as phx-click={ c.Label() }.
-func newAttribute(defs *typecheck.Definitions, written uncheckedAttribute, liveParams []Param) Attribute {
-	a := written.attribute
+func newAttribute(defs *typecheck.Definitions, written typecheck.ElementAttribute, liveParams []Param) Attribute {
+	a := written.Attribute
 	// ParseDeclarations has reported a name that bennu refuses.
-	kind, _ := typecheck.KindOfAttribute(written.element, a)
+	kind, _ := typecheck.KindOfAttribute(written.Element, a)
 	switch kind {
 	case typecheck.EventAttribute:
 		if h, ok := newHandlerAttribute(defs, a, liveParams); ok {
@@ -159,48 +159,4 @@ func checkedExpression(defs *typecheck.Definitions, a *parser.ExpressionAttribut
 		return zeroExpression
 	}
 	return newExpression(checked)
-}
-
-// uncheckedAttribute is an attribute with an expression, and its element,
-// before the type check.
-type uncheckedAttribute struct {
-	element   *parser.Element
-	attribute *parser.ExpressionAttribute
-}
-
-// uncheckedAttributes returns the attributes with an expression of the nodes
-// and of the elements below them, in the order of the markup. It reads the
-// branches of an if and of a conditional attribute.
-func uncheckedAttributes(nodes []parser.Node) []uncheckedAttribute {
-	var found []uncheckedAttribute
-	for _, n := range nodes {
-		switch n := n.(type) {
-		case *parser.Element:
-			found = append(found, elementAttributes(n, n.Attributes)...)
-			found = append(found, uncheckedAttributes(n.Children)...)
-		case *parser.IfExpression:
-			found = append(found, uncheckedAttributes(n.Then)...)
-			for _, elseIf := range n.ElseIfs {
-				found = append(found, uncheckedAttributes(elseIf.Then)...)
-			}
-			found = append(found, uncheckedAttributes(n.Else)...)
-		}
-	}
-	return found
-}
-
-// elementAttributes returns the attributes with an expression among an
-// element's attributes, those inside a conditional attribute included.
-func elementAttributes(el *parser.Element, attrs []parser.Attribute) []uncheckedAttribute {
-	var found []uncheckedAttribute
-	for _, a := range attrs {
-		switch a := a.(type) {
-		case *parser.ExpressionAttribute:
-			found = append(found, uncheckedAttribute{element: el, attribute: a})
-		case *parser.ConditionalAttribute:
-			found = append(found, elementAttributes(el, a.Then)...)
-			found = append(found, elementAttributes(el, a.Else)...)
-		}
-	}
-	return found
 }
