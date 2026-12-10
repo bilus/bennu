@@ -188,3 +188,21 @@
     }
   plain: view()
   error: "page.templ:4:22: undefined: missing"
+
+- name: a class list with a number that is no Go
+  templ: |
+    templ view() {
+      <p class={ "card", 09 }>x</p>
+    }
+  error: "page.templ:4:23: invalid digit '9' in octal literal"
+  absent:
+    - page_templ.go
+
+- name: a style list with a number that is no Go
+  templ: |
+    templ view() {
+      <p style={ "color:red", 09 }>x</p>
+    }
+  error: "page.templ:4:28: invalid digit '9' in octal literal"
+  absent:
+    - page_templ.go

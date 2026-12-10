@@ -82,7 +82,7 @@ func validateExpressions(path string, exprs []uncheckedExpression) error {
 
 // validateSyntax returns an error for an expression that is empty, that is no
 // Go, or that ends in a // comment, and nil for any other. A list of classes
-// or styles gets the last check alone.
+// or styles may be empty.
 //
 //	{ }                  an expression in braces is empty
 //	{ c. }               expected selector or type assertion, found the closing brace
@@ -105,7 +105,7 @@ func (e uncheckedExpression) validateSyntax(path string) error {
 	// A list of classes or styles holds several items, or none, so it is no
 	// single expression.
 	if e.isList() {
-		return nil
+		return validateList(at, src)
 	}
 	if !hasValue {
 		return generr.NewGoError(token.Position{Filename: at.path, Offset: 0, Line: at.line, Column: at.col}, "an expression in braces is empty")
@@ -122,6 +122,27 @@ func (e uncheckedExpression) validateSyntax(path string) error {
 	// stands.
 	first := list[0]
 	return generr.NewGoError(first.Pos, "%s", strings.ReplaceAll(first.Msg, "'EOF'", "the closing brace"))
+}
+
+// validateList returns an error for a list of classes or styles with
+// malformed Go source. The text starts with its line directive.
+//
+//	class={ "card", 09 }    invalid digit '9' in octal literal
+func validateList(at location, src string) error {
+	// A slice holds the items, as in the check file. The caller has
+	// refused a // comment at the text's end, so the brace stays in place.
+	_, err := goparser.ParseExprFrom(token.NewFileSet(), "", "[]any{"+src+"}", goparser.SkipObjectResolution)
+	if err == nil {
+		return nil
+	}
+	var list scanner.ErrorList
+	if !errors.As(err, &list) || len(list) == 0 {
+		return fmt.Errorf("%s: %w", at, err)
+	}
+	// Go's parser reaches the slice's closing brace where templ's closing
+	// brace stands.
+	first := list[0]
+	return generr.NewGoError(first.Pos, "%s", strings.ReplaceAll(first.Msg, "'}'", "the closing brace"))
 }
 
 // validateStatements returns an error for a code block with malformed Go
