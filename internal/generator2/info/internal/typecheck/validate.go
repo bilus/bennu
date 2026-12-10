@@ -154,8 +154,9 @@ func (e uncheckedExpression) validateStatements(path string) error {
 	return generr.NewGoError(end, "%s", strings.ReplaceAll(first.Msg, "'}'", "the end of the code block"))
 }
 
-// validateHeaders returns an error for each condition of an if with
-// malformed Go source, among the nodes and the nodes below them.
+// validateHeaders returns an error for each condition of an if and each
+// clause of a for with malformed Go source, among the nodes and the nodes
+// below them.
 func validateHeaders(path string, nodes []bodyNode) []error {
 	var errs []error
 	for _, n := range nodes {
@@ -169,6 +170,9 @@ func validateHeaders(path string, nodes []bodyNode) []error {
 				}
 				errs = append(errs, validateHeaders(path, b.body)...)
 			}
+		case forNode:
+			errs = append(errs, validateHeader(path, "for", n.clause))
+			errs = append(errs, validateHeaders(path, n.body)...)
 		}
 	}
 	return errs

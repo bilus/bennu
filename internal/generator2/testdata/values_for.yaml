@@ -1,0 +1,274 @@
+# The generator knows the type of a plain template's expression inside a
+# for and after it, and reports a mistake there and in the for's clause.
+
+- name: a mistake in a text expression inside a for
+  templ: |
+    templ view(names []string) {
+      for _, n := range names {
+        <p>{ n.Missing }</p>
+      }
+    }
+  error: "page.templ:5:12: n.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake in an attribute's value inside a for
+  templ: |
+    templ view(names []string) {
+      for _, n := range names {
+        <p title={ n.Missing }>x</p>
+      }
+    }
+  error: "page.templ:5:18: n.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake in a for's clause
+  templ: |
+    templ view(names []string) {
+      for _, n := range names.Missing {
+        <p>{ n }</p>
+      }
+    }
+  error: "page.templ:4:27: names.Missing undefined (type []string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a clause that ranges over a bool
+  templ: |
+    templ view(on bool) {
+      for _, n := range on {
+        <p>{ n }</p>
+      }
+    }
+  error: "page.templ:4:21: cannot range over on (variable of type bool)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a code block inside a for
+  templ: |
+    templ view(names []string) {
+      for _, n := range names {
+        {{ x := n.Missing }}
+        <p>{ x }</p>
+      }
+    }
+  error: "page.templ:5:15: n.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a branch inside a for
+  templ: |
+    templ view(names []string) {
+      for _, n := range names {
+        if n != "" {
+          <p>{ n.Missing }</p>
+        }
+      }
+    }
+  error: "page.templ:6:14: n.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a for inside a branch
+  templ: |
+    templ view(names []string, on bool) {
+      if on {
+        for _, n := range names {
+          <p>{ n.Missing }</p>
+        }
+      }
+    }
+  error: "page.templ:6:14: n.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a for inside a for
+  templ: |
+    templ view(rows [][]string) {
+      for _, row := range rows {
+        for _, n := range row {
+          <p>{ n.Missing }</p>
+        }
+      }
+    }
+  error: "page.templ:6:14: n.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a for inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(names []string) {
+      @wrap() {
+        for _, n := range names {
+          <p>{ n.Missing }</p>
+        }
+      }
+    }
+  error: "page.templ:10:14: n.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside the children of a call inside a for
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(names []string) {
+      for _, n := range names {
+        @wrap() {
+          <p>{ n.Missing }</p>
+        }
+      }
+    }
+  error: "page.templ:10:14: n.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake after a for
+  templ: |
+    templ view(names []string) {
+      for _, n := range names {
+        <p>{ n }</p>
+      }
+      <p>{ names.Missing }</p>
+    }
+  error: "page.templ:7:14: names.Missing undefined (type []string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a text with a String method after a for
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view(at Stamp, names []string) {
+      for _, n := range names {
+        <i>{ n }</i>
+      }
+      <p>{ at }</p>
+    }
+  plain: view(Stamp{}, []string{"a"})
+  steps:
+    - want: <i>a</i><p>noon</p>
+
+- name: a for with an index and a branch on it
+  templ: |
+    templ view(names []string) {
+      for i, n := range names {
+        if i > 0 {
+          <b>,</b>
+        }
+        <i>{ n }</i>
+      }
+    }
+  plain: view([]string{"a", "b"})
+  steps:
+    - want: " <i>a</i><b>,</b> <i>b</i>"
+
+- name: a for with a clause of three parts
+  templ: |
+    templ view(names []string) {
+      for i := 0; i < len(names); i++ {
+        <i>{ names[i] }</i>
+      }
+    }
+  plain: view([]string{"a", "b"})
+  steps:
+    - want: <i>a</i><i>b</i>
+
+- name: a for over a number without a variable
+  templ: |
+    templ view() {
+      for range 2 {
+        <i>x</i>
+      }
+    }
+  plain: view()
+  steps:
+    - want: <i>x</i><i>x</i>
+
+- name: two fors declare one name with two types
+  templ: |
+    templ view(names []string, on []bool) {
+      for _, v := range names {
+        <i>{ v }</i>
+      }
+      for _, v := range on {
+        if v {
+          <b>y</b>
+        }
+      }
+    }
+  plain: view([]string{"a"}, []bool{true})
+  steps:
+    - want: <i>a</i> <b>y</b>
+
+- name: a continue inside a code block inside a for
+  templ: |
+    templ view(names []string) {
+      for _, n := range names {
+        {{
+          if n == "" {
+            continue
+          }
+        }}
+        <i>{ n }</i>
+      }
+    }
+  plain: view([]string{"a", "", "b"})
+  steps:
+    - want: <i>a</i><i>b</i>
+
+- name: a variable of a code block inside a for
+  templ: |
+    templ view(names []string) {
+      for _, n := range names {
+        {{ loud := n + "!" }}
+        <i>{ loud }</i>
+      }
+    }
+  plain: view([]string{"a"})
+  steps:
+    - want: <i>a!</i>
+
+- name: a for's clause with a number that is no Go
+  templ: |
+    templ view() {
+      for range 09 {
+        <i>x</i>
+      }
+    }
+  error: "page.templ:4:14: invalid digit '9' in octal literal"
+  absent:
+    - page_templ.go
+
+- name: templ's ctx beside a for
+  templ: |
+    templ view(names []string) {
+      {{ _ = ctx }}
+      for _, n := range names {
+        <i>{ n }</i>
+      }
+    }
+  plain: view([]string{"a"})
+  steps:
+    - want: <i>a</i>
+
+- name: templ's ctx inside a for
+  templ: |
+    templ view(names []string) {
+      for _, n := range names {
+        {{ _ = ctx }}
+        <i>{ n }</i>
+      }
+    }
+  plain: view([]string{"a"})
+  steps:
+    - want: <i>a</i>

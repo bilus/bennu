@@ -149,8 +149,8 @@ func collectExpressions(t *parser.HTMLTemplate) []uncheckedExpression {
 	return expressionsOf(templateBody(t))
 }
 
-// expressionsOf returns the expressions of the nodes, of the branches
-// below them and of their calls' children, in the order of the markup.
+// expressionsOf returns the expressions of the nodes, of the branches and
+// fors below them and of their calls' children, in the order of the markup.
 func expressionsOf(nodes []bodyNode) []uncheckedExpression {
 	var exprs []uncheckedExpression
 	for _, n := range nodes {
@@ -162,6 +162,8 @@ func expressionsOf(nodes []bodyNode) []uncheckedExpression {
 			for _, b := range n.branches {
 				exprs = append(exprs, expressionsOf(b.body)...)
 			}
+		case forNode:
+			exprs = append(exprs, expressionsOf(n.body)...)
 		}
 	}
 	return exprs
@@ -183,8 +185,17 @@ type ifNode struct {
 	branches []branch
 }
 
+// forNode is a for with its clause and the nodes between its braces.
+//
+//	for _, n := range names { ... }    the clause is _, n := range names
+type forNode struct {
+	clause *parser.Expression
+	body   []bodyNode
+}
+
 func (expressionNode) isBodyNode() {}
 func (ifNode) isBodyNode()         {}
+func (forNode) isBodyNode()        {}
 
 // branch is one branch of an if with the nodes below it.
 type branch struct {
@@ -192,11 +203,11 @@ type branch struct {
 	body      []bodyNode
 }
 
-// templateBody returns the template's expressions, code blocks and
-// ifs as the check file writes them. It returns nil for a template
+// templateBody returns the template's expressions, code blocks, ifs and
+// fors as the check file writes them. It returns nil for a template
 // with a node that the check file does not hold.
 //
-// TODO(bilus): Add loops and switches.
+// TODO(bilus): Add switches.
 func templateBody(t *parser.HTMLTemplate) []bodyNode {
 	body, ok := bodyOf(t.Children)
 	if !ok {
@@ -213,7 +224,7 @@ func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
 		switch n := n.(type) {
 		case *parser.Text, *parser.Whitespace, *parser.DocType, *parser.HTMLComment:
 		case *parser.TemplElementExpression:
-			// The check file holds none of templ's for, switch and
+			// The check file holds none of templ's switch and
 			// { children... }. Children with one stay out, and the call
 			// keeps its types.
 			children, _ := bodyOf(n.Children)
@@ -235,6 +246,12 @@ func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
 				return nil, false
 			}
 			body = append(body, ifNode{branches: branches})
+		case *parser.ForExpression:
+			below, ok := bodyOf(n.Children)
+			if !ok {
+				return nil, false
+			}
+			body = append(body, forNode{clause: &n.Expression, body: below})
 		default:
 			return nil, false
 		}

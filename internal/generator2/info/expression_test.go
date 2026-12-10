@@ -185,8 +185,9 @@ templ page(c *Card) {
 }
 
 templ unchecked(c *Card) {
-	for _, tag := range c.Tags {
-		<i>{ tag }</i>
+	switch c.Title {
+		case "a":
+			<i>{ c.Note }</i>
 	}
 	<p>{ c.Title }</p>
 }
@@ -197,7 +198,7 @@ templ unchecked(c *Card) {
 		got = append(got, text.Node().Value+" "+text.Type().String())
 	}
 	// The type check leaves out the body of the template unchecked, which
-	// holds a for, and Texts reads no body of a for.
+	// holds a switch, and Texts reads no body of a switch.
 	want := []string{"c.Title string", "c.ID int", "c.Note string", "c.Title "}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)

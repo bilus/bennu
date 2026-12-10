@@ -83,6 +83,8 @@ func emitBody(path string, nodes []bodyNode) {
 		switch n := n.(type) {
 		case ifNode:
 			emitIf(path, n.branches)
+		case forNode:
+			emitFor(path, n)
 		case expressionNode:
 			emitExpression(path, n.expr)
 			if len(n.children) > 0 {
@@ -155,6 +157,19 @@ func emitIf(path string, branches []branch) {
 		}
 		emitBody(path, b.body)
 	}
+	//`	}
+}
+
+// emitFor writes a for as Go's for statement, so its nodes see the
+// variables of its clause.
+//
+//	for /*line page.templ:7:6*/_, n := range c.Names {
+//	func(any, ...error) {}(/*line page.templ:8:9*/n)
+//	}
+func emitFor(path string, n forNode) {
+	at := locationOf(path, *n.clause)
+	//`	for ~{at.lineDirective()}~{n.clause.Value} {
+	emitBody(path, n.body)
 	//`	}
 }
 

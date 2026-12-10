@@ -195,9 +195,10 @@
 
 - name: a mistake in a text of a template that the type check leaves out
   templ: |
-    templ view(names []string, n string) {
-      for _, name := range names {
-        <i>{ name }</i>
+    templ view(name string, n string) {
+      switch name {
+        case "a":
+          <i>a</i>
       }
       <p>{ n.Missing }</p>
     }
@@ -206,4 +207,4 @@
       package main
 
       func main() {}
-  build_error: "page.templ:7:10: n.Missing undefined (type string has no field or method Missing)"
+  build_error: "page.templ:8:10: n.Missing undefined (type string has no field or method Missing)"
