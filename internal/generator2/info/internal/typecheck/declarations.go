@@ -120,7 +120,7 @@ func ParseDeclarations(files []TemplFile) (*Declarations, error) {
 	overlay := map[string][]byte{}
 	var dirs []string
 	for _, s := range files {
-		overlay[s.TemplGoPath()] = buildCheckFileSource(s, false /* declarations only */)
+		overlay[s.TemplGoPath()] = buildCheckFileSource(s, false /* declarations only */, nil)
 		overlay[s.ComponentPath()] = []byte(s.Tree.Package.Expression.Value + "\n")
 		if dir := filepath.Dir(s.Path); !slices.Contains(dirs, dir) {
 			dirs = append(dirs, dir)
@@ -311,8 +311,8 @@ func (l location) String() string {
 
 // buildCheckFileSource returns the text of a templ file's type check file, for
 // the definitions or for the declarations.
-func buildCheckFileSource(s TemplFile, definitions bool) []byte {
-	return []byte(qudyCapture(func() { emitCheckFile(s, definitions) }))
+func buildCheckFileSource(s TemplFile, definitions bool, live map[*parser.HTMLTemplate]bool) []byte {
+	return []byte(qudyCapture(func() { emitCheckFile(s, definitions, live) }))
 }
 
 // collectTemplates returns each template of the files keyed by the location

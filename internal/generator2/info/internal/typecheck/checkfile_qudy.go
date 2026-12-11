@@ -13,24 +13,23 @@ import (
 
 // emitCheckFile writes the type check file of one templ file. If `definitions`
 // is true, it writes the code to type-check the template's definitions,
-// otherwise only the declarations are type-checked.
+// otherwise only the declarations are type-checked. A template in `live`
+// gets no ctx, since bennu's function for a live template declares none.
 //
 //	package main
 //
 //	import "github.com/a-h/templ"
 //
-//	/*line page.templ:3:1*/import "github.com/bilus/bennu"
-//
-//	func /*line page.templ:5:7*/page(lv bennu.Ctx, c *Counter) (_ templ.Component) {
+//	func /*line page.templ:3:7*/badge(n int) (_ templ.Component) {
 //		_ = func() (_ error) {
 //		ctx := templ.InitializeContext(nil)
 //		_ = ctx
-//		func(any, ...error) {}(/*line page.templ:6:8*/c.Count)
+//		func(any, ...error) {}(/*line page.templ:4:8*/n)
 //		return nil
 //		}
 //		return nil
 //	}
-func emitCheckFile(s TemplFile, definitions bool) {
+func emitCheckFile(s TemplFile, definitions bool, live map[*parser.HTMLTemplate]bool) {
 	//`~{s.Tree.Package.Expression.Value}
 	if !importsTempl(s) {
 		// templ always inserts the imports into the generated .go, so a templ file may
@@ -57,7 +56,7 @@ func emitCheckFile(s TemplFile, definitions bool) {
 			//`
 			//`func ~{at.lineDirective()}~{n.Expression.Value} (_ templ.Component) {
 			if definitions {
-				emitRenderer(s.Path, templateBody(n))
+				emitRenderer(s.Path, templateBody(n), !live[n])
 			}
 			//`	return nil
 			//`}
@@ -71,17 +70,17 @@ func emitCheckFile(s TemplFile, definitions bool) {
 //	if /*line page.templ:7:5*/c.Count > 0 {
 //	func(any, ...error) {}(/*line page.templ:8:9*/c.Label)
 //	}
-func emitBody(path string, nodes []bodyNode) {
+func emitBody(path string, nodes []bodyNode, plain bool) {
 	for _, n := range nodes {
 		switch n := n.(type) {
 		case ifNode:
-			emitIf(path, n.branches)
+			emitIf(path, n.branches, plain)
 		case forNode:
-			emitFor(path, n)
+			emitFor(path, n, plain)
 		case expressionNode:
 			emitExpression(path, n.expr)
 			if len(n.children) > 0 {
-				emitRenderer(path, n.children)
+				emitRenderer(path, n.children, plain)
 			}
 		}
 	}
@@ -114,7 +113,8 @@ func emitExpression(path string, e uncheckedExpression) {
 }
 
 // emitRenderer writes a template's body or a call's children as a function
-// of their own, so a code block in them may return an error and use ctx.
+// of their own, so a code block in them may return an error. In a plain
+// template the function declares ctx, as templ's own function does.
 //
 //	_ = func() (_ error) {
 //	ctx := templ.InitializeContext(nil)
@@ -124,22 +124,24 @@ func emitExpression(path string, e uncheckedExpression) {
 //	}
 //
 // NOTE: templ's generator writes both as a call of templruntime.GeneratedTemplate.
-func emitRenderer(path string, nodes []bodyNode) {
+func emitRenderer(path string, nodes []bodyNode, plain bool) {
 	//`	_ = func() (_ error) {
-	//`	ctx := templ.InitializeContext(nil)
-	//`	_ = ctx
-	emitBody(path, nodes)
+	if plain {
+		//`	ctx := templ.InitializeContext(nil)
+		//`	_ = ctx
+	}
+	emitBody(path, nodes, plain)
 	//`	return nil
 	//`	}
 }
 
 // emitIf writes an if as Go's if statement, so each branch keeps the
 // variables of its condition and of its code blocks to itself.
-func emitIf(path string, branches []branch) {
+func emitIf(path string, branches []branch, plain bool) {
 	for i, b := range branches {
 		if b.condition == nil {
 			//`	} else {
-			emitBody(path, b.body)
+			emitBody(path, b.body, plain)
 			continue
 		}
 		at := locationOf(path, *b.condition)
@@ -148,7 +150,7 @@ func emitIf(path string, branches []branch) {
 		} else {
 			//`	} else if ~{at.lineDirective()}~{b.condition.Value} {
 		}
-		emitBody(path, b.body)
+		emitBody(path, b.body, plain)
 	}
 	//`	}
 }
@@ -159,10 +161,10 @@ func emitIf(path string, branches []branch) {
 //	for /*line page.templ:7:6*/_, n := range c.Names {
 //	func(any, ...error) {}(/*line page.templ:8:9*/n)
 //	}
-func emitFor(path string, n forNode) {
+func emitFor(path string, n forNode, plain bool) {
 	at := locationOf(path, *n.clause)
 	//`	for ~{at.lineDirective()}~{n.clause.Value} {
-	emitBody(path, n.body)
+	emitBody(path, n.body, plain)
 	//`	}
 }
 

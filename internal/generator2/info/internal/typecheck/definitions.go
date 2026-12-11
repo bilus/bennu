@@ -79,6 +79,7 @@ func (d *Declarations) checkDefinitions(pkg *packages.Package) (*packages.Packag
 		return nil, nil, fmt.Errorf("internal error: the package %s has %d files and %d syntax trees", pkg.PkgPath, len(pkg.CompiledGoFiles), len(pkg.Syntax))
 	}
 	files := slices.Clone(pkg.Syntax)
+	live := liveTemplates(d.decls)
 	hasTemplates := false
 	for i, path := range pkg.CompiledGoFiles {
 		s, ok := d.findFile(path)
@@ -87,7 +88,7 @@ func (d *Declarations) checkDefinitions(pkg *packages.Package) (*packages.Packag
 		}
 		hasTemplates = true
 		// ParseDeclarations has reported each expression that is no Go.
-		file, err := goparser.ParseFile(pkg.Fset, path, buildCheckFileSource(s, true /* include definitions */),
+		file, err := goparser.ParseFile(pkg.Fset, path, buildCheckFileSource(s, true /* include definitions */, live),
 			goparser.SkipObjectResolution|goparser.ParseComments)
 		if err != nil {
 			return nil, nil, fmt.Errorf("internal error: the type check file of %s: %w", s.Path, err)
@@ -124,6 +125,18 @@ func (d *Declarations) checkDefinitions(pkg *packages.Package) (*packages.Packag
 	// still has the types of its correct parts.
 	checkedPackage.Types, _ = conf.Check(pkg.PkgPath, pkg.Fset, files, checkedPackage.TypesInfo)
 	return checkedPackage, nodes, nil
+}
+
+// liveTemplates returns the templates whose first parameter is the
+// runtime's Ctx.
+func liveTemplates(decls map[*parser.HTMLTemplate]FunctionDecl) map[*parser.HTMLTemplate]bool {
+	live := map[*parser.HTMLTemplate]bool{}
+	for t, decl := range decls {
+		if len(decl.Params) > 0 && IsRuntimeCtx(decl.Params[0].Type.Type) {
+			live[t] = true
+		}
+	}
+	return live
 }
 
 // loadedImporter resolves an import path to the loaded package's types.

@@ -9,10 +9,29 @@ features. This chapter lists them, each with a replacement.
 ** The implicit =ctx= variable
 
 templ components can read the implicit =ctx= variable, often for a value that
-HTTP middleware put into the request's context. Bennu does not support it,
-because the request's context exists only during the dead render, not in the
-websocket connection. Use =bennu.WithSession= to pass per-request values, and
-read them with =lv.Session(key)=, as in [[#session-values][Reading session values]].
+HTTP middleware put into the request's context. A live template, one whose
+first parameter is =bennu.Ctx=, has no =ctx=, because the request's context
+exists only during the dead render, not in the websocket connection. Use
+=bennu.WithSession= to pass per-request values, and read them with
+=lv.Session(key)=, as in [[#session-values][Reading session values]].
+
+#+begin_src templ
+templ page(lv bennu.Ctx, c *Counter) {
+  <p>{ fmt.Sprint(ctx.Err()) }</p>
+}
+#+end_src
+
+The generator refuses this template with =undefined: ctx=.
+
+A plain template, one without a =bennu.Ctx= parameter, keeps templ's =ctx=,
+since templ's own generator writes its function.
+
+#+begin_src templ
+templ badge() {
+  {{ _ = ctx.Done() }}
+  <p>x</p>
+}
+#+end_src
 
 ** Scripts in patches
 :PROPERTIES:

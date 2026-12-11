@@ -107,6 +107,22 @@
   steps:
     - want: <p>x</p>
 
+- name: templ's ctx in a live template
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+  templ: |
+    import (
+      "fmt"
+      "github.com/bilus/bennu"
+    )
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <p>{ fmt.Sprint(ctx.Err()) }</p>
+    }
+  error: "page.templ:9:19: undefined: ctx"
+
 - name: a value with a String method inside a branch
   state: |
     type Stamp struct{}
