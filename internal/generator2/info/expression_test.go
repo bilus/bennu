@@ -199,6 +199,7 @@ templ unchecked(c *Card) {
 	}
 	// The type check leaves out the body of the template unchecked, which
 	// holds a switch, and Texts reads no body of a switch.
+	// TODO(bilus): Use another node outside the type check when it supports switches.
 	want := []string{"c.Title string", "c.ID int", "c.Note string", "c.Title "}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)

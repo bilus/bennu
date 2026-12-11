@@ -107,10 +107,10 @@ func (e uncheckedExpression) validateSyntax(path string) error {
 	if e.kind == styleExpression {
 		// templ passes a style list to a function, so an item may be a
 		// slice with three dots.
-		return validateList(at, "f("+src+")", "')'")
+		return validateClassOrStyleValue(at, "f("+src+")", "')'")
 	}
 	if e.isList() {
-		return validateList(at, "[]any{"+src+"}", "'}'")
+		return validateClassOrStyleValue(at, "[]any{"+src+"}", "'}'")
 	}
 	if !hasValue {
 		return generr.NewGoError(token.Position{Filename: at.path, Offset: 0, Line: at.line, Column: at.col}, "an expression in braces is empty")
@@ -129,12 +129,14 @@ func (e uncheckedExpression) validateSyntax(path string) error {
 	return generr.NewGoError(first.Pos, "%s", strings.ReplaceAll(first.Msg, "'EOF'", "the closing brace"))
 }
 
-// validateList returns an error for a list of classes or styles with
-// malformed Go source. The text holds the list as the check file does, and
-// closing is Go's name for the token after the list.
+// validateClassOrStyleValue returns an error for the value of a class or
+// style attribute, a list of Go expressions, with malformed Go source. The
+// text holds the list as the check file does, and closing is Go's name for
+// the token after the list.
 //
-//	class={ "card", 09 }    invalid digit '9' in octal literal
-func validateList(at location, src, closing string) error {
+//	class={ "card", 09 }           invalid digit '9' in octal literal
+//	style={ "color:red", 09 }      invalid digit '9' in octal literal
+func validateClassOrStyleValue(at location, src, closing string) error {
 	// The caller has refused a // comment at the list's end, so the closing
 	// token stays in place.
 	_, err := goparser.ParseExprFrom(token.NewFileSet(), "", src, goparser.SkipObjectResolution)

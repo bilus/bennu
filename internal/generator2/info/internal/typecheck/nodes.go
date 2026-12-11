@@ -7,7 +7,7 @@ import (
 )
 
 // TextExpressions returns the text expressions of the nodes and of every
-// node nested in them, in markup order. It reads no body of a switch.
+// node nested in them, in markup order.
 //
 //	<p>{ a }</p>
 //	if ok {
@@ -28,7 +28,8 @@ func TextExpressions(nodes []parser.Node) []*parser.Expression {
 
 // nodesBelow returns the nodes one level below a node, in the order of the
 // markup: the children of an element or of a call, the nodes of a for, or
-// the nodes of every branch of an if.
+// the nodes of every branch of an if. It leaves the deeper levels to its
+// callers, which call themselves on each node that it returns.
 func nodesBelow(n parser.Node) []parser.Node {
 	switch n := n.(type) {
 	case *parser.Element:
@@ -44,5 +45,6 @@ func nodesBelow(n parser.Node) []parser.Node {
 		}
 		return append(below, n.Else...)
 	}
+	// TODO(bilus): Add the cases of a switch.
 	return nil
 }

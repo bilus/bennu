@@ -193,6 +193,7 @@
       }
   error: "ui/card.templ:5:1: <div>: close tag not found"
 
+# TODO(bilus): Use another node outside the type check when it supports switches.
 - name: a mistake in a text of a template that the type check leaves out
   templ: |
     templ view(name string, n string) {

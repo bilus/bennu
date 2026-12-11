@@ -50,8 +50,7 @@ func (p *Package) LookupAttribute(a *parser.ExpressionAttribute) (Attribute, boo
 	return found, ok
 }
 
-// Attributes returns a file's expression attributes in markup order, without
-// those inside a switch.
+// Attributes returns a file's expression attributes in markup order.
 func (p *Package) Attributes(f TemplFile) []Attribute {
 	var found []Attribute
 	for _, n := range f.file.Tree.Nodes {
@@ -84,8 +83,8 @@ func (p *Package) LookupExpression(e *parser.Expression) (Expression, bool) {
 	return newExpression(e, checked), true
 }
 
-// Texts returns a file's text expressions in markup order, without those
-// inside a switch. A text without a type has the zero type.
+// Texts returns a file's text expressions in markup order. A text without a
+// type has the zero type.
 func (p *Package) Texts(f TemplFile) []Expression {
 	var found []Expression
 	for _, n := range f.file.Tree.Nodes {
