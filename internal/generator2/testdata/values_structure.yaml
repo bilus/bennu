@@ -292,3 +292,25 @@
   plain: view(false)
   steps:
     - want: <p>s</p>
+
+- name: a label of a code block that nothing uses
+  templ: |
+    templ view(name string) {
+      {{ dead: }}
+      <p>{ name }</p>
+    }
+  error: "page.templ:4:6: label dead declared and not used"
+
+- name: a declaration in the post statement of a code block's for
+  templ: |
+    templ view(name string) {
+      {{ for i := 0; i < 1; j := 1 {
+      } }}
+      <p>{ name }</p>
+    }
+  files:
+    main.go: |
+      package main
+
+      func main() {}
+  build_error: "syntax error: cannot declare in post statement of for loop"

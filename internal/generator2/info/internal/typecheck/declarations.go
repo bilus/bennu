@@ -490,6 +490,7 @@ func compileErrors(pkg *packages.Package, files []TemplFile) []error {
 			errs = append(errs, packageError(e))
 		}
 	}
+	declared := declaredObjects(pkg)
 	for i := 0; i < len(pkg.TypeErrors); {
 		end := i + 1
 		for end < len(pkg.TypeErrors) && strings.HasPrefix(pkg.TypeErrors[end].Msg, "\t") {
@@ -498,7 +499,7 @@ func compileErrors(pkg *packages.Package, files []TemplFile) []error {
 		group := pkg.TypeErrors[i:end]
 		i = end
 		// TODO(bilus): This is a hack.
-		if isUnusedImport(group[0].Msg) || isUnusedVariable(group[0].Msg) {
+		if isUnusedImport(group[0].Msg) || isUnusedVariable(group[0], declared) {
 			continue
 		}
 		if !slices.ContainsFunc(group, func(e types.Error) bool { return inTemplFile(e.Fset.Position(e.Pos).Filename) }) {
@@ -549,15 +550,39 @@ func isUnusedImport(msg string) bool {
 	return strings.Contains(msg, " imported") && strings.HasSuffix(msg, " and not used")
 }
 
-// isUnusedVariable reports whether msg is the type checker's error for a
+// isUnusedVariable reports whether e is the type checker's error for a
 // variable that nothing uses. The check file leaves out parts of a template
 // that may use a code block's variable, such as the children of a call, so
 // the error may be false. go build reports a true one.
 //
-//	declared and not used: x
+//	{{ x := 1 }}                  x
+//	switch v := value.(type) {    v, which Go declares without an object
 //
 // TODO(bilus): Report the error once the check file holds every part of a
 // template.
-func isUnusedVariable(msg string) bool {
-	return strings.HasPrefix(msg, "declared and not used: ")
+func isUnusedVariable(e types.Error, declared map[token.Pos]types.Object) bool {
+	// NOTE: Go marks "cannot declare in post statement" the same way, so
+	// that mistake passes here and go build reports it.
+	if !e.Soft {
+		return false
+	}
+	obj, ok := declared[e.Pos]
+	if !ok {
+		return false
+	}
+	_, isVar := obj.(*types.Var)
+	return isVar || obj == nil
+}
+
+// declaredObjects returns the object that each declaring identifier of the
+// package declares, by the identifier's position.
+func declaredObjects(pkg *packages.Package) map[token.Pos]types.Object {
+	declared := map[token.Pos]types.Object{}
+	if pkg.TypesInfo == nil {
+		return declared
+	}
+	for id, obj := range pkg.TypesInfo.Defs {
+		declared[id.Pos()] = obj
+	}
+	return declared
 }
