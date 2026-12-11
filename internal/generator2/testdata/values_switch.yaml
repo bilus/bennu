@@ -1,0 +1,174 @@
+# A plain template with a switch renders.
+
+- name: a case with two values and a default
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a", "b":
+          <p>first</p>
+        default:
+          <p>{ name }</p>
+      }
+    }
+  plain: view("c")
+  steps:
+    - want: <p>c</p>
+
+- name: a switch without a tag
+  templ: |
+    templ view(n int) {
+      switch {
+        case n > 1:
+          <p>many</p>
+        case n == 1:
+          <p>one</p>
+      }
+    }
+  plain: view(1)
+  steps:
+    - want: <p>one</p>
+
+- name: a switch whose tag declares a variable
+  templ: |
+    templ view(name string) {
+      switch n := len(name); n {
+        case 0:
+          <p>none</p>
+        default:
+          <p>{ n }</p>
+      }
+    }
+  plain: view("abc")
+  steps:
+    - want: <p>3</p>
+
+- name: a switch on a value's type
+  templ: |
+    templ view(value any) {
+      switch v := value.(type) {
+        case string:
+          <p>{ v }</p>
+        case int:
+          <p>{ v + 1 }</p>
+      }
+    }
+  plain: view(2)
+  steps:
+    - want: <p>3</p>
+
+- name: two cases declare one name with two types
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          {{ x := 1 }}
+          <p>{ x }</p>
+        default:
+          {{ x := "none" }}
+          <p>{ x }</p>
+      }
+    }
+  plain: view("a")
+  steps:
+    - want: <p>1</p>
+
+- name: a break inside a code block inside a case
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          <p>a</p>
+          {{ break }}
+          <p>b</p>
+      }
+    }
+  plain: view("a")
+  steps:
+    - want: <p>a</p>
+
+- name: templ's ctx inside a case
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          {{ _ = ctx.Done() }}
+          <p>x</p>
+      }
+    }
+  plain: view("a")
+  steps:
+    - want: <p>x</p>
+
+- name: a return of an error inside a case
+  state: |
+    import "errors"
+
+    func failure() error { return errors.New("no page") }
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          {{ return failure() }}
+      }
+      <p>x</p>
+    }
+  plain: view("a")
+  render_error: no page
+
+- name: a variable of a type switch that a boolean attribute alone uses
+  templ: |
+    templ view(value any) {
+      switch v := value.(type) {
+        case bool:
+          <input disabled?={ v }/>
+      }
+    }
+  plain: view(true)
+  steps:
+    - want: <input disabled>
+
+- name: a fallthrough in a code block at a case's end
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          <p>a</p>
+          {{ fallthrough }}
+        default:
+          <p>b</p>
+      }
+    }
+  plain: view("a")
+  steps:
+    - want: <p>a</p><p>b</p>
+
+- name: a label at the end of a case's code
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          {{ goto Render }}
+          {{ Render: }}
+          <p>a</p>
+        default:
+          <p>b</p>
+      }
+    }
+  plain: view("a")
+  steps:
+    - want: <p>a</p>
+
+- name: templ's fallthrough at a case's end
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          <p>a</p>
+          fallthrough
+        default:
+          <p>b</p>
+      }
+    }
+  plain: view("a")
+  steps:
+    - want: <p>a</p><p>b</p>
