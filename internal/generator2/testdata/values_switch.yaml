@@ -118,6 +118,19 @@
   plain: view("a")
   render_error: no page
 
+- name: a type guard in parentheses
+  templ: |
+    templ view(value any) {
+      switch (value.(type)) {
+        case int:
+          <p>hit</p>
+      }
+    }
+  plain: view(1)
+  error: |-
+    page.templ:4:11: use of .(type) outside type switch
+    page.templ:5:10: int (type) is not an expression
+
 - name: a variable of a type switch that a boolean attribute alone uses
   templ: |
     templ view(value any) {
