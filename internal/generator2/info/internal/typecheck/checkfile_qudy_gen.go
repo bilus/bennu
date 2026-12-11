@@ -99,6 +99,8 @@ func emitBody(path string, nodes []bodyNode, plain bool) {
 			emitIf(path, n.branches, plain)
 		case forNode:
 			emitFor(path, n, plain)
+		case switchNode:
+			emitSwitch(path, n, plain)
 		case expressionNode:
 			emitExpression(path, n.expr)
 			if len(n.children) > 0 {
@@ -111,32 +113,32 @@ func emitBody(path string, nodes []bodyNode, plain bool) {
 // emitExpression writes the statement of an expression or of a code block.
 func emitExpression(path string, e uncheckedExpression) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line checkfile_qudy.go:91
+//line checkfile_qudy.go:93
 	at := locationOf(path, *e.expr)
 	switch {
 	case e.kind == codeBlock, e.isStatement():
-//line checkfile_qudy.go:93
+//line checkfile_qudy.go:95
 		qudyOut(`	%v%v
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:95
+//line checkfile_qudy.go:97
 	case e.kind == handlerExpression, e.kind == elementExpression:
-//line checkfile_qudy.go:95
+//line checkfile_qudy.go:97
 		qudyOut(`	_ = %v%v
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:97
+//line checkfile_qudy.go:99
 	case e.kind == classExpression:
 		// templ's own file holds the items in this form.
-//line checkfile_qudy.go:98
+//line checkfile_qudy.go:100
 		qudyOut(`	_ = []any{%v%v}
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:100
+//line checkfile_qudy.go:102
 	case e.kind == styleExpression:
 		// templ passes the values to a function with these
 		// parameters, SanitizeStyleAttributeValues.
-//line checkfile_qudy.go:102
+//line checkfile_qudy.go:104
 		qudyOut(`	func(...any) {}(%v%v)
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:104
+//line checkfile_qudy.go:106
 	default:
 		// A call's arguments may be the results of a call, so
 		// this accepts a single value and a value plus an error:
@@ -144,10 +146,10 @@ func emitExpression(path string, e uncheckedExpression) {
 		// returns (string, error). _ = greeting(name) would not
 		// compile.
 		// NOTE: templ.JoinStringErrs duplicates the logic.
-//line checkfile_qudy.go:110
+//line checkfile_qudy.go:112
 		qudyOut(`	func(any, ...error) {}(%v%v)
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:112
+//line checkfile_qudy.go:114
 	}
 }
 
@@ -165,57 +167,57 @@ func emitExpression(path string, e uncheckedExpression) {
 // NOTE: templ's generator writes both as a call of templruntime.GeneratedTemplate.
 func emitRenderer(path string, nodes []bodyNode, plain bool) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line checkfile_qudy.go:127
+//line checkfile_qudy.go:129
 	qudyOut(`	_ = func() (_ error) {
 `)
-//line checkfile_qudy.go:129
+//line checkfile_qudy.go:131
 	if plain {
-//line checkfile_qudy.go:130
+//line checkfile_qudy.go:132
 		qudyOut(`	ctx := templ.InitializeContext(nil)
 	_ = ctx
 `)
-//line checkfile_qudy.go:132
+//line checkfile_qudy.go:134
 	}
 	emitBody(path, nodes, plain)
-//line checkfile_qudy.go:134
+//line checkfile_qudy.go:136
 	qudyOut(`	return nil
 	}
 `)
-//line checkfile_qudy.go:136
+//line checkfile_qudy.go:138
 }
 
 // emitIf writes an if as Go's if statement, so each branch keeps the
 // variables of its condition and of its code blocks to itself.
 func emitIf(path string, branches []branch, plain bool) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line checkfile_qudy.go:141
+//line checkfile_qudy.go:143
 	for i, b := range branches {
 		if b.condition == nil {
-//line checkfile_qudy.go:142
+//line checkfile_qudy.go:144
 			qudyOut(`	} else {
 `)
-//line checkfile_qudy.go:144
+//line checkfile_qudy.go:146
 			emitBody(path, b.body, plain)
 			continue
 		}
 		at := locationOf(path, *b.condition)
 		if i == 0 {
-//line checkfile_qudy.go:148
+//line checkfile_qudy.go:150
 			qudyOut(`	if %v%v {
 `, at.lineDirective(), b.condition.Value)
-//line checkfile_qudy.go:150
+//line checkfile_qudy.go:152
 		} else {
-//line checkfile_qudy.go:150
+//line checkfile_qudy.go:152
 			qudyOut(`	} else if %v%v {
 `, at.lineDirective(), b.condition.Value)
-//line checkfile_qudy.go:152
+//line checkfile_qudy.go:154
 		}
 		emitBody(path, b.body, plain)
 	}
-//line checkfile_qudy.go:154
+//line checkfile_qudy.go:156
 	qudyOut(`	}
 `)
-//line checkfile_qudy.go:156
+//line checkfile_qudy.go:158
 }
 
 // emitFor writes a for as Go's for statement, so its nodes see the
@@ -226,17 +228,52 @@ func emitIf(path string, branches []branch, plain bool) {
 //	}
 func emitFor(path string, n forNode, plain bool) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line checkfile_qudy.go:165
+//line checkfile_qudy.go:167
 	at := locationOf(path, *n.clause)
-//line checkfile_qudy.go:165
+//line checkfile_qudy.go:167
 	qudyOut(`	for %v%v {
 `, at.lineDirective(), n.clause.Value)
-//line checkfile_qudy.go:167
+//line checkfile_qudy.go:169
 	emitBody(path, n.body, plain)
-//line checkfile_qudy.go:167
+//line checkfile_qudy.go:169
 	qudyOut(`	}
 `)
-//line checkfile_qudy.go:169
+//line checkfile_qudy.go:171
+}
+
+// emitSwitch writes a switch as Go's switch statement, so each case keeps
+// the variables of its code blocks to itself.
+//
+//	switch /*line page.templ:7:9*/name {
+//	/*line page.templ:8:5*/case "a":
+//	func(any, ...error) {}(/*line page.templ:9:9*/c.Label)
+//	;
+//	}
+func emitSwitch(path string, n switchNode, plain bool) {
+	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
+//line checkfile_qudy.go:182
+	at := locationOf(path, *n.tag)
+//line checkfile_qudy.go:182
+	qudyOut(`	switch %v%v {
+`, at.lineDirective(), n.tag.Value)
+//line checkfile_qudy.go:184
+	for _, c := range n.cases {
+		at := locationOf(path, *c.line)
+//line checkfile_qudy.go:185
+		qudyOut(`	%v%v
+`, at.lineDirective(), c.line.Value)
+//line checkfile_qudy.go:187
+		emitBody(path, c.body, plain)
+		// A label may end a case's code, and Go wants a statement after it.
+//line checkfile_qudy.go:188
+		qudyOut(`	;
+`)
+//line checkfile_qudy.go:190
+	}
+//line checkfile_qudy.go:190
+	qudyOut(`	}
+`)
+//line checkfile_qudy.go:192
 }
 
 // emitCSSDecl writes the function of a css declaration.
@@ -247,27 +284,27 @@ func emitFor(path string, n forNode, plain bool) {
 //	}
 func emitCSSDecl(path string, n *parser.CSSTemplate, definitions bool) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line checkfile_qudy.go:178
+//line checkfile_qudy.go:201
 	at := locationOf(path, n.Expression)
-//line checkfile_qudy.go:179
+//line checkfile_qudy.go:202
 	qudyOut(`
 func %v%v templ.CSSClass {
-`, /*line checkfile_qudy.go:180*/ at.lineDirective(), n.Expression.Value)
-//line checkfile_qudy.go:181
+`, /*line checkfile_qudy.go:203*/ at.lineDirective(), n.Expression.Value)
+//line checkfile_qudy.go:204
 	if definitions {
 		for _, e := range cssExpressions(n) {
 			at := locationOf(path, *e.expr)
-//line checkfile_qudy.go:183
+//line checkfile_qudy.go:206
 			qudyOut(`	func(any, ...error) {}(%v%v)
 `, at.lineDirective(), e.expr.Value)
-//line checkfile_qudy.go:185
+//line checkfile_qudy.go:208
 		}
 	}
-//line checkfile_qudy.go:187
+//line checkfile_qudy.go:210
 	qudyOut(`	return nil
 }
 `)
-//line checkfile_qudy.go:189
+//line checkfile_qudy.go:212
 }
 
 // importsTempl reports whether the templ file imports templ's package under

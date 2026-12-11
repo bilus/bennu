@@ -183,9 +183,9 @@ func (e uncheckedExpression) validateStatements(path string) error {
 	return generr.NewGoError(end, "%s", strings.ReplaceAll(first.Msg, "'}'", "the end of the code block"))
 }
 
-// validateHeaders returns an error for each condition of an if and each
-// clause of a for with malformed Go source, among the nodes and the nodes
-// below them.
+// validateHeaders returns an error for each condition of an if, each
+// clause of a for and each switch with malformed Go source, among the nodes
+// and the nodes below them.
 func validateHeaders(path string, nodes []bodyNode) []error {
 	var errs []error
 	for _, n := range nodes {
@@ -202,6 +202,11 @@ func validateHeaders(path string, nodes []bodyNode) []error {
 		case forNode:
 			errs = append(errs, validateHeader(path, "for", n.clause))
 			errs = append(errs, validateHeaders(path, n.body)...)
+		case switchNode:
+			errs = append(errs, validateSwitch(path, n))
+			for _, c := range n.cases {
+				errs = append(errs, validateHeaders(path, c.body)...)
+			}
 		}
 	}
 	return errs
@@ -216,6 +221,30 @@ func validateHeader(path, keyword string, header *parser.Expression) error {
 	at := locationOf(path, *header)
 	// A function's body holds the statement, as in the check file.
 	src := "package p\nfunc _() {\n" + keyword + " " + at.lineDirective() + header.Value + " {\n}\n}"
+	_, err := goparser.ParseFile(token.NewFileSet(), "", src, goparser.SkipObjectResolution)
+	if err == nil {
+		return nil
+	}
+	var list scanner.ErrorList
+	if !errors.As(err, &list) || len(list) == 0 {
+		return fmt.Errorf("%s: %w", at, err)
+	}
+	return generr.NewGoError(list[0].Pos, "%s", list[0].Msg)
+}
+
+// validateSwitch returns an error for a switch whose tag or case lines hold
+// malformed Go source. templ's parser accepts some of them, example:
+//
+//	case 09:    invalid digit '9' in octal literal
+func validateSwitch(path string, n switchNode) error {
+	at := locationOf(path, *n.tag)
+	// The cases stand in their switch, since the tag decides whether a
+	// case holds values or types.
+	src := "package p\nfunc _() {\nswitch " + at.lineDirective() + n.tag.Value + " {\n"
+	for _, c := range n.cases {
+		src += locationOf(path, *c.line).lineDirective() + c.line.Value + "\n"
+	}
+	src += "}\n}"
 	_, err := goparser.ParseFile(token.NewFileSet(), "", src, goparser.SkipObjectResolution)
 	if err == nil {
 		return nil

@@ -185,10 +185,7 @@ templ page(c *Card) {
 }
 
 templ unchecked(c *Card) {
-	switch c.Title {
-		case "a":
-			<i>{ c.Note }</i>
-	}
+	<div>{ children... }</div>
 	<p>{ c.Title }</p>
 }
 `,
@@ -198,8 +195,7 @@ templ unchecked(c *Card) {
 		got = append(got, text.Node().Value+" "+text.Type().String())
 	}
 	// The type check leaves out the body of the template unchecked, which
-	// holds a switch, and Texts reads no body of a switch.
-	// TODO(bilus): Use another node outside the type check when it supports switches.
+	// holds { children... }.
 	want := []string{"c.Title string", "c.ID int", "c.Note string", "c.Title "}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)

@@ -1,4 +1,6 @@
-# A plain template with a switch renders.
+# A plain template with a switch renders. The generator knows the type of
+# an expression after the switch and reports a mistake inside a case, in the
+# switch's tag and in a case's line.
 
 - name: a case with two values and a default
   templ: |
@@ -172,3 +174,236 @@
   plain: view("a")
   steps:
     - want: <p>a</p><p>b</p>
+
+- name: a mistake in a text expression inside a case
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          <p>{ name.Missing }</p>
+      }
+    }
+  error: "page.templ:6:17: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake in an attribute's value inside a case
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          <p title={ name.Missing }>x</p>
+      }
+    }
+  error: "page.templ:6:23: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a code block inside a case
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          {{ x := name.Missing }}
+          <p>{ x }</p>
+      }
+    }
+  error: "page.templ:6:20: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a default
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          <p>a</p>
+        default:
+          <p>{ name.Missing }</p>
+      }
+    }
+  error: "page.templ:8:17: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a switch inside a for
+  templ: |
+    templ view(names []string) {
+      for _, n := range names {
+        switch n {
+          case "a":
+            <p>{ n.Missing }</p>
+        }
+      }
+    }
+  error: "page.templ:7:16: n.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a for inside a case
+  templ: |
+    templ view(name string, names []string) {
+      switch name {
+        case "a":
+          for _, n := range names {
+            <p>{ n.Missing }</p>
+          }
+      }
+    }
+  error: "page.templ:7:16: n.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside a switch inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      @wrap() {
+        switch name {
+          case "a":
+            <p>{ name.Missing }</p>
+        }
+      }
+    }
+  error: "page.templ:11:19: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake inside the children of a call inside a case
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      switch name {
+        case "a":
+          @wrap() {
+            <p>{ name.Missing }</p>
+          }
+      }
+    }
+  error: "page.templ:11:19: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake in a switch's tag
+  templ: |
+    templ view(name string) {
+      switch name.Missing {
+        case "a":
+          <p>a</p>
+      }
+    }
+  error: "page.templ:4:15: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake in a case's value
+  templ: |
+    templ view(name string) {
+      switch name {
+        case name.Missing:
+          <p>a</p>
+      }
+    }
+  error: "page.templ:5:15: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a case's value of another type than the tag
+  templ: |
+    templ view(name string) {
+      switch name {
+        case 1:
+          <p>a</p>
+      }
+    }
+  error: "page.templ:5:10: cannot convert 1 (untyped int constant) to type string"
+  absent:
+    - page_templ.go
+
+- name: two cases with one value
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          <p>a</p>
+        case "a":
+          <p>b</p>
+      }
+    }
+  error: "page.templ:7:10: duplicate case \"a\" (constant of type string) in expression switch\npage.templ:5:10: \tprevious case"
+  absent:
+    - page_templ.go
+
+- name: a switch with two defaults
+  templ: |
+    templ view(name string) {
+      switch name {
+        default:
+          <p>a</p>
+        default:
+          <p>b</p>
+      }
+    }
+  error: "page.templ:7:5: multiple defaults (first at page.templ:5:5)"
+  absent:
+    - page_templ.go
+
+- name: a switch's tag with a number that is no Go
+  templ: |
+    templ view(n int) {
+      switch 09 {
+        case n:
+          <p>a</p>
+      }
+    }
+  error: "page.templ:4:11: invalid digit '9' in octal literal"
+  absent:
+    - page_templ.go
+
+- name: a case's value with a number that is no Go
+  templ: |
+    templ view(n int) {
+      switch n {
+        case 09:
+          <p>a</p>
+      }
+    }
+  error: "page.templ:5:11: invalid digit '9' in octal literal"
+  absent:
+    - page_templ.go
+
+- name: a mistake after a switch
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          <p>a</p>
+      }
+      <p>{ name.Missing }</p>
+    }
+  error: "page.templ:8:13: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a text with a String method after a switch
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view(at Stamp, name string) {
+      switch name {
+        case "a":
+          <i>a</i>
+      }
+      <p>{ at }</p>
+    }
+  plain: view(Stamp{}, "a")
+  steps:
+    - want: <i>a</i><p>noon</p>

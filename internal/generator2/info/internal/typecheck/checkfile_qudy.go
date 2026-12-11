@@ -77,6 +77,8 @@ func emitBody(path string, nodes []bodyNode, plain bool) {
 			emitIf(path, n.branches, plain)
 		case forNode:
 			emitFor(path, n, plain)
+		case switchNode:
+			emitSwitch(path, n, plain)
 		case expressionNode:
 			emitExpression(path, n.expr)
 			if len(n.children) > 0 {
@@ -165,6 +167,27 @@ func emitFor(path string, n forNode, plain bool) {
 	at := locationOf(path, *n.clause)
 	//`	for ~{at.lineDirective()}~{n.clause.Value} {
 	emitBody(path, n.body, plain)
+	//`	}
+}
+
+// emitSwitch writes a switch as Go's switch statement, so each case keeps
+// the variables of its code blocks to itself.
+//
+//	switch /*line page.templ:7:9*/name {
+//	/*line page.templ:8:5*/case "a":
+//	func(any, ...error) {}(/*line page.templ:9:9*/c.Label)
+//	;
+//	}
+func emitSwitch(path string, n switchNode, plain bool) {
+	at := locationOf(path, *n.tag)
+	//`	switch ~{at.lineDirective()}~{n.tag.Value} {
+	for _, c := range n.cases {
+		at := locationOf(path, *c.line)
+		//`	~{at.lineDirective()}~{c.line.Value}
+		emitBody(path, c.body, plain)
+		// A label may end a case's code, and Go wants a statement after it.
+		//`	;
+	}
 	//`	}
 }
 

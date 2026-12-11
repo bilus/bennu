@@ -162,8 +162,9 @@ func collectExpressions(t *parser.HTMLTemplate) []uncheckedExpression {
 	return expressionsOf(templateBody(t))
 }
 
-// expressionsOf returns the expressions of the nodes, of the branches and
-// fors below them and of their calls' children, in the order of the markup.
+// expressionsOf returns the expressions of the nodes, of the branches, fors
+// and cases below them and of their calls' children, in the order of the
+// markup.
 func expressionsOf(nodes []bodyNode) []uncheckedExpression {
 	var exprs []uncheckedExpression
 	for _, n := range nodes {
@@ -177,6 +178,10 @@ func expressionsOf(nodes []bodyNode) []uncheckedExpression {
 			}
 		case forNode:
 			exprs = append(exprs, expressionsOf(n.body)...)
+		case switchNode:
+			for _, c := range n.cases {
+				exprs = append(exprs, expressionsOf(c.body)...)
+			}
 		}
 	}
 	return exprs
@@ -206,9 +211,18 @@ type forNode struct {
 	body   []bodyNode
 }
 
+// switchNode is a switch with its tag and its cases.
+//
+//	switch n := len(name); n { ... }    the tag is n := len(name); n
+type switchNode struct {
+	tag   *parser.Expression
+	cases []switchCase
+}
+
 func (expressionNode) isBodyNode() {}
 func (ifNode) isBodyNode()         {}
 func (forNode) isBodyNode()        {}
+func (switchNode) isBodyNode()     {}
 
 // branch is one branch of an if with the nodes below it.
 type branch struct {
@@ -216,11 +230,17 @@ type branch struct {
 	body      []bodyNode
 }
 
-// templateBody returns the template's expressions, code blocks, ifs and
-// fors as the check file writes them. It returns nil for a template
-// with a node that the check file does not hold.
+// switchCase is one case of a switch with its line and the nodes below it.
 //
-// TODO(bilus): Add switches.
+//	case "a", "b":    the line is the whole text, as is default:
+type switchCase struct {
+	line *parser.Expression
+	body []bodyNode
+}
+
+// templateBody returns the template's expressions, code blocks, ifs, fors
+// and switches as the check file writes them. It returns nil for a template
+// with a node that the check file does not hold.
 func templateBody(t *parser.HTMLTemplate) []bodyNode {
 	body, ok := bodyOf(t.Children)
 	if !ok {
@@ -237,9 +257,8 @@ func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
 		switch n := n.(type) {
 		case *parser.Text, *parser.Whitespace, *parser.DocType, *parser.HTMLComment:
 		case *parser.TemplElementExpression:
-			// The check file holds none of templ's switch and
-			// { children... }. Children with one stay out, and the call
-			// keeps its types.
+			// The check file holds none of templ's { children... }.
+			// Children with one stay out, and the call keeps its types.
 			children, _ := bodyOf(n.Children)
 			body = append(body, expressionNode{expr: uncheckedExpression{expr: &n.Expression, kind: elementExpression}, children: children})
 		case *parser.StringExpression:
@@ -265,6 +284,16 @@ func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
 				return nil, false
 			}
 			body = append(body, forNode{clause: &n.Expression, body: below})
+		case *parser.SwitchExpression:
+			cases := make([]switchCase, len(n.Cases))
+			for i := range n.Cases {
+				below, ok := bodyOf(n.Cases[i].Children)
+				if !ok {
+					return nil, false
+				}
+				cases[i] = switchCase{line: &n.Cases[i].Expression, body: below}
+			}
+			body = append(body, switchNode{tag: &n.Expression, cases: cases})
 		default:
 			return nil, false
 		}
