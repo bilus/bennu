@@ -407,3 +407,32 @@
   plain: view(Stamp{}, "a")
   steps:
     - want: <i>a</i><p>noon</p>
+
+- name: a mistake inside a case that ends with templ's fallthrough
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          <p>{ name.Missing }</p>
+          fallthrough
+        default:
+          <p>b</p>
+      }
+    }
+  error: "page.templ:6:17: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: templ's fallthrough in a switch on a value's type
+  templ: |
+    templ view(value any) {
+      switch value.(type) {
+        case int:
+          <p>before</p>
+
+          fallthrough
+        default:
+          <p>after</p>
+      }
+    }
+  error: "page.templ:8:7: cannot fallthrough in type switch"

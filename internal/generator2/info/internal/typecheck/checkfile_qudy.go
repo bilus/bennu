@@ -79,6 +79,9 @@ func emitBody(path string, nodes []bodyNode, plain bool) {
 			emitFor(path, n, plain)
 		case switchNode:
 			emitSwitch(path, n, plain)
+		case fallthroughNode:
+			at := location{path: path, line: int(n.from.Line) + 1, col: int(n.from.Col) + 1}
+			//`	~{at.lineDirective()}fallthrough
 		case expressionNode:
 			emitExpression(path, n.expr)
 			if len(n.children) > 0 {

@@ -219,10 +219,16 @@ type switchNode struct {
 	cases []switchCase
 }
 
-func (expressionNode) isBodyNode() {}
-func (ifNode) isBodyNode()         {}
-func (forNode) isBodyNode()        {}
-func (switchNode) isBodyNode()     {}
+// fallthroughNode is templ's fallthrough at the end of a case.
+type fallthroughNode struct {
+	from parser.Position
+}
+
+func (expressionNode) isBodyNode()  {}
+func (ifNode) isBodyNode()          {}
+func (forNode) isBodyNode()         {}
+func (switchNode) isBodyNode()      {}
+func (fallthroughNode) isBodyNode() {}
 
 // branch is one branch of an if with the nodes below it.
 type branch struct {
@@ -284,6 +290,8 @@ func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
 				return nil, false
 			}
 			body = append(body, forNode{clause: &n.Expression, body: below})
+		case *parser.Fallthrough:
+			body = append(body, fallthroughNode{from: n.Range.From})
 		case *parser.SwitchExpression:
 			cases := make([]switchCase, len(n.Cases))
 			for i := range n.Cases {
