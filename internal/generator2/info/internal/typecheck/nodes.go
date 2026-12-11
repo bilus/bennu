@@ -28,8 +28,9 @@ func TextExpressions(nodes []parser.Node) []*parser.Expression {
 
 // nodesBelow returns the nodes one level below a node, in the order of the
 // markup: the children of an element or of a call, the nodes of a for, or
-// the nodes of every branch of an if. It leaves the deeper levels to its
-// callers, which call themselves on each node that it returns.
+// the nodes of every branch of an if or case of a switch. It leaves the
+// deeper levels to its callers, which call themselves on each node that it
+// returns.
 func nodesBelow(n parser.Node) []parser.Node {
 	switch n := n.(type) {
 	case *parser.Element:
@@ -44,7 +45,12 @@ func nodesBelow(n parser.Node) []parser.Node {
 			below = append(below, elseIf.Then...)
 		}
 		return append(below, n.Else...)
+	case *parser.SwitchExpression:
+		var below []parser.Node
+		for _, c := range n.Cases {
+			below = append(below, c.Children...)
+		}
+		return below
 	}
-	// TODO(bilus): Add the cases of a switch.
 	return nil
 }

@@ -1,6 +1,7 @@
 # A plain template with a switch renders. The generator knows the type of
-# an expression after the switch and reports a mistake inside a case, in the
-# switch's tag and in a case's line.
+# an expression inside a switch and after it, and reports a mistake there, in
+# the switch's tag and in a case's line. A value with a String method inside
+# a case renders through String.
 
 - name: a case with two values and a default
   templ: |
@@ -420,6 +421,50 @@
       }
     }
   error: "page.templ:6:17: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a text with a String method inside a case
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view(at Stamp, name string) {
+      switch name {
+        case "a":
+          <p>{ at }</p>
+      }
+    }
+  plain: view(Stamp{}, "a")
+  steps:
+    - want: <p>noon</p>
+
+- name: an attribute's value with a String method inside a case
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view(at Stamp, name string) {
+      switch name {
+        case "a":
+          <p title={ at }>x</p>
+      }
+    }
+  plain: view(Stamp{}, "a")
+  steps:
+    - want: <p title="noon">x</p>
+
+- name: an attribute's name that bennu refuses inside a case
+  templ: |
+    templ view(name string) {
+      switch name {
+        case "a":
+          <button phx-clck={ name }>x</button>
+      }
+    }
+  error: "page.templ:6:15: the attribute phx-clck is not a LiveView binding"
   absent:
     - page_templ.go
 
