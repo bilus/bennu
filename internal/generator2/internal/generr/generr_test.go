@@ -77,6 +77,8 @@ func TestRelative(t *testing.T) {
 		{name: "a templ file in a directory below the root", err: templErr, want: "ui/card.templ:5:3: the call x.y() is not supported"},
 		{name: "a templ file outside the root", err: generr.WrapTemplateError("/work/lib/page.templ", generr.NewSyntaxError(at, "x")), want: "/work/lib/page.templ:5:3: x"},
 		{name: "a position of the compiler", err: goErr, want: "page.templ:6:10: c.Missing undefined"},
+		{name: "a compiler's message that names its own file", err: generr.NewGoError(token.Position{Filename: "/work/app/page.templ", Offset: 0, Line: 7, Column: 5}, "multiple defaults (first at /work/app/page.templ:5:5)"), want: "page.templ:7:5: multiple defaults (first at page.templ:5:5)"},
+		{name: "a compiler's message that quotes the file's path", err: generr.NewGoError(token.Position{Filename: "/work/app/page.templ", Offset: 0, Line: 6, Column: 10}, `duplicate case "/work/app/page.templ" in expression switch`), want: `page.templ:6:10: duplicate case "/work/app/page.templ" in expression switch`},
 		{name: "two errors joined", err: errors.Join(goErr, templErr), want: "page.templ:6:10: c.Missing undefined\nui/card.templ:5:3: the call x.y() is not supported"},
 		{name: "an error that names no templ file", err: other, want: "write /work/app/page_templ.go: permission denied"},
 	}

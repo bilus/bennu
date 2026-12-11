@@ -40,7 +40,9 @@ func RelativePaths(root string, err error) error {
 	case templateError:
 		return templateError{path: relative(root, e.path), err: e.err}
 	case goError:
-		e.pos.Filename = relative(root, e.pos.Filename)
+		abs := e.pos.Filename
+		e.pos.Filename = relative(root, abs)
+		e.err = relativizePath(e.err, abs, e.pos.Filename)
 		return e
 	case interface{ Unwrap() []error }:
 		var errs []error
@@ -59,6 +61,19 @@ func relative(root, path string) string {
 		return path
 	}
 	return rel
+}
+
+// relativizePath returns err with relPath in place of absPath where its message
+// names a position of the file, or err itself without such a position.
+func relativizePath(err error, absPath, relPath string) error {
+	// Go's type checker names a position of the file in some messages, such
+	// as "multiple defaults (first at ...)". The colon keeps a quoted string
+	// with the path as it is.
+	msg := err.Error()
+	if absPath == relPath || !strings.Contains(msg, absPath+":") {
+		return err
+	}
+	return errors.New(strings.ReplaceAll(msg, absPath+":", relPath+":"))
 }
 
 // goError is an error at a position of a Go file or of a templ file's
