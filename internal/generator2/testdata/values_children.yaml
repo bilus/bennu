@@ -1,4 +1,6 @@
 # A plain template with templ's { children... } or with a Go comment renders.
+# The generator knows the type of each expression beside { children... } and
+# reports a mistake there.
 
 - name: a call's children render in the template that it calls
   templ: |
@@ -120,3 +122,86 @@
   plain: view("a")
   steps:
     - want: <div> <p>a</p></div>
+
+- name: a mistake in a text beside templ's children
+  templ: |
+    templ wrap(name string) {
+      <div>{ children... }</div>
+      <p>{ name.Missing }</p>
+    }
+  error: "page.templ:5:13: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake after an if that holds templ's children
+  templ: |
+    templ wrap(name string, ok bool) {
+      if ok {
+        { children... }
+      }
+      <p>{ name.Missing }</p>
+    }
+  error: "page.templ:7:13: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a mistake in a call's children that hold templ's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ outer(name string) {
+      @wrap() {
+        { children... }
+        <p>{ name.Missing }</p>
+      }
+    }
+  error: "page.templ:10:15: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a text with a String method beside templ's children
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ wrap(at Stamp) {
+      <div>{ children... }<b>{ at }</b></div>
+    }
+
+    templ view(at Stamp) {
+      @wrap(at) {
+        <p>in</p>
+      }
+    }
+  plain: view(Stamp{})
+  steps:
+    - want: <div><p>in</p><b>noon</b></div>
+
+- name: a text with a String method in a call's children that hold templ's children
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ outer(at Stamp) {
+      @wrap() {
+        { children... }
+        <p>{ at }</p>
+      }
+    }
+
+    templ view(at Stamp) {
+      @outer(at) {
+        <b>in</b>
+      }
+    }
+  plain: view(Stamp{})
+  steps:
+    - want: <div><b>in</b> <p>noon</p></div>

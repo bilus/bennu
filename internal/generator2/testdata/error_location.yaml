@@ -196,7 +196,7 @@
 - name: a mistake in a text of a template that the type check leaves out
   templ: |
     templ view(name string, n string) {
-      <div>{ children... }</div>
+      <script>var x = 1;</script>
       <p>{ n.Missing }</p>
     }
   files:

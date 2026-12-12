@@ -246,7 +246,7 @@ type switchCase struct {
 
 // templateBody returns the template's expressions, code blocks, ifs, fors
 // and switches as the check file writes them. It returns nil for a template
-// with a node that the check file does not hold.
+// with a node that bodyOf does not support, such as a script element.
 func templateBody(t *parser.HTMLTemplate) []bodyNode {
 	body, ok := bodyOf(t.Children)
 	if !ok {
@@ -256,15 +256,15 @@ func templateBody(t *parser.HTMLTemplate) []bodyNode {
 }
 
 // bodyOf returns the body nodes of the nodes, and false for a node that
-// the check file does not hold.
+// it does not support. A node without a Go expression gives no body node.
 func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
 	var body []bodyNode
 	for _, n := range nodes {
 		switch n := n.(type) {
-		case *parser.Text, *parser.Whitespace, *parser.DocType, *parser.HTMLComment:
+		case *parser.Text, *parser.Whitespace, *parser.DocType, *parser.HTMLComment, *parser.ChildrenExpression:
 		case *parser.TemplElementExpression:
-			// The check file holds none of templ's { children... }.
-			// Children with one stay out, and the call keeps its types.
+			// Children with a node that bodyOf does not support stay out,
+			// and the call keeps its types.
 			children, _ := bodyOf(n.Children)
 			body = append(body, expressionNode{expr: uncheckedExpression{expr: &n.Expression, kind: elementExpression}, children: children})
 		case *parser.StringExpression:

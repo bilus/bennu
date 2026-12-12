@@ -185,7 +185,7 @@ templ page(c *Card) {
 }
 
 templ unchecked(c *Card) {
-	<div>{ children... }</div>
+	<script>var x = 1;</script>
 	<p>{ c.Title }</p>
 }
 `,
@@ -195,7 +195,7 @@ templ unchecked(c *Card) {
 		got = append(got, text.Node().Value+" "+text.Type().String())
 	}
 	// The type check leaves out the body of the template unchecked, which
-	// holds { children... }.
+	// holds a script element.
 	want := []string{"c.Title string", "c.ID int", "c.Note string", "c.Title "}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
