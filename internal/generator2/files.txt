@@ -3,3 +3,4 @@
 e2e/support/hello.templ
 e2e/support/counter.templ
 e2e/support/board.templ
+e2e/support/devprobe.templ

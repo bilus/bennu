@@ -7,28 +7,20 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// bennu_devprobe is in devprobe_templ.go as bennu wrote it. A stock templ generate
-// drops it, so run bennu instead.
-var _ = bennu_devprobe
-
 func devProbePageTree(lv bennu.Ctx, p *devProbe) (*livegen.Tree, error) {
 	lv.Target(p)
-	t_qd1 := livegen.New(devProbePageTreeStatics[0])
-	t_qd1.Set(0, livegen.Text(livegen.On(lv, "Warn", livegen.Method[func(bennu.Ctx)](/*line devprobe.templ:8:38*/p.Warn/*line devprobe_live.go:17:149*/))))
-	t_qd1.Set(1, livegen.Text(/*line devprobe.templ:9:26*/p.Left/*line devprobe_live.go:18:93*/))
-	t_qd1.Set(2, livegen.Text(livegen.On(lv, "Take", livegen.Method[func(bennu.Ctx)](/*line devprobe.templ:10:38*/p.Take/*line devprobe_live.go:19:150*/))))
-	t_qd1.Set(3, livegen.Text(livegen.On(lv, "Boom", livegen.Method[func(bennu.Ctx)](/*line devprobe.templ:11:38*/p.Boom/*line devprobe_live.go:20:150*/))))
-	return t_qd1, nil
+	tree_qd1 := livegen.New(devProbePageStatics)
+	tree_qd1.Set(0, livegen.Text(livegen.On(lv, "Warn", livegen.Method[func(bennu.Ctx)](/*line devprobe.templ:8:38*/p.Warn/*line devprobe_live.go:13:152*/))))
+	value_qd2 :=/*line devprobe.templ:9:26*/p.Left/*line devprobe_live.go:14:79*/
+	tree_qd1.Set(1, livegen.Text/*line devprobe.templ:9:26*/(/*line devprobe_live.go:15:90*/value_qd2))
+	tree_qd1.Set(2, livegen.Text(livegen.On(lv, "Take", livegen.Method[func(bennu.Ctx)](/*line devprobe.templ:10:38*/p.Take/*line devprobe_live.go:16:153*/))))
+	tree_qd1.Set(3, livegen.Text(livegen.On(lv, "Boom", livegen.Method[func(bennu.Ctx)](/*line devprobe.templ:11:38*/p.Boom/*line devprobe_live.go:17:153*/))))
+	return tree_qd1, nil
 }
 
-// devProbePageTreeStatics holds the statics of the trees that devProbePageTree builds. Every render
-// shares them, and none changes them.
-var devProbePageTreeStatics = [][]string{
-	{"<button id=\"probe-warn\" phx-click=\"", "\">warn</button> <span id=\"probe-left\">", "</span> <button id=\"probe-take\" phx-click=\"", "\">take</button> <button id=\"probe-boom\" phx-click=\"", "\">boom</button>"},
-}
+var devProbePageStatics = []string{"<button id=\"probe-warn\" phx-click=\"", "\">warn</button> <span id=\"probe-left\">", "</span> <button id=\"probe-take\" phx-click=\"", "\">take</button> <button id=\"probe-boom\" phx-click=\"", "\">boom</button>"}
 
-// DispatchTable maps event names of devProbePage to the functions that
-// bind their values and call their methods.
+// DispatchTable maps the events of *devProbe to the calls of its methods.
 func (p *devProbe) DispatchTable() livegen.DispatchTable {
 	return livegen.DispatchTable{
 		"Boom": func(lv bennu.Ctx, _ livegen.Event) error {
