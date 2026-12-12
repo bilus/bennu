@@ -190,6 +190,25 @@ state argument start at the state parameter, and =lv= is the view's context.
 A shadowing name would make the analysis bind the wrong value. Give the
 variable another name.
 
+** The names =any= and =error=
+
+Go lets a parameter or a variable take the name =any= or =error=, and
+templ's Go file builds with such a name. Bennu's type check uses Go's
+=any= and =error= beside every text and every attribute's value, so it
+needs both names with their Go meaning inside a template.
+
+#+begin_src templ
+templ view(any string, name string) {
+  <p>{ name }</p>
+}
+#+end_src
+
+The generator refuses this template with =any (parameter) is not a type=.
+For a variable of a code block, ={{ error := "e" }}=, it reports
+=error (local variable) is not a type=. A template that holds no text and
+no attribute's value in braces passes. Give the parameter or the variable
+another name.
+
 ** break and continue after a row's markup
 
 templ writes a row of a =for= as it goes, so a =continue= after part of the
