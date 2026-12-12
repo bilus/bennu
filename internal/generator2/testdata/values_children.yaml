@@ -1,0 +1,122 @@
+# A plain template with templ's { children... } or with a Go comment renders.
+
+- name: a call's children render in the template that it calls
+  templ: |
+    templ wrap(name string) {
+      <div>{ children... }<b>{ name }</b></div>
+    }
+
+    templ view(name string) {
+      @wrap(name) {
+        <p>in</p>
+      }
+    }
+  plain: view("a")
+  steps:
+    - want: <div><p>in</p><b>a</b></div>
+
+- name: an attribute's name that bennu refuses beside templ's children
+  templ: |
+    templ wrap(name string) {
+      <div>{ children... }</div>
+      <button phx-clck={ name }>x</button>
+    }
+  error: "page.templ:5:11: the attribute phx-clck is not a LiveView binding"
+  absent:
+    - page_templ.go
+
+- name: a variable that the children of a call with templ's children alone use
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ outer(name string) {
+      {{ x := name }}
+      @wrap() {
+        { children... }
+        <p>{ x }</p>
+      }
+    }
+
+    templ view() {
+      @outer("a") {
+        <b>in</b>
+      }
+    }
+  plain: view()
+  steps:
+    - want: <div><b>in</b> <p>a</p></div>
+
+- name: templ's children inside a for and inside a case
+  templ: |
+    templ wrap(names []string, name string) {
+      for _, n := range names {
+        <i>{ n }</i>
+        { children... }
+      }
+      switch name {
+        case "a":
+          { children... }
+      }
+    }
+
+    templ view() {
+      @wrap([]string{"x"}, "a") {
+        <b>in</b>
+      }
+    }
+  plain: view()
+  steps:
+    - want: <i>x</i><b>in</b><b>in</b>
+
+- name: templ's ctx beside templ's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+      if ctx != nil {
+        <p>ctx</p>
+      }
+    }
+
+    templ view() {
+      @wrap() {
+        <p>in</p>
+      }
+    }
+  plain: view()
+  steps:
+    - want: <div><p>in</p></div><p>ctx</p>
+
+- name: a return beside templ's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+      {{ return nil }}
+    }
+
+    templ view() {
+      @wrap() {
+        <p>in</p>
+      }
+    }
+  plain: view()
+  steps:
+    - want: <div><p>in</p></div>
+
+- name: a Go comment in a template and inside a call's children
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(name string) {
+      // top
+      @wrap() {
+        // inside
+        <p>{ name }</p>
+      }
+    }
+  plain: view("a")
+  steps:
+    - want: <div> <p>a</p></div>
