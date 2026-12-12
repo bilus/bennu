@@ -33,6 +33,29 @@ templ badge() {
 }
 #+end_src
 
+** The names of templ's generated code
+:PROPERTIES:
+:CUSTOM_ID: templ-generated-names
+:END:
+
+templ writes each template as a Go function, and that function declares
+variables of its own: =templ_7745c5c3_Err=, =templ_7745c5c3_W= and
+=templ_7745c5c3_Buffer=. Its file also imports templ's runtime as
+=templruntime=. A code block or an expression in a templ file can name them,
+and templ's Go file then builds. Bennu gives a template no implicit name
+besides =ctx= in a plain template, so the generator refuses all four.
+
+#+begin_src templ
+templ view() {
+  if templ_7745c5c3_Buffer.Len() >= 0 {
+    <p>ok</p>
+  }
+}
+#+end_src
+
+The generator refuses this template with =undefined: templ_7745c5c3_Buffer=.
+A template writes its output through markup alone.
+
 ** Scripts in patches
 :PROPERTIES:
 :CUSTOM_ID: scripts-in-patches
