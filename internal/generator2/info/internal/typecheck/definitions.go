@@ -427,14 +427,15 @@ func (e uncheckedExpression) isList() bool {
 }
 
 // isStatement reports whether the body holds the expression as a statement
-// of its own. A handler or a call after @ may be a call without a value,
-// which Go accepts as a statement alone.
+// of its own. A handler may be a call without a value, which Go accepts as
+// a statement alone. templ renders the value of an expression after @, and
+// it may be a conversion, which Go refuses as a statement.
 //
-//	c.Inc(lv)                 c.Inc(lv)
-//	c.Inc                     _ = c.Inc
-//	cellPanel(lv, &b.Left)    cellPanel(lv, &b.Left)
+//	c.Inc(lv)                       c.Inc(lv)
+//	c.Inc                           _ = c.Inc
+//	templ.ComponentFunc(render)     _ = templ.ComponentFunc(render)
 func (e uncheckedExpression) isStatement() bool {
-	if e.kind != handlerExpression && e.kind != elementExpression {
+	if e.kind != handlerExpression {
 		return false
 	}
 	parsed, err := goparser.ParseExpr(e.expr.Value)

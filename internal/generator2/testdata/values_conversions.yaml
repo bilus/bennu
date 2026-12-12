@@ -1,0 +1,51 @@
+# A plain template holds a conversion after @, such as
+# @templ.ComponentFunc(render).
+
+- name: a value with Render on its pointer after @
+  state: |
+    import (
+    	"context"
+    	"io"
+    )
+
+    type Box struct{}
+
+    func (b *Box) Render(ctx context.Context, w io.Writer) error {
+    	_, err := io.WriteString(w, "box")
+    	return err
+    }
+  templ: |
+    templ view(b Box) {
+      @b
+    }
+  plain: view(Box{})
+  steps:
+    - want: box
+
+- name: a conversion to templ.Component after @
+  templ: |
+    templ view() {
+      @templ.Component(templ.Raw("ok"))
+    }
+  plain: view()
+  steps:
+    - want: ok
+
+- name: a function converted with templ.ComponentFunc after @
+  state: |
+    import (
+    	"context"
+    	"io"
+    )
+
+    func render(ctx context.Context, w io.Writer) error {
+    	_, err := io.WriteString(w, "ok")
+    	return err
+    }
+  templ: |
+    templ view() {
+      @templ.ComponentFunc(render)
+    }
+  plain: view()
+  steps:
+    - want: ok
