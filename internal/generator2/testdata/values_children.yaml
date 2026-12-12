@@ -1,6 +1,6 @@
 # A plain template with templ's { children... } or with a Go comment renders.
-# The generator knows the type of each expression beside { children... } and
-# reports a mistake there.
+# The generator knows the type of each expression beside either and reports
+# a mistake there.
 
 - name: a call's children render in the template that it calls
   templ: |
@@ -205,3 +205,47 @@
   plain: view(Stamp{})
   steps:
     - want: <div><b>in</b> <p>noon</p></div>
+
+- name: a mistake in a text below a Go comment
+  templ: |
+    templ view(name string) {
+      // a comment
+      <p>{ name.Missing }</p>
+    }
+  error: "page.templ:5:13: name.Missing undefined (type string has no field or method Missing)"
+  absent:
+    - page_templ.go
+
+- name: a text with a String method below a Go comment
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ view(at Stamp) {
+      // a comment
+      <p>{ at }</p>
+    }
+  plain: view(Stamp{})
+  steps:
+    - want: <p>noon</p>
+
+- name: a text with a String method below a Go comment inside a call's children
+  state: |
+    type Stamp struct{}
+
+    func (Stamp) String() string { return "noon" }
+  templ: |
+    templ wrap() {
+      <div>{ children... }</div>
+    }
+
+    templ view(at Stamp) {
+      @wrap() {
+        // inside
+        <p>{ at }</p>
+      }
+    }
+  plain: view(Stamp{})
+  steps:
+    - want: <div> <p>noon</p></div>

@@ -261,7 +261,7 @@ func bodyOf(nodes []parser.Node) ([]bodyNode, bool) {
 	var body []bodyNode
 	for _, n := range nodes {
 		switch n := n.(type) {
-		case *parser.Text, *parser.Whitespace, *parser.DocType, *parser.HTMLComment, *parser.ChildrenExpression:
+		case *parser.Text, *parser.Whitespace, *parser.DocType, *parser.HTMLComment, *parser.GoComment, *parser.ChildrenExpression:
 		case *parser.TemplElementExpression:
 			// Children with a node that bodyOf does not support stay out,
 			// and the call keeps its types.
