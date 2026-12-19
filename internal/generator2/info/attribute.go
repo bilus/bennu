@@ -28,6 +28,7 @@ type HandlerAttribute struct {
 	receiver Param
 	method   string
 	decl     *FunctionDecl[Func] // nil when the expression names no declared method
+	value    parser.Expression   // the method value, c.Inc of c.Inc(lv)
 }
 
 // RejectedHandlerAttribute is an event binding that names no method of the

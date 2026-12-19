@@ -184,7 +184,6 @@
     - page_live.go
 
 - name: a click on a call of the state's method with the Ctx
-  skip: the rewrite passes a handler's whole call to livegen.Method
   state: |
     import "github.com/bilus/bennu"
 

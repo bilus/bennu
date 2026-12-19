@@ -39,7 +39,7 @@ func Handlers(p *info.Package, f info.TemplFile) error {
 		if !ok {
 			continue
 		}
-		witnessed := witnessedHandler(h, a.Node().Expression, f.Path())
+		witnessed := witnessedHandler(h, h.MethodValue(), f.Path())
 		a.Node().Expression.Value = qudyCapture(func() { emitHandlerCall(h, witnessed) })
 		rewritten = true
 	}

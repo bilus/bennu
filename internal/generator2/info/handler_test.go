@@ -73,6 +73,13 @@ func TestHandlerAttribute(t *testing.T) {
 			ctx:      "lv bennu.Ctx",
 		},
 		{
+			name:     "a call of a method of the state with the Ctx",
+			templ:    "templ page(lv bennu.Ctx, c *Counter) {\n\t<button phx-click={ c.Inc(lv) }>+</button>\n}\n",
+			receiver: "c *Counter",
+			method:   "Inc",
+			ctx:      "lv bennu.Ctx",
+		},
+		{
 			name:     "a handler on an element below another",
 			templ:    "templ page(view bennu.Ctx, s *Counter) {\n\t<div><button phx-click={ s.Inc }>+</button></div>\n}\n",
 			receiver: "s *Counter",

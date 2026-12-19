@@ -26,6 +26,14 @@ func (a HandlerAttribute) Method() string {
 	return a.method
 }
 
+// MethodValue returns the handling method as a method value at its place in
+// the templ file.
+//
+//	c.Inc(lv)    c.Inc
+func (a HandlerAttribute) MethodValue() parser.Expression {
+	return a.value
+}
+
 // Decl returns the handling method's declaration. It reports false for a
 // handler that names no declared method, such as a field of a function type.
 func (a HandlerAttribute) Decl() (FunctionDecl[Func], bool) {
@@ -74,7 +82,7 @@ func newHandlerAttribute(defs *typecheck.Definitions, a *parser.ExpressionAttrib
 		return RejectedHandlerAttribute{attributeNode: attributeNode{node: a}, err: err}, true
 	}
 	state, _ := t.State()
-	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: ctx, receiver: state, method: method.Name(), decl: methodDecl(defs, a)}, true
+	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: ctx, receiver: state, method: method.Name(), decl: methodDecl(defs, a), value: method.Expr}, true
 }
 
 // handlerError returns the reason why a live template's event binding
@@ -145,5 +153,5 @@ func textHandlerAttribute(defs *typecheck.Definitions, a *parser.ExpressionAttri
 	if i < 0 {
 		return nil, false
 	}
-	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: params[0], receiver: params[1:][i], method: sel.Sel.Name, decl: methodDecl(defs, a)}, true
+	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: params[0], receiver: params[1:][i], method: sel.Sel.Name, decl: methodDecl(defs, a), value: a.Expression}, true
 }
