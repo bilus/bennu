@@ -1,6 +1,8 @@
 package typecheck_test
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	parser "github.com/a-h/templ/parser/v2"
@@ -128,4 +130,110 @@ func TestDefinitions_LookupExpression_HandlerCall(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDefinitions_LookupExpression_Method(t *testing.T) {
+	const state = "type Counter struct {\n\tCount   int\n\tOther   Other\n\tOnClick func(bennu.Ctx)\n}\n\nfunc (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }\n\nfunc (c *Counter) Add(lv bennu.Ctx, n int) { c.Count += n }\n\ntype Other struct{ N int }\n\nfunc (o *Other) Inc(lv bennu.Ctx) { o.N++ }\n\nvar other = &Counter{}\n"
+	cases := []struct {
+		name    string
+		handler string
+		want    string // the form, receiver, method, method value and arguments; =p marks the parameter p, <p a field below p
+	}{
+		{name: "a method of the state", handler: "c.Inc", want: `value c=c Inc "c.Inc"`},
+		{name: "a method with its receiver in parentheses", handler: "(c).Inc", want: `value (c)=c Inc "(c).Inc"`},
+		{name: "a call with the Ctx", handler: "c.Inc(lv)", want: `call c=c Inc "c.Inc" [lv=lv]`},
+		{name: "a call with another argument than a parameter", handler: `c.Inc(lv.WithID("x"))`, want: `call c=c Inc "c.Inc" [lv.WithID("x")]`},
+		{name: "a call with two arguments", handler: "c.Add(lv, c.Count + 5)", want: `call c=c Add "c.Add" [lv=lv, c.Count + 5]`},
+		{name: "a method of a field", handler: "c.Other.Inc", want: `value c.Other<c Inc "c.Other.Inc"`},
+		{name: "a method of a global variable", handler: "other.Inc", want: `value other Inc "other.Inc"`},
+		{name: "a method of the Ctx", handler: "lv.ID", want: `value lv=lv ID "lv.ID"`},
+		{name: "a field", handler: "c.Count", want: ""},
+		{name: "a field of a function type", handler: "c.OnClick", want: ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			defs, _, attr := handlerPage(t, state, c.handler)
+			checked := lookupExpression(t, defs, attr)
+			if got := methodText(checked.MethodValue, checked.MethodCall); got != c.want {
+				t.Fatalf("got the method %s, want %s", got, c.want)
+			}
+		})
+	}
+}
+
+func TestDefinitions_LookupExpression_MethodCallPlaces(t *testing.T) {
+	const state = "type Counter struct{ Count int }\n\nfunc (c *Counter) Add(lv bennu.Ctx, n int) { c.Count += n }\n"
+	defs, _, attr := handlerPage(t, state, "/* c */ c.Add(lv, c.Count + 5)")
+	call := lookupExpression(t, defs, attr).MethodCall
+	if call == nil || len(call.Args) != 2 {
+		t.Fatalf("got the call %+v, want a call with two arguments", call)
+	}
+	parts := []struct {
+		name   string
+		part   parser.Expression
+		text   string
+		offset uint32 // the part's column after the expression's own
+	}{
+		{name: "the method value", part: call.Method.Expr, text: "c.Add", offset: 8},
+		{name: "the receiver", part: call.Method.Receiver.Expr, text: "c", offset: 8},
+		{name: "the first argument", part: call.Args[0].Expr, text: "lv", offset: 14},
+		{name: "the second argument", part: call.Args[1].Expr, text: "c.Count + 5", offset: 18},
+	}
+	for _, p := range parts {
+		if p.part.Value != p.text || p.part.Range.From.Col != attr.Range.From.Col+p.offset {
+			t.Errorf("%s is %q at the column %d, want %q at the column %d", p.name, p.part.Value, p.part.Range.From.Col, p.text, attr.Range.From.Col+p.offset)
+		}
+	}
+}
+
+func TestDefinitions_LookupExpression_HandlerCallFunc(t *testing.T) {
+	defs, _, attr := handlerPage(t, "type Counter struct{ Count int }\n\nfunc (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }\n", "c.Inc(lv)")
+	decl := lookupExpression(t, defs, attr).Func
+	if decl == nil {
+		t.Fatal("a handler's call names no function")
+	}
+	if decl.Name != "Inc" || decl.Receiver == nil || decl.Receiver.Type.Fragment != "*Counter" || len(decl.Params) != 1 || decl.Params[0].Type.Fragment != "bennu.Ctx" {
+		t.Errorf("got the declaration %+v, want Inc of *Counter with one parameter bennu.Ctx", *decl)
+	}
+}
+
+// methodText writes a method value or call in the form of the cases above.
+func methodText(value *typecheck.MethodValue, call *typecheck.MethodCall) string {
+	form := "value"
+	if call != nil {
+		form, value = "call", &call.Method
+	}
+	if value == nil {
+		return ""
+	}
+	text := fmt.Sprintf("%s %s %s %q", form, receiverText(value.Receiver), value.Name(), value.Expr.Value)
+	if call == nil {
+		return text
+	}
+	args := make([]string, 0, len(call.Args))
+	for _, a := range call.Args {
+		args = append(args, argumentText(a))
+	}
+	return text + " [" + strings.Join(args, ", ") + "]"
+}
+
+func receiverText(r typecheck.Receiver) string {
+	for _, p := range []string{"lv", "c"} {
+		if r.IsParam(p) {
+			return r.Expr.Value + "=" + p
+		}
+		if r.IsFieldOf(p) {
+			return r.Expr.Value + "<" + p
+		}
+	}
+	return r.Expr.Value
+}
+
+func argumentText(a typecheck.Argument) string {
+	for _, p := range []string{"lv", "c"} {
+		if a.IsParam(p) {
+			return a.Expr.Value + "=" + p
+		}
+	}
+	return a.Expr.Value
 }
