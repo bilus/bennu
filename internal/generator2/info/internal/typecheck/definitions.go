@@ -23,6 +23,10 @@ type Expression struct {
 	// Func is the declaration of the function or method that the
 	// expression names, nil for any other expression.
 	Func *FunctionDecl
+	// MethodValue is set for an event attribute that is a method value.
+	MethodValue *MethodValue
+	// MethodCall is set for an event attribute that is a method call.
+	MethodCall *MethodCall
 }
 
 // Definitions holds the checked bodies of templates.
@@ -104,9 +108,10 @@ func (d *Declarations) checkDefinitions(pkg *packages.Package) (*packages.Packag
 		Fset:    pkg.Fset,
 		Syntax:  files,
 		TypesInfo: &types.Info{
-			Types: map[ast.Expr]types.TypeAndValue{},
-			Defs:  map[*ast.Ident]types.Object{},
-			Uses:  map[*ast.Ident]types.Object{},
+			Types:      map[ast.Expr]types.TypeAndValue{},
+			Defs:       map[*ast.Ident]types.Object{},
+			Uses:       map[*ast.Ident]types.Object{},
+			Selections: map[*ast.SelectorExpr]*types.Selection{},
 		},
 	}
 	conf := types.Config{
@@ -458,14 +463,21 @@ func (d *Definitions) addExpressions(pkg *packages.Package, declared declaringPa
 			typ = typeOf(pkg, checked.Type)
 		}
 		named := expr
-		// A template call names its callee in the function it calls.
-		if call, ok := expr.(*ast.CallExpr); ok && e.kind == elementExpression {
+		// A template call and a handler's call name the function they call.
+		if call, ok := expr.(*ast.CallExpr); ok && (e.kind == elementExpression || e.kind == handlerExpression) {
 			named = call.Fun
 		}
+		var value *MethodValue
+		var call *MethodCall
+		if e.kind == handlerExpression {
+			value, call = methodOf(pkg.TypesInfo, expr)
+		}
 		d.expressions[e.expr] = Expression{
-			Type:    typ,
-			Imports: collectImportsInNodes(pkg, expr),
-			Func:    declared.lookupNamed(pkg, named, templates),
+			Type:        typ,
+			Imports:     collectImportsInNodes(pkg, expr),
+			Func:        declared.lookupNamed(pkg, named, templates),
+			MethodValue: value,
+			MethodCall:  call,
 		}
 	}
 }
