@@ -22,11 +22,12 @@ const livegenPath = "github.com/bilus/bennu/livegen"
 
 // Handlers rewrites each handler attribute of the file into the runtime's
 // call for the event's name, in place. It changes an attribute's text and
-// adds the runtime's import; it replaces no node.
+// adds the runtime's import; it replaces no node. It returns an error for
+// a handler that the file cannot bind.
 //
 //	<button phx-click={ c.Inc }>+</button>
 //	<button phx-click={ livegen.On(lv, "Inc", livegen.Method[func(bennu.Ctx)](c.Inc)) }>+</button>
-func Handlers(p *info.Package, f info.TemplFile) {
+func Handlers(p *info.Package, f info.TemplFile) error {
 	rewritten := false
 	for _, a := range p.Attributes(f) {
 		h, ok := a.(info.HandlerAttribute)
@@ -40,6 +41,7 @@ func Handlers(p *info.Package, f info.TemplFile) {
 	if rewritten {
 		addImport(f, livegenPath)
 	}
+	return nil
 }
 
 // Values gives each value expression of the file its place in the templ

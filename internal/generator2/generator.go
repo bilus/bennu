@@ -143,7 +143,9 @@ func chooseFiles(cwd, dir string, all []source, paths []string) ([]source, error
 func write(sources []source) error {
 	var outs []emit.Output
 	for _, s := range sources {
-		rewrite.Handlers(s.pkg, s.file)
+		if err := rewrite.Handlers(s.pkg, s.file); err != nil {
+			return err
+		}
 		if err := rewrite.TemplateCalls(s.pkg, s.file); err != nil {
 			return err
 		}
