@@ -470,7 +470,7 @@ func (d *Definitions) addExpressions(pkg *packages.Package, declared declaringPa
 		var value *MethodValue
 		var call *MethodCall
 		if e.kind == handlerExpression {
-			value, call = methodOf(pkg.TypesInfo, expr)
+			value, call = methodOf(pkg.TypesInfo, *e.expr, expr)
 		}
 		d.expressions[e.expr] = Expression{
 			Type:        typ,

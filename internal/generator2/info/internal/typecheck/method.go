@@ -2,8 +2,13 @@ package typecheck
 
 import (
 	"go/ast"
+	goparser "go/parser"
+	"go/token"
 	"go/types"
 	"slices"
+	"strings"
+
+	parser "github.com/a-h/templ/parser/v2"
 )
 
 // MethodValue is a method selected on a receiver.
@@ -11,6 +16,7 @@ import (
 //	c.Other.Inc    receiver c.Other, method Inc
 type MethodValue struct {
 	Receiver Receiver
+	Expr     parser.Expression // its text and place in the templ file
 	method   *types.Func
 }
 
@@ -26,15 +32,17 @@ type MethodCall struct {
 //
 //	c, (c), c.Other, f()
 type Receiver struct {
-	root   *types.Var   // the variable at its root; nil for another root, such as f()
-	fields []*types.Var // the fields selected after the root
+	Expr   parser.Expression // its text and place in the templ file
+	root   *types.Var        // the variable at its root; nil for another root, such as f()
+	fields []*types.Var      // the fields selected after the root
 }
 
 // Argument is one argument of a call: any expression.
 //
 //	lv, a + 5
 type Argument struct {
-	variable *types.Var // the variable named by the expression alone; nil for any other
+	Expr     parser.Expression // its text and place in the templ file
+	variable *types.Var        // the variable named by the expression alone; nil for any other
 }
 
 // Name returns the method's name.
@@ -67,13 +75,46 @@ func (a Argument) IsParam(name string) bool {
 	return isParam(a.variable, name)
 }
 
+// excerpt cuts parts out of one templ expression by the nodes of its copy
+// in the check file.
+type excerpt struct {
+	expr  parser.Expression
+	start token.Pos // the place of the expression's first byte in the check file; NoPos for a text that Go cannot parse
+}
+
+// newExcerpt returns the excerpt of an expression with its checked node.
+// The node starts as far into the text as the text's own first node.
+// NOTE: emitExpression writes the expression's text unchanged.
+func newExcerpt(e parser.Expression, checked ast.Expr) excerpt {
+	written, err := goparser.ParseExpr(e.Value)
+	if err != nil {
+		return excerpt{expr: e, start: token.NoPos}
+	}
+	return excerpt{expr: e, start: checked.Pos() - (written.Pos() - 1)}
+}
+
+// of returns the text and place of one node of the checked expression. The
+// whole expression stands for a node outside it, and for every node of a
+// text that Go cannot parse.
+//
+//	c.Inc of c.Inc(lv)
+func (x excerpt) of(n ast.Node) parser.Expression {
+	from, to := int(n.Pos()-x.start), int(n.End()-x.start)
+	if x.start == token.NoPos || from < 0 || from > to || to > len(x.expr.Value) {
+		return x.expr
+	}
+	start := advance(x.expr.Range.From, x.expr.Value[:from])
+	end := advance(start, x.expr.Value[from:to])
+	return parser.Expression{Value: x.expr.Value[from:to], Range: parser.Range{From: start, To: end}}
+}
+
 // methodOf returns an event expression as a method value or as a method
 // call, and nil twice for any other expression, such as a field.
 //
 //	c.Inc        a method value
 //	c.Inc(lv)    a method call
 //	c.Count      neither
-func methodOf(info *types.Info, expr ast.Expr) (*MethodValue, *MethodCall) {
+func methodOf(info *types.Info, e parser.Expression, expr ast.Expr) (*MethodValue, *MethodCall) {
 	x := ast.Unparen(expr)
 	call, isCall := x.(*ast.CallExpr)
 	if isCall {
@@ -87,24 +128,26 @@ func methodOf(info *types.Info, expr ast.Expr) (*MethodValue, *MethodCall) {
 	if !ok {
 		return nil, nil
 	}
+	at := newExcerpt(e, expr)
 	if !isCall {
-		value := newMethodValue(info, sel, method)
+		value := newMethodValue(info, at, sel, method, e)
 		return &value, nil
 	}
-	called := newMethodCall(info, newMethodValue(info, sel, method), call.Args)
+	called := newMethodCall(info, at, newMethodValue(info, at, sel, method, at.of(call.Fun)), call.Args)
 	return nil, &called
 }
 
 // newMethodValue returns the method value of a selector with its method.
-func newMethodValue(info *types.Info, sel *ast.SelectorExpr, method *types.Func) MethodValue {
-	return MethodValue{Receiver: newReceiver(info, sel.X), method: method}
+// The text is the method value's own, at its place in the templ file.
+func newMethodValue(info *types.Info, at excerpt, sel *ast.SelectorExpr, method *types.Func, text parser.Expression) MethodValue {
+	return MethodValue{Receiver: newReceiver(info, at, sel.X), Expr: text, method: method}
 }
 
 // newMethodCall returns the call of a method value with those arguments.
-func newMethodCall(info *types.Info, value MethodValue, args []ast.Expr) MethodCall {
+func newMethodCall(info *types.Info, at excerpt, value MethodValue, args []ast.Expr) MethodCall {
 	call := MethodCall{Method: value, Args: make([]Argument, 0, len(args))}
 	for _, a := range args {
-		call.Args = append(call.Args, newArgument(info, a))
+		call.Args = append(call.Args, newArgument(info, at, a))
 	}
 	return call
 }
@@ -112,7 +155,7 @@ func newMethodCall(info *types.Info, value MethodValue, args []ast.Expr) MethodC
 // newReceiver returns the receiver written as x.
 //
 //	c.A.B    the root c, with the fields A and B
-func newReceiver(info *types.Info, x ast.Expr) Receiver {
+func newReceiver(info *types.Info, at excerpt, x ast.Expr) Receiver {
 	var fields []*types.Var
 	root := ast.Unparen(x)
 	for {
@@ -128,12 +171,12 @@ func newReceiver(info *types.Info, x ast.Expr) Receiver {
 		root = ast.Unparen(sel.X)
 	}
 	slices.Reverse(fields)
-	return Receiver{root: variableOf(info, root), fields: fields}
+	return Receiver{Expr: at.of(x), root: variableOf(info, root), fields: fields}
 }
 
 // newArgument returns the argument written as x.
-func newArgument(info *types.Info, x ast.Expr) Argument {
-	return Argument{variable: variableOf(info, ast.Unparen(x))}
+func newArgument(info *types.Info, at excerpt, x ast.Expr) Argument {
+	return Argument{Expr: at.of(x), variable: variableOf(info, ast.Unparen(x))}
 }
 
 // variableOf returns the variable named by an expression, and nil for any
@@ -150,4 +193,18 @@ func variableOf(info *types.Info, x ast.Expr) *types.Var {
 // isParam reports whether a variable is a function's parameter of that name.
 func isParam(v *types.Var, name string) bool {
 	return v != nil && v.Kind() == types.ParamVar && v.Name() == name
+}
+
+// advance returns the position after the text that starts at p.
+func advance(p parser.Position, text string) parser.Position {
+	p.Index += int64(len(text))
+	lines := strings.Count(text, "\n")
+	// The text is a part of one expression, far below the limits.
+	if lines == 0 {
+		p.Col += uint32(len(text)) //nolint:gosec // see above
+		return p
+	}
+	p.Line += uint32(lines)                                       //nolint:gosec // see above
+	p.Col = uint32(len(text) - strings.LastIndex(text, "\n") - 1) //nolint:gosec // see above
+	return p
 }
