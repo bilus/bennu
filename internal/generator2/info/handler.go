@@ -8,6 +8,7 @@ import (
 	parser "github.com/a-h/templ/parser/v2"
 
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
+	"github.com/bilus/bennu/internal/generator2/internal/generr"
 )
 
 // Ctx returns the template's Ctx parameter.
@@ -49,12 +50,76 @@ func methodDecl(defs *typecheck.Definitions, a *parser.ExpressionAttribute) *Fun
 	return &decl
 }
 
-// newHandlerAttribute describes an event binding of a live template. It
-// reports false for an expression that names no handler.
+// newHandlerAttribute describes an event binding of a live template: a
+// handler, or a rejected handler with the reason. It reports false for a
+// template whose Ctx has no name, and for an expression outside the type
+// check that has no form param.Method.
 //
-//	c.Inc, with the parameters lv bennu.Ctx and c *Counter
+//	c.Inc and c.Inc(lv), with the parameters lv bennu.Ctx and c *Counter
 func newHandlerAttribute(defs *typecheck.Definitions, a *parser.ExpressionAttribute, t Template) (Attribute, bool) {
-	return textHandlerAttribute(defs, a, t.decl.params)
+	ctx, ok := t.Ctx()
+	if !ok {
+		return nil, false
+	}
+	checked, ok := defs.LookupExpression(&a.Expression)
+	if !ok {
+		// TODO(bilus): Remove when the type check holds every template body.
+		return textHandlerAttribute(defs, a, t.decl.params)
+	}
+	method, call := checked.MethodValue, checked.MethodCall
+	if call != nil {
+		method = &call.Method
+	}
+	if err := handlerError(method, call, t, a.Expression); err != nil {
+		return RejectedHandlerAttribute{attributeNode: attributeNode{node: a}, err: err}, true
+	}
+	state, _ := t.State()
+	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: ctx, receiver: state, method: method.Name(), decl: methodDecl(defs, a)}, true
+}
+
+// handlerError returns the reason why a live template's event binding
+// names no handler, at the expression, and nil for a handler.
+//
+//	r.Inc in templ pair(lv bennu.Ctx, l *Left, r *Right)    r.Inc must have the state l as its receiver
+func handlerError(method *typecheck.MethodValue, call *typecheck.MethodCall, t Template, e parser.Expression) error {
+	name := e.Value
+	if method != nil {
+		name = method.Expr.Value
+	}
+	ctx, _ := t.Ctx()
+	state, hasState := t.State()
+	switch {
+	case !hasState:
+		return generr.NewSyntaxError(e.Range.From, "%s has no state: %s", t.decl.Name(), missingState(t))
+	case method == nil:
+		return generr.NewSyntaxError(e.Range.From, "%s is not a method", name)
+	case method.Receiver.IsFieldOf(state.Name()):
+		// TODO(bilus): Add support for a handler of a field of the state.
+		return generr.NewSyntaxError(e.Range.From, "handlers on fields of the state are not supported")
+	case !method.Receiver.IsParam(state.Name()):
+		return generr.NewSyntaxError(e.Range.From, "%s must have the state %s as its receiver", name, state.Name())
+	case call != nil && (len(call.Args) == 0 || !call.Args[0].IsParam(ctx.Name())):
+		return generr.NewSyntaxError(e.Range.From, "the first argument of %s must be %s", name, ctx.Name())
+	case call != nil && len(call.Args) > 1:
+		// TODO(bilus): Add support for a handler's arguments after the Ctx.
+		return generr.NewSyntaxError(e.Range.From, "handler arguments after the Ctx are not supported")
+	}
+	return nil
+}
+
+// missingState returns the reason why a live template with a named Ctx has
+// no state.
+//
+//	templ page(lv bennu.Ctx, n int)    n, its parameter after the Ctx, is no pointer
+func missingState(t Template) string {
+	if len(t.decl.params) < 2 {
+		return "no parameter follows the Ctx"
+	}
+	after := t.decl.params[1]
+	if !isName(after.name) {
+		return "its parameter after the Ctx has no name"
+	}
+	return after.name + ", its parameter after the Ctx, is no pointer"
 }
 
 // textHandlerAttribute describes an event binding written as a method of

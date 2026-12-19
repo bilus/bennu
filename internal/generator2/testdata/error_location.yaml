@@ -108,22 +108,6 @@
     - page_templ.go
     - page_live.go
 
-- name: a field in place of a handler's method
-  state: |
-    type Counter struct{ Count int }
-  templ: |
-    import "github.com/bilus/bennu"
-
-    templ page(lv bennu.Ctx, c *Counter) {
-      <button phx-click={ c.Count }>+</button>
-    }
-  files:
-    main.go: |
-      package main
-
-      func main() {}
-  build_error: "page.templ:6:23: cannot use c.Count (variable of type int) as func(bennu.Ctx) value in argument to livegen.Method[func(bennu.Ctx)]"
-
 - name: a handler with a result that is no error
   state: |
     import "github.com/bilus/bennu"

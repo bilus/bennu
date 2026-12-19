@@ -205,7 +205,6 @@
       in: "#count"
 
 - name: a click on a method with its receiver in parentheses
-  skip: a handler is recognized by its text
   state: |
     import "github.com/bilus/bennu"
 
@@ -226,7 +225,6 @@
       in: "#count"
 
 - name: a handler that is a field of the state
-  skip: a handler is recognized by its text
   state: |
     type Counter struct{ Count int }
   templ: |
@@ -241,7 +239,6 @@
     - page_live.go
 
 - name: a handler that is a field of a function type
-  skip: a handler is recognized by its text
   state: |
     import "github.com/bilus/bennu"
 
@@ -258,7 +255,6 @@
     - page_live.go
 
 - name: a handler that is a method of a global variable
-  skip: a handler is recognized by its text
   state: |
     import "github.com/bilus/bennu"
 
@@ -279,7 +275,6 @@
     - page_live.go
 
 - name: a handler that is a method of the Ctx
-  skip: a handler is recognized by its text
   state: |
     type Counter struct{ Count int }
   templ: |
@@ -294,7 +289,6 @@
     - page_live.go
 
 - name: a handler that is a method of a parameter other than the state parameter
-  skip: a handler is recognized by its text
   state: |
     import "github.com/bilus/bennu"
 
@@ -318,7 +312,6 @@
     - page_live.go
 
 - name: a call of a handler whose first argument is not the template's Ctx
-  skip: a handler is recognized by its text
   state: |
     import "github.com/bilus/bennu"
 
@@ -337,7 +330,6 @@
     - page_live.go
 
 - name: a handler of a template whose parameter after the Ctx is no pointer
-  skip: a handler is recognized by its text
   state: |
     import "github.com/bilus/bennu"
 
@@ -356,7 +348,6 @@
     - page_live.go
 
 - name: a handler of a template with the Ctx alone
-  skip: a handler is recognized by its text
   state: |
     import "github.com/bilus/bennu"
 
@@ -377,7 +368,6 @@
     - page_live.go
 
 - name: a handler of a template whose parameter after the Ctx has no name
-  skip: a handler is recognized by its text
   state: |
     import "github.com/bilus/bennu"
 

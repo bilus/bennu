@@ -56,7 +56,7 @@ func findExpressionAttribute(nodes []parser.Node) *parser.ExpressionAttribute {
 func TestHandlerAttribute(t *testing.T) {
 	const (
 		head  = "package page\n\nimport \"github.com/bilus/bennu\"\n\n"
-		state = head + "type Counter struct{ Count int }\n\nfunc (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }\n\nfunc (c *Counter) Label() string { return \"inc\" }\n\nvar other = &Counter{}\n"
+		state = head + "type Counter struct{ Count int }\n\nfunc (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }\n"
 	)
 	cases := []struct {
 		name     string
@@ -87,18 +87,6 @@ func TestHandlerAttribute(t *testing.T) {
 		{
 			name:  "an attribute that is no phx- attribute",
 			templ: "templ page(lv bennu.Ctx, c *Counter) {\n\t<button title={ c.Inc }>+</button>\n}\n",
-		},
-		{
-			name:  "a name that is no parameter of the template",
-			templ: "templ page(lv bennu.Ctx, c *Counter) {\n\t<button phx-click={ other.Inc }>+</button>\n}\n",
-		},
-		{
-			name:  "a method of the Ctx itself",
-			templ: "templ page(lv bennu.Ctx, c *Counter) {\n\t<button phx-click={ lv.ID }>+</button>\n}\n",
-		},
-		{
-			name:  "a call in place of a method",
-			templ: "templ page(lv bennu.Ctx, c *Counter) {\n\t<button phx-click={ c.Label() }>+</button>\n}\n",
 		},
 		{
 			name:  "a plain template",
@@ -210,13 +198,6 @@ func TestHandlerAttribute_Decl(t *testing.T) {
 			ok:       true,
 			receiver: "s *step",
 			params:   []string{"lv bennu.Ctx"},
-		},
-		{
-			name:     "a field of a function type",
-			state:    "type Counter struct{ Inc func(bennu.Ctx) }\n",
-			ok:       false,
-			receiver: "",
-			params:   nil,
 		},
 	}
 	for _, c := range cases {
