@@ -182,3 +182,245 @@
   absent:
     - page_templ.go
     - page_live.go
+
+- name: a click on a call of the state's method with the Ctx
+  skip: the rewrite passes a handler's whole call to livegen.Method
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <p id="count">{ c.Count }</p>
+      <button id="inc" phx-click={ c.Inc(lv) }>+</button>
+    }
+  new: "&Counter{}"
+  steps:
+    - click: "#inc"
+    - want: "1"
+      in: "#count"
+
+- name: a click on a method with its receiver in parentheses
+  skip: a handler is recognized by its text
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <p id="count">{ c.Count }</p>
+      <button id="inc" phx-click={ (c).Inc }>+</button>
+    }
+  new: "&Counter{}"
+  steps:
+    - click: "#inc"
+    - want: "1"
+      in: "#count"
+
+- name: a handler that is a field of the state
+  skip: a handler is recognized by its text
+  state: |
+    type Counter struct{ Count int }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <button phx-click={ c.Count }>+</button>
+    }
+  error: "page.templ:6:23: c.Count is not a method"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a handler that is a field of a function type
+  skip: a handler is recognized by its text
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ OnClick func(bennu.Ctx) }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <button phx-click={ c.OnClick }>+</button>
+    }
+  error: "page.templ:6:23: c.OnClick is not a method"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a handler that is a method of a global variable
+  skip: a handler is recognized by its text
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }
+
+    var other = &Counter{}
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <button phx-click={ other.Inc }>+</button>
+    }
+  error: "page.templ:6:23: other.Inc must have the state c as its receiver"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a handler that is a method of the Ctx
+  skip: a handler is recognized by its text
+  state: |
+    type Counter struct{ Count int }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <button phx-click={ lv.ID }>+</button>
+    }
+  error: "page.templ:6:23: lv.ID must have the state c as its receiver"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a handler that is a method of a parameter other than the state parameter
+  skip: a handler is recognized by its text
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Left struct{ Count int }
+
+    func (l *Left) Inc(lv bennu.Ctx) { l.Count++ }
+
+    type Right struct{ Count int }
+
+    func (r *Right) Inc(lv bennu.Ctx) { r.Count++ }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ pair(lv bennu.Ctx, l *Left, r *Right) {
+      <button phx-click={ l.Inc }>l</button>
+      <button phx-click={ r.Inc }>r</button>
+    }
+  error: "page.templ:7:23: r.Inc must have the state l as its receiver"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a call of a handler whose first argument is not the template's Ctx
+  skip: a handler is recognized by its text
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <button phx-click={ c.Inc(lv.WithID("x")) }>+</button>
+    }
+  error: "page.templ:6:23: the first argument of c.Inc must be lv"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a handler of a template whose parameter after the Ctx is no pointer
+  skip: a handler is recognized by its text
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, n int, c *Counter) {
+      <button phx-click={ c.Inc }>+</button>
+    }
+  error: "page.templ:6:23: page has no state: n, its parameter after the Ctx, is no pointer"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a handler of a template with the Ctx alone
+  skip: a handler is recognized by its text
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }
+
+    var other = &Counter{}
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx) {
+      <button phx-click={ other.Inc }>+</button>
+    }
+  error: "page.templ:6:23: page has no state: no parameter follows the Ctx"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a handler of a template whose parameter after the Ctx has no name
+  skip: a handler is recognized by its text
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, _ *Counter, c *Counter) {
+      <button phx-click={ c.Inc }>+</button>
+    }
+  error: "page.templ:6:23: page has no state: its parameter after the Ctx has no name"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a click on the state's method beside a parameter without a handler
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ labeled(lv bennu.Ctx, c *Counter, label string) {
+      <p id="count">{ c.Count }</p>
+      <button id="inc" phx-click={ c.Inc }>{ label }</button>
+    }
+  files:
+    page.go: |
+      package main
+
+      import (
+      	"github.com/bilus/bennu"
+      	"github.com/bilus/bennu/livegen"
+      )
+
+      func pageTree(lv bennu.Ctx, c *Counter) (*livegen.Tree, error) { return labeledTree(lv, c, "+") }
+  new: "&Counter{}"
+  steps:
+    - click: "#inc"
+    - want: "1"
+      in: "#count"
