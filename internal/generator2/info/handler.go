@@ -49,31 +49,36 @@ func methodDecl(defs *typecheck.Definitions, a *parser.ExpressionAttribute) *Fun
 	return &decl
 }
 
-// newHandlerAttribute describes an event binding written as a method of one
-// of a live template's parameters after the Ctx. It reports false for an
-// expression of any other form, and for a template whose Ctx has no name.
+// newHandlerAttribute describes an event binding of a live template. It
+// reports false for an expression that names no handler.
 //
 //	c.Inc, with the parameters lv bennu.Ctx and c *Counter
-func newHandlerAttribute(defs *typecheck.Definitions, a *parser.ExpressionAttribute, params []Param) (HandlerAttribute, bool) {
+func newHandlerAttribute(defs *typecheck.Definitions, a *parser.ExpressionAttribute, t Template) (Attribute, bool) {
+	return textHandlerAttribute(defs, a, t.decl.params)
+}
+
+// textHandlerAttribute describes an event binding written as a method of
+// one of a live template's parameters after the Ctx, read from its text.
+// It reports false for an expression of any other form, and for a
+// template whose Ctx has no name.
+//
+//	c.Inc, with the parameters lv bennu.Ctx and c *Counter
+func textHandlerAttribute(defs *typecheck.Definitions, a *parser.ExpressionAttribute, params []Param) (Attribute, bool) {
 	parsed, err := goparser.ParseExpr(a.Expression.Value)
 	if err != nil {
-		return zeroHandlerAttribute, false
+		return nil, false
 	}
 	sel, ok := parsed.(*ast.SelectorExpr)
 	if !ok {
-		return zeroHandlerAttribute, false
+		return nil, false
 	}
 	name, ok := sel.X.(*ast.Ident)
 	if !ok || len(params) == 0 || params[0].name == "" {
-		return zeroHandlerAttribute, false
+		return nil, false
 	}
 	i := slices.IndexFunc(params[1:], func(p Param) bool { return p.name == name.Name })
 	if i < 0 {
-		return zeroHandlerAttribute, false
+		return nil, false
 	}
 	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: params[0], receiver: params[1:][i], method: sel.Sel.Name, decl: methodDecl(defs, a)}, true
 }
-
-// zeroHandlerAttribute is the result beside false: the attribute names no
-// handler.
-var zeroHandlerAttribute HandlerAttribute

@@ -114,9 +114,9 @@ func collectAttributes(files []TemplFile, decls *typecheck.Declarations, defs *t
 			if !ok {
 				continue
 			}
-			params := liveParams(decls, node)
+			t, live := liveTemplate(decls, node)
 			for _, written := range typecheck.ExpressionAttributes(node.Children) {
-				a := newAttribute(defs, written, params)
+				a := newAttribute(defs, written, t, live)
 				found.byAttribute[written.Node] = a
 				if h, ok := a.(HandlerAttribute); ok {
 					found.handlers[node] = append(found.handlers[node], h)
@@ -127,35 +127,34 @@ func collectAttributes(files []TemplFile, decls *typecheck.Declarations, defs *t
 	return found
 }
 
-// liveParams returns the parameters of a live template, and nil for a plain
-// template or one without a checked declaration.
-func liveParams(decls *typecheck.Declarations, node *parser.HTMLTemplate) []Param {
+// liveTemplate returns a live template, and false for a plain template or
+// one without a checked declaration.
+func liveTemplate(decls *typecheck.Declarations, node *parser.HTMLTemplate) (Template, bool) {
 	decl, ok := decls.LookupFunctionDecl(node)
 	if !ok {
-		return nil
+		return zeroTemplate, false
 	}
 	templ, ok := newTemplDecl(decl)
 	if !ok {
-		return nil
+		return zeroTemplate, false
 	}
 	t := newTemplate(templ)
-	if !t.IsLive() {
-		return nil
-	}
-	return t.decl.params
+	return t, t.IsLive()
 }
 
-// newAttribute describes an attribute of a template with the given
-// parameters of a live template. An event binding is a handler only when
-// it names a member of one of those parameters; it holds a value
-// otherwise, such as phx-click={ c.Label() }.
-func newAttribute(defs *typecheck.Definitions, written typecheck.ExpressionAttribute, liveParams []Param) Attribute {
+// newAttribute describes an attribute of a template, which may be live. An
+// event binding of a live template is a handler when it names one; it
+// holds a value otherwise, and always in a plain template.
+func newAttribute(defs *typecheck.Definitions, written typecheck.ExpressionAttribute, t Template, live bool) Attribute {
 	a := written.Node
 	// ParseDeclarations has reported a name that bennu refuses.
 	kind, _ := typecheck.KindOfAttribute(written.Element, a)
 	switch kind {
 	case typecheck.EventAttribute:
-		if h, ok := newHandlerAttribute(defs, a, liveParams); ok {
+		if !live {
+			break
+		}
+		if h, ok := newHandlerAttribute(defs, a, t); ok {
 			return h
 		}
 		return ValueAttribute{attributeNode: attributeNode{node: a}, expr: checkedExpression(defs, a)}
