@@ -102,6 +102,8 @@ func newAttributeSlot(p *info.Package, a *parser.ExpressionAttribute) (slot, err
 	switch found := found.(type) {
 	case info.HandlerAttribute:
 		return handlerSlot{expr: &a.Expression}, nil
+	case info.RejectedHandlerAttribute:
+		return nil, found.Err()
 	case info.ValueAttribute:
 		return valueSlot{expr: &a.Expression, info: found.Expression()}, nil
 	case info.URLAttribute:

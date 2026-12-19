@@ -30,6 +30,15 @@ type HandlerAttribute struct {
 	decl     *FunctionDecl[Func] // nil when the expression names no declared method
 }
 
+// RejectedHandlerAttribute is an event binding that names no method of the
+// state.
+//
+//	<button phx-click={ c.Count }>
+type RejectedHandlerAttribute struct {
+	attributeNode
+	err error
+}
+
 // ValueAttribute holds a value that templ writes as escaped text.
 //
 //	<p title={ c.Title }>
@@ -67,6 +76,12 @@ type ScriptAttribute struct {
 	attributeNode
 }
 
+// Err returns the reason why the binding names no handler, at its place in
+// the templ file.
+func (a RejectedHandlerAttribute) Err() error {
+	return a.err
+}
+
 // Expression returns the checked expression of the value.
 func (a ValueAttribute) Expression() Expression {
 	return a.expr
@@ -77,12 +92,13 @@ func (a URLAttribute) Expression() Expression {
 	return a.expr
 }
 
-func (HandlerAttribute) isAttribute() {}
-func (ValueAttribute) isAttribute()   {}
-func (URLAttribute) isAttribute()     {}
-func (ClassAttribute) isAttribute()   {}
-func (StyleAttribute) isAttribute()   {}
-func (ScriptAttribute) isAttribute()  {}
+func (HandlerAttribute) isAttribute()         {}
+func (RejectedHandlerAttribute) isAttribute() {}
+func (ValueAttribute) isAttribute()           {}
+func (URLAttribute) isAttribute()             {}
+func (ClassAttribute) isAttribute()           {}
+func (StyleAttribute) isAttribute()           {}
+func (ScriptAttribute) isAttribute()          {}
 
 // attributeNode gives each attribute type its node in the templ file.
 type attributeNode struct {

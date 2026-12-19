@@ -28,6 +28,11 @@ const livegenPath = "github.com/bilus/bennu/livegen"
 //	<button phx-click={ c.Inc }>+</button>
 //	<button phx-click={ livegen.On(lv, "Inc", livegen.Method[func(bennu.Ctx)](c.Inc)) }>+</button>
 func Handlers(p *info.Package, f info.TemplFile) error {
+	for _, a := range p.Attributes(f) {
+		if r, ok := a.(info.RejectedHandlerAttribute); ok {
+			return generr.WrapTemplateError(f.Path(), r.Err())
+		}
+	}
 	rewritten := false
 	for _, a := range p.Attributes(f) {
 		h, ok := a.(info.HandlerAttribute)
