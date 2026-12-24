@@ -22,8 +22,8 @@ const livegenPath = "github.com/bilus/bennu/livegen"
 
 // Handlers rewrites each handler attribute of the file into the runtime's
 // call for the event's name, in place. It changes an attribute's text and
-// adds the runtime's import; it replaces no node. It returns an error for
-// a handler that the file cannot bind.
+// adds the runtime's import; it replaces no node. It returns the first
+// rejected handler's error.
 //
 //	<button phx-click={ c.Inc }>+</button>
 //	<button phx-click={ livegen.On(lv, "Inc", livegen.Method[func(bennu.Ctx)](c.Inc)) }>+</button>

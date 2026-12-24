@@ -26,8 +26,7 @@ func (a HandlerAttribute) Method() string {
 	return a.method
 }
 
-// MethodValue returns the handling method as a method value at its place in
-// the templ file.
+// MethodValue returns the method value with its position in the templ file.
 //
 //	c.Inc(lv)    c.Inc
 func (a HandlerAttribute) MethodValue() parser.Expression {

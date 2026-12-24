@@ -31,8 +31,7 @@ type HandlerAttribute struct {
 	value    parser.Expression   // the method value, c.Inc of c.Inc(lv)
 }
 
-// RejectedHandlerAttribute is an event binding that names no method of the
-// state.
+// RejectedHandlerAttribute is an invalid event binding of a live template.
 //
 //	<button phx-click={ c.Count }>
 type RejectedHandlerAttribute struct {
@@ -77,8 +76,7 @@ type ScriptAttribute struct {
 	attributeNode
 }
 
-// Err returns the reason why the binding names no handler, at its place in
-// the templ file.
+// Err returns the reason for the rejection, with the binding's position.
 func (a RejectedHandlerAttribute) Err() error {
 	return a.err
 }
