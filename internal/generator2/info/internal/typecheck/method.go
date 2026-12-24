@@ -30,7 +30,7 @@ type MethodCall struct {
 
 // Receiver is a method value's receiver: any expression.
 //
-//	c, (c), c.Other, f()
+//	c, (*c), c.Other, f()
 type Receiver struct {
 	Expr   parser.Expression // its text and place in the templ file
 	root   *types.Var        // the variable at its root; nil for another root, such as f()
@@ -55,7 +55,7 @@ func (m MethodValue) Name() string {
 
 // IsParam reports whether the receiver is the parameter of that name.
 //
-//	c, (c)    true for c
+//	c, (c), (*c)    true for c
 func (r Receiver) IsParam(name string) bool {
 	return len(r.fields) == 0 && isParam(r.root, name)
 }
@@ -157,7 +157,7 @@ func newMethodCall(info *types.Info, at excerpt, value MethodValue, args []ast.E
 //	c.A.B    the root c, with the fields A and B
 func newReceiver(info *types.Info, at excerpt, x ast.Expr) Receiver {
 	var fields []*types.Var
-	root := ast.Unparen(x)
+	root := pointee(x)
 	for {
 		sel, ok := root.(*ast.SelectorExpr)
 		if !ok || info.Selections[sel] == nil || info.Selections[sel].Kind() != types.FieldVal {
@@ -168,7 +168,7 @@ func newReceiver(info *types.Info, at excerpt, x ast.Expr) Receiver {
 			break
 		}
 		fields = append(fields, field)
-		root = ast.Unparen(sel.X)
+		root = pointee(sel.X)
 	}
 	slices.Reverse(fields)
 	return Receiver{Expr: at.of(x), root: variableOf(info, root), fields: fields}
@@ -177,6 +177,27 @@ func newReceiver(info *types.Info, at excerpt, x ast.Expr) Receiver {
 // newArgument returns the argument written as x.
 func newArgument(info *types.Info, at excerpt, x ast.Expr) Argument {
 	return Argument{Expr: at.of(x), variable: variableOf(info, ast.Unparen(x))}
+}
+
+// pointee removes the parentheses, * and & around an expression.
+//
+//	(*c)    c
+func pointee(x ast.Expr) ast.Expr {
+	for {
+		switch outer := x.(type) {
+		case *ast.ParenExpr:
+			x = outer.X
+		case *ast.StarExpr:
+			x = outer.X
+		case *ast.UnaryExpr:
+			if outer.Op != token.AND {
+				return x
+			}
+			x = outer.X
+		default:
+			return x
+		}
+	}
 }
 
 // variableOf returns the variable named by an expression, and nil for any

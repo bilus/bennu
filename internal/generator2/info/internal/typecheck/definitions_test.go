@@ -141,6 +141,7 @@ func TestDefinitions_LookupExpression_Method(t *testing.T) {
 	}{
 		{name: "a method of the state", handler: "c.Inc", want: `value c=c Inc "c.Inc"`},
 		{name: "a method with its receiver in parentheses", handler: "(c).Inc", want: `value (c)=c Inc "(c).Inc"`},
+		{name: "a method of the dereferenced state", handler: "(*c).Inc", want: `value (*c)=c Inc "(*c).Inc"`},
 		{name: "a call with the Ctx", handler: "c.Inc(lv)", want: `call c=c Inc "c.Inc" [lv=lv]`},
 		{name: "a call with another argument than a parameter", handler: `c.Inc(lv.WithID("x"))`, want: `call c=c Inc "c.Inc" [lv.WithID("x")]`},
 		{name: "a call with two arguments", handler: "c.Add(lv, c.Count + 5)", want: `call c=c Add "c.Add" [lv=lv, c.Count + 5]`},
