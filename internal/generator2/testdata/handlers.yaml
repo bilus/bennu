@@ -328,6 +328,24 @@
     - page_templ.go
     - page_live.go
 
+- name: a handler of a template whose Ctx has no name
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(_ bennu.Ctx, c *Counter) {
+      <button phx-click={ c.Inc }>+</button>
+    }
+  error: "page.templ:6:23: c.Inc needs the Ctx of page, which has no name"
+  absent:
+    - page_templ.go
+    - page_live.go
+
 - name: a handler of a template whose parameter after the Ctx is no pointer
   state: |
     import "github.com/bilus/bennu"

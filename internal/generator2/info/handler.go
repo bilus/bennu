@@ -59,18 +59,17 @@ func methodDecl(defs *typecheck.Definitions, a *parser.ExpressionAttribute) *Fun
 }
 
 // newHandlerAttribute describes an event binding of a live template: a
-// handler, or a rejected handler with the reason. It reports false for a
-// template whose Ctx has no name, and for an expression outside the type
-// check that has no form param.Method.
+// handler, or a rejected handler with the reason. It reports false for an
+// expression outside the type check that has no form param.Method.
 //
 //	c.Inc and c.Inc(lv), with the parameters lv bennu.Ctx and c *Counter
 func newHandlerAttribute(defs *typecheck.Definitions, a *parser.ExpressionAttribute, t Template) (Attribute, bool) {
-	ctx, ok := t.Ctx()
-	if !ok {
-		return nil, false
-	}
+	ctx, named := t.Ctx()
 	checked, ok := defs.LookupExpression(&a.Expression)
 	if !ok {
+		if !named {
+			return nil, false
+		}
 		// TODO(bilus): Remove when the type check holds every template body.
 		return textHandlerAttribute(defs, a, t.decl.params)
 	}
@@ -94,9 +93,11 @@ func handlerError(method *typecheck.MethodValue, call *typecheck.MethodCall, t T
 	if method != nil {
 		name = method.Expr.Value
 	}
-	ctx, _ := t.Ctx()
+	ctx, named := t.Ctx()
 	state, hasState := t.State()
 	switch {
+	case !named:
+		return generr.NewSyntaxError(e.Range.From, "%s needs the Ctx of %s, which has no name", name, t.decl.Name())
 	case !hasState:
 		return generr.NewSyntaxError(e.Range.From, "%s has no state: %s", t.decl.Name(), missingState(t))
 	case method == nil:
