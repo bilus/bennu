@@ -12,7 +12,7 @@ import (
 // R is any for a handler that returns an error alone.
 func Call[A, R any](lv livectx.Ctx, key, method string, args []any) (R, error) {
 	var reply R
-	v, err := livectx.Call(lv, addressOf[A](key), method, args)
+	v, err := livectx.Call(lv, addressOf[A](key), actorsys.Message{Name: method, Args: args})
 	if err != nil || v == nil {
 		return reply, err //nolint:wrapcheck // the actor system names the call
 	}
@@ -25,7 +25,7 @@ func Call[A, R any](lv livectx.Ctx, key, method string, args []any) (R, error) {
 
 // Send queues the named handler of the actor of type A at key and returns before it runs.
 func Send[A any](lv livectx.Ctx, key, method string, args []any) error {
-	return livectx.Send(lv, addressOf[A](key), method, args) //nolint:wrapcheck // the actor system names the call
+	return livectx.Send(lv, addressOf[A](key), actorsys.Message{Name: method, Args: args}) //nolint:wrapcheck // the actor system names the call
 }
 
 // addressOf returns the address of the actor of type A at key.

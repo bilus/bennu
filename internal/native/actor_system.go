@@ -49,8 +49,8 @@ func (s *ActorSystem) Register(spec actor.Spec) error {
 // It starts the actor at the first call for its address.
 // It returns the error of ctx when ctx ends before the actor's start or the handler's result.
 // After an error of ctx the handler may still run.
-func (s *ActorSystem) Call(ctx context.Context, to actorsys.ActorAddress, method string, args []any) (any, error) {
-	spec, _, err := s.handlerAt(to, method)
+func (s *ActorSystem) Call(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) (any, error) {
+	spec, _, err := s.handlerAt(to, m.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -58,43 +58,43 @@ func (s *ActorSystem) Call(ctx context.Context, to actorsys.ActorAddress, method
 	if err != nil {
 		return nil, err
 	}
-	req := request{method: method, args: args, reply: make(chan result, 1)}
+	req := request{Message: m, reply: make(chan result, 1)}
 	select {
 	case p.inbox <- req:
 	case <-ctx.Done():
-		return nil, fmt.Errorf("native: call %s on %s/%s: %w", method, to.Spec, to.Key, ctx.Err())
+		return nil, fmt.Errorf("native: call %s on %s/%s: %w", m.Name, to.Spec, to.Key, ctx.Err())
 	}
 	select {
 	case res := <-req.reply:
 		if res.err != nil {
-			return nil, fmt.Errorf("native: call %s on %s/%s: %w", method, to.Spec, to.Key, res.err)
+			return nil, fmt.Errorf("native: call %s on %s/%s: %w", m.Name, to.Spec, to.Key, res.err)
 		}
 		return res.value, nil
 	case <-ctx.Done():
-		return nil, fmt.Errorf("native: call %s on %s/%s: %w", method, to.Spec, to.Key, ctx.Err())
+		return nil, fmt.Errorf("native: call %s on %s/%s: %w", m.Name, to.Spec, to.Key, ctx.Err())
 	}
 }
 
 // Send queues the named handler on the actor at to and returns before the handler runs.
 // It refuses a handler with a result, whose caller must use Call.
 // It waits for room in a full inbox until ctx ends.
-func (s *ActorSystem) Send(ctx context.Context, to actorsys.ActorAddress, method string, args []any) error {
-	spec, mode, err := s.handlerAt(to, method)
+func (s *ActorSystem) Send(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) error {
+	spec, mode, err := s.handlerAt(to, m.Name)
 	if err != nil {
 		return err
 	}
 	if mode != actor.DispatchSend {
-		return fmt.Errorf("native: send %s to %s/%s: the handler returns a result, so its caller must use Call", method, to.Spec, to.Key)
+		return fmt.Errorf("native: send %s to %s/%s: the handler returns a result, so its caller must use Call", m.Name, to.Spec, to.Key)
 	}
 	p, err := s.started(ctx, to, spec)
 	if err != nil {
 		return err
 	}
 	select {
-	case p.inbox <- request{method: method, args: args, reply: nil}:
+	case p.inbox <- request{Message: m, reply: nil}:
 		return nil
 	case <-ctx.Done():
-		return fmt.Errorf("native: send %s to %s/%s: %w", method, to.Spec, to.Key, ctx.Err())
+		return fmt.Errorf("native: send %s to %s/%s: %w", m.Name, to.Spec, to.Key, ctx.Err())
 	}
 }
 
@@ -110,9 +110,9 @@ type process struct {
 
 // request is one call waiting for its actor.
 type request struct {
-	method string
-	args   []any
-	reply  chan result // nil for a send; buffered, so the actor never waits for a caller that left
+	actorsys.Message
+
+	reply chan result // nil for a send; buffered, so the actor never waits for a caller that left
 }
 
 // result is a handler's reply and error.
@@ -186,14 +186,14 @@ func (s *ActorSystem) run(p *process, spec actor.Spec, to actorsys.ActorAddress)
 		var res result
 		// A panic becomes the error of its own call; the actor goes on.
 		res.err = safe.Run(func() (err error) {
-			res.value, err = dispatch(lv, req.method, req.args)
+			res.value, err = dispatch(lv, req.Message)
 			return err
 		})
 		switch {
 		case req.reply != nil:
 			req.reply <- res
 		case res.err != nil:
-			log.Printf("native: send %s to %s/%s: %v", req.method, to.Spec, to.Key, res.err)
+			log.Printf("native: send %s to %s/%s: %v", req.Name, to.Spec, to.Key, res.err)
 		}
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+
+	"github.com/bilus/bennu/internal/actorsys"
 )
 
 // Spec describes the configuration of an actor.
@@ -16,7 +18,7 @@ type Spec struct {
 
 // DispatchFn runs the named handler of one started actor.
 // It returns the handler's reply, nil without one, and the handler's error unchanged.
-type DispatchFn func(lv any, method string, args []any) (any, error)
+type DispatchFn func(lv any, m actorsys.Message) (any, error)
 
 // DispatchMode says how a caller reaches a handler.
 type DispatchMode int
@@ -67,18 +69,18 @@ func NewSpec[T, C any](factory func(lv C, key string) (*T, error)) (Spec, error)
 		}
 		any(a).(keyed).setKey(key) //nolint:forcetypeassert // NewSpec has checked T
 		self := reflect.ValueOf(a)
-		return func(lv any, method string, args []any) (any, error) {
+		return func(lv any, m actorsys.Message) (any, error) {
 			c, ok := lv.(C)
 			if !ok {
 				return nil, contextError[C](name, lv)
 			}
-			h, ok := handlers[method]
+			h, ok := handlers[m.Name]
 			if !ok {
-				return nil, fmt.Errorf("actor spec %s: no handler %s", name, method)
+				return nil, fmt.Errorf("actor spec %s: no handler %s", name, m.Name)
 			}
-			in, err := h.values(args)
+			in, err := h.values(m.Args)
 			if err != nil {
-				return nil, fmt.Errorf("actor spec %s: handler %s %w", name, method, err)
+				return nil, fmt.Errorf("actor spec %s: handler %s %w", name, m.Name, err)
 			}
 			return h.call(self, reflect.ValueOf(&c).Elem(), in)
 		}, nil
