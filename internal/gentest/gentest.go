@@ -94,9 +94,12 @@ func RunFile(t *testing.T, generate Generator, path string) {
 // WriteModule writes the files into a new Go module of the name, which
 // depends on this checkout of bennu, and returns the module's directory.
 // Files must not include go.mod or go.sum: the kit writes both, with the
-// requirements of its own testdata.
+// requirements of its own testdata. It skips the test in short mode.
 func WriteModule(t *testing.T, module string, files map[string]string) string {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("writes a module that the go command loads")
+	}
 	gomod := fmt.Sprintf("module %s\n\ngo 1.27\n\nreplace github.com/bilus/bennu => %s\n\n%s", module, root(t), requires)
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {

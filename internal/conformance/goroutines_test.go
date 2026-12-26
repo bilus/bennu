@@ -13,6 +13,9 @@ import (
 
 // TestEveryGoroutineStartsThroughSafe rejects go statements outside safe in non-test files.
 func TestEveryGoroutineStartsThroughSafe(t *testing.T) {
+	if testing.Short() {
+		t.Skip("loads every package of the module")
+	}
 	pkgs, err := packages.Load(&packages.Config{Mode: packages.NeedName | packages.NeedFiles, Dir: "../.."}, "./...")
 	if err != nil {
 		t.Fatal(err)
