@@ -31,7 +31,7 @@ type MethodDecl struct {
 	Imports []ImportReference
 }
 
-// FindActors returns the actors that the package in an absolute directory declares, in source order.
+// FindActors returns the actors that the packages under an absolute directory declare, in source order.
 // It reports syntax errors alone, so a name that is undefined before generation hides no actor.
 func FindActors(dir string) ([]ActorDecl, error) {
 	if !filepath.IsAbs(dir) {
@@ -42,7 +42,7 @@ func FindActors(dir string) ([]ActorDecl, error) {
 			packages.NeedDeps | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedTypesSizes,
 		Dir: dir,
 	}
-	pkgs, err := packages.Load(cfg, ".")
+	pkgs, err := packages.Load(cfg, "./...")
 	if err != nil {
 		return nil, fmt.Errorf("load the package: %w", err)
 	}

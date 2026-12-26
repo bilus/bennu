@@ -19,7 +19,7 @@ type ActorHandler struct {
 	decl typecheck.MethodDecl
 }
 
-// LoadActors returns the actors that the package in an absolute directory declares, in source order.
+// LoadActors returns the actors that the packages under an absolute directory declare, in source order.
 // It returns an error for a handler with a signature that the runtime refuses.
 func LoadActors(dir string) ([]Actor, error) {
 	decls, err := typecheck.FindActors(dir)
