@@ -11,6 +11,9 @@ import (
 // takes a Ctx first becomes a handler. The handlers of one actor run one at a
 // time, so they need no lock for the actor's own fields.
 //
+// A handler or a factory that calls its own actor waits forever, and so does
+// one that sends its own actor more calls than the inbox of 64 holds.
+//
 // Arguments and replies are not copied. Pass values, or treat a slice, a map
 // or a pointer as read-only once it has crossed to another actor or page.
 type Actor = actor.Actor

@@ -47,14 +47,14 @@ func (s *ActorSystem) Register(spec actor.Spec) error {
 
 // Call runs the named handler on the actor at to and returns its reply.
 // It starts the actor at the first call for its address.
-// It returns the error of ctx when ctx ends before the handler's result.
+// It returns the error of ctx when ctx ends before the actor's start or the handler's result.
 // After an error of ctx the handler may still run.
 func (s *ActorSystem) Call(ctx context.Context, to actorsys.ActorAddress, method string, args []any) (any, error) {
 	spec, _, err := s.handlerAt(to, method)
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.started(to, spec)
+	p, err := s.started(ctx, to, spec)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func (s *ActorSystem) Send(ctx context.Context, to actorsys.ActorAddress, method
 	if mode != actor.DispatchSend {
 		return fmt.Errorf("native: send %s to %s/%s: the handler returns a result, so its caller must use Call", method, to.Spec, to.Key)
 	}
-	p, err := s.started(to, spec)
+	p, err := s.started(ctx, to, spec)
 	if err != nil {
 		return err
 	}
@@ -103,8 +103,8 @@ const inboxSize = 64
 
 // process is one actor: its handlers run in turn on the goroutine that reads inbox.
 type process struct {
-	start sync.Once //exhaustruct:optional
-	err   error     //exhaustruct:optional the factory's failure
+	ready chan struct{} // closed when the factory has ended
+	err   error         //exhaustruct:optional the factory's failure; set before ready closes
 	inbox chan request
 }
 
@@ -136,26 +136,34 @@ func (s *ActorSystem) handlerAt(to actorsys.ActorAddress, method string) (actor.
 	return spec, mode, nil
 }
 
-// started returns the actor at to, which it creates by the spec's factory at the first call.
-func (s *ActorSystem) started(to actorsys.ActorAddress, spec actor.Spec) (*process, error) {
+// started returns the actor at to, which the first call for the address creates by the spec's factory.
+// It waits for the factory until ctx ends.
+func (s *ActorSystem) started(ctx context.Context, to actorsys.ActorAddress, spec actor.Spec) (*process, error) {
 	s.mu.Lock()
 	p, ok := s.actors[to]
 	if !ok {
-		p = &process{inbox: make(chan request, inboxSize)}
+		p = &process{ready: make(chan struct{}), inbox: make(chan request, inboxSize)}
 		s.actors[to] = p
+		safe.Go(func() error {
+			s.run(p, spec, to)
+			return nil
+		})
 	}
 	s.mu.Unlock()
-	// The factory runs outside the system's lock, once for all callers that wait here.
-	p.start.Do(func() { p.err = s.run(p, spec, to) })
+	select {
+	case <-p.ready:
+	case <-ctx.Done():
+		return nil, fmt.Errorf("native: start actor %s/%s: %w", to.Spec, to.Key, ctx.Err())
+	}
 	if p.err != nil {
 		return nil, p.err
 	}
 	return p, nil
 }
 
-// run creates the actor by its factory and starts its goroutine.
+// run creates the actor by its factory and then runs its handlers in turn, on the actor's own goroutine.
 // After a failed factory it removes p, so the next call starts a new actor.
-func (s *ActorSystem) run(p *process, spec actor.Spec, to actorsys.ActorAddress) error {
+func (s *ActorSystem) run(p *process, spec actor.Spec, to actorsys.ActorAddress) {
 	root := new(url.URL)
 	root.Path = "/"
 	lv := livectx.WithActors(livectx.New(context.Background(), "", root, nil, false), s)
@@ -169,24 +177,23 @@ func (s *ActorSystem) run(p *process, spec actor.Spec, to actorsys.ActorAddress)
 		s.mu.Lock()
 		delete(s.actors, to)
 		s.mu.Unlock()
-		return fmt.Errorf("native: start actor %s/%s: %w", to.Spec, to.Key, err)
+		p.err = fmt.Errorf("native: start actor %s/%s: %w", to.Spec, to.Key, err)
+		close(p.ready)
+		return
 	}
-	safe.Go(func() error {
-		for req := range p.inbox {
-			var res result
-			// A panic becomes the error of its own call; the actor goes on.
-			res.err = safe.Run(func() (err error) {
-				res.value, err = dispatch(lv, req.method, req.args)
-				return err
-			})
-			switch {
-			case req.reply != nil:
-				req.reply <- res
-			case res.err != nil:
-				log.Printf("native: send %s to %s/%s: %v", req.method, to.Spec, to.Key, res.err)
-			}
+	close(p.ready)
+	for req := range p.inbox {
+		var res result
+		// A panic becomes the error of its own call; the actor goes on.
+		res.err = safe.Run(func() (err error) {
+			res.value, err = dispatch(lv, req.method, req.args)
+			return err
+		})
+		switch {
+		case req.reply != nil:
+			req.reply <- res
+		case res.err != nil:
+			log.Printf("native: send %s to %s/%s: %v", req.method, to.Spec, to.Key, res.err)
 		}
-		return nil
-	})
-	return nil
+	}
 }
