@@ -11,46 +11,6 @@ import (
 	"github.com/bilus/bennu/internal/gentest"
 )
 
-const bankAccount = `package bank
-
-import (
-	"time"
-
-	"github.com/bilus/bennu"
-)
-
-type Account struct {
-	bennu.Actor
-
-	balance int
-}
-
-func (a *Account) Deposit(lv bennu.Ctx, n int, at time.Time) (int, error) { return a.balance, nil }
-func (a Account) Owner() string                                         { return "" }
-func (a *Account) audit(bennu.Ctx)                                      {}
-
-// Ledger has a handler's shape and no marker.
-type Ledger struct{ entries []string }
-
-func (l *Ledger) Add(bennu.Ctx, string) {}
-
-type Savings = Account
-`
-
-// bankTeller names a Ref type that exists only after generation.
-const bankTeller = `package bank
-
-import "github.com/bilus/bennu"
-
-type Vault struct {
-	bennu.Actor
-}
-
-func (v *Vault) Lock(bennu.Ctx) {}
-
-func Pay(lv bennu.Ctx) (int, error) { return AccountRef{Key: "a"}.Deposit(lv, 1) }
-`
-
 func texts(params []typecheck.Param) string {
 	var parts []string
 	for _, p := range params {
@@ -60,7 +20,7 @@ func texts(params []typecheck.Param) string {
 }
 
 func TestFindActorsReturnsTheMarkedStructsBesideAnUndefinedRef(t *testing.T) {
-	dir := gentest.WriteModule(t, "typecheck.test", map[string]string{"bank/account.go": bankAccount, "bank/teller.go": bankTeller})
+	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/marked"))
 	actors, err := typecheck.FindActors(filepath.Join(dir, "bank"))
 	if err != nil {
 		t.Fatal(err)
@@ -89,25 +49,8 @@ func TestFindActorsReturnsTheMarkedStructsBesideAnUndefinedRef(t *testing.T) {
 	}
 }
 
-// bankDesk declares a handler on an alias of its actor, a method without a receiver, and a line directive.
-const bankDesk = `package bank
-
-import "github.com/bilus/bennu"
-
-//line ../elsewhere.go:1
-type Desk struct {
-	bennu.Actor
-}
-
-type Counter = Desk
-
-func (c *Counter) Open(bennu.Ctx) {}
-
-func () Lost() {}
-`
-
 func TestFindActorsNamesTheRealFileAndFindsAHandlerOnAnAliasOfTheActor(t *testing.T) {
-	dir := gentest.WriteModule(t, "typecheck.test", map[string]string{"bank/desk.go": bankDesk})
+	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/aliased"))
 	actors, err := typecheck.FindActors(filepath.Join(dir, "bank"))
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +64,7 @@ func TestFindActorsNamesTheRealFileAndFindsAHandlerOnAnAliasOfTheActor(t *testin
 }
 
 func TestFindActorsRefusesAnEmbeddedActorWithoutAKnownType(t *testing.T) {
-	dir := gentest.WriteModule(t, "typecheck.test", map[string]string{"bank/account.go": strings.Replace(bankAccount, `"github.com/bilus/bennu"`, `bn "github.com/bilus/bennu"`, 1)})
+	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/unresolved"))
 	_, err := typecheck.FindActors(filepath.Join(dir, "bank"))
 	const want = "bank/account.go:10:2: the embedded Actor of Account has no known type"
 	if err == nil || generr.RelativePaths(dir, err).Error() != want {
@@ -130,7 +73,9 @@ func TestFindActorsRefusesAnEmbeddedActorWithoutAKnownType(t *testing.T) {
 }
 
 func TestFindActorsReportsASyntaxError(t *testing.T) {
-	dir := gentest.WriteModule(t, "typecheck.test", map[string]string{"bank/account.go": bankAccount, "bank/broken.go": "package bank\n\nfunc {\n"})
+	files := gentest.LoadFixtureFiles(t, "testdata/marked")
+	files["bank/broken.go"] = "package bank\n\nfunc {\n"
+	dir := gentest.WriteModule(t, "typecheck.test", files)
 	_, err := typecheck.FindActors(filepath.Join(dir, "bank"))
 	const want = "bank/broken.go:3:6: expected 'IDENT', found '{'\n"
 	if err == nil || !strings.HasPrefix(generr.RelativePaths(dir, err).Error(), want) {
