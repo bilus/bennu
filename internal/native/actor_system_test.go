@@ -3,6 +3,7 @@ package native_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -77,6 +78,16 @@ func (a *account) Wait(livectx.Ctx) error {
 func (*account) Crash(livectx.Ctx) error { panic("the handler panicked") }
 
 func (a *account) Reset(livectx.Ctx) { a.balance = 0 }
+
+// Pull adds the balance of the account at from to this account.
+func (a *account) Pull(lv livectx.Ctx, from string) (int, error) {
+	other, err := livectx.Call(lv, at(from), "Deposit", []any{0})
+	if err != nil {
+		return 0, fmt.Errorf("pull from %s: %w", from, err)
+	}
+	a.balance += other.(int)
+	return a.balance, nil
+}
 
 func (a *account) Park(livectx.Ctx) {
 	a.bank.waiting <- struct{}{}
@@ -346,5 +357,15 @@ func TestAPanicInASentHandlerLeavesTheActorRunning(t *testing.T) {
 	}
 	if got, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{0}); got != 3 || err != nil {
 		t.Fatalf("Deposit after the panic = %v, %v; want the kept balance 3", got, err)
+	}
+}
+
+func TestAnActorCallsAnotherActorThroughItsContext(t *testing.T) {
+	sys, _ := start(t)
+	if _, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{5}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sys.Call(t.Context(), at("a2"), "Pull", []any{"a1"}); got != 5 || err != nil {
+		t.Fatalf("Pull = %v, %v; want 5, the balance of a1", got, err)
 	}
 }

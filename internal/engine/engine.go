@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/bilus/bennu/internal/interpreter"
+	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/native"
 	"github.com/bilus/bennu/internal/token"
 )
@@ -50,6 +51,9 @@ func (e *Engine) RegisterView(name string, v interpreter.View) {
 	e.views[name] = v
 }
 
+// withActors returns lv with the engine's actor system.
+func (e *Engine) withActors(lv livectx.Ctx) livectx.Ctx { return livectx.WithActors(lv, e.actors) }
+
 // BootView creates an interpreter for a registered view.
 // It returns an error if name is absent from the registry.
 func (e *Engine) BootView(name string) (*interpreter.Interpreter, error) {
@@ -59,7 +63,7 @@ func (e *Engine) BootView(name string) (*interpreter.Interpreter, error) {
 	if !ok {
 		return nil, fmt.Errorf("unknown view %q", name)
 	}
-	return interpreter.New(v), nil
+	return interpreter.New(v, interpreter.WithCtxHook(e.withActors)), nil
 }
 
 // viewID derives a stable DOM ID from name. The container and the

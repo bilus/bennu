@@ -153,7 +153,7 @@ func (s *ActorSystem) started(to actorsys.ActorAddress, spec actor.Spec) (*proce
 func (s *ActorSystem) run(p *process, spec actor.Spec, to actorsys.ActorAddress) error {
 	root := new(url.URL)
 	root.Path = "/"
-	lv := livectx.New(context.Background(), "", root, nil, false)
+	lv := livectx.WithActors(livectx.New(context.Background(), "", root, nil, false), s)
 	var dispatch actor.DispatchFn
 	var failed error
 	panicked := safe.Run(func() error {

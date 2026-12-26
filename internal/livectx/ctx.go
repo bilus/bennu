@@ -41,6 +41,9 @@ type Ctx struct {
 
 	// targets holds the states the last render recorded by component id.
 	targets *targets
+
+	// actors runs the actors that Call and Send reach; nil outside an engine.
+	actors actorSystem //exhaustruct:optional
 }
 
 // Connected reports whether a socket is open: false on the dead render, true on
@@ -69,7 +72,7 @@ func New(
 
 // Connect returns a connected context for lv's request, with tables of its own.
 func Connect(lv Ctx) Ctx {
-	return newCtx(lv.Context, lv.URL, lv.pathValues, lv.session, lv.id, true)
+	return WithActors(newCtx(lv.Context, lv.URL, lv.pathValues, lv.session, lv.id, true), lv.actors)
 }
 
 // newCtx creates a context with fresh stream refs, warnings, targets and paths.
