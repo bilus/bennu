@@ -173,17 +173,7 @@ func ParseDeclarations(files []TemplFile) (*Declarations, error) {
 //	lv Ctx           true, with type Ctx = bennu.Ctx in the package
 //	lv *bennu.Ctx    false
 func IsRuntimeCtx(t types.Type) bool {
-	for {
-		alias, ok := t.(*types.Alias)
-		if !ok {
-			return false
-		}
-		obj := alias.Obj()
-		if obj.Name() == "Ctx" && obj.Pkg() != nil && obj.Pkg().Path() == runtimePath {
-			return true
-		}
-		t = alias.Rhs()
-	}
+	return isRuntimeType(t, "Ctx")
 }
 
 // Elem returns the type that a pointer points to (false for no pointer).
