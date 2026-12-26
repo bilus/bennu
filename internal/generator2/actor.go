@@ -54,6 +54,16 @@ func GenerateActors(dir string, opts ...Option) error {
 		return err
 	}
 	for _, p := range proxies {
+		text, err := os.ReadFile(p.Path()) //nolint:gosec // The path is beside a Go file under the caller's directory.
+		if err == nil && !bytes.HasPrefix(text, []byte(generatedHeader)) {
+			name := p.Path()
+			if rel, err := filepath.Rel(cwd, name); err == nil && !strings.HasPrefix(rel, "..") {
+				name = rel
+			}
+			return fmt.Errorf("%s: the file exists and bennu did not generate it", name)
+		}
+	}
+	for _, p := range proxies {
 		//nolint:gosec // A generated source file has the mode of a source file.
 		if err := os.WriteFile(p.Path(), p.Text(), 0o644); err != nil {
 			return fmt.Errorf("write %s: %w", p.Path(), err)
@@ -94,7 +104,7 @@ func staleProxies(root string, current []emit.Output) ([]string, error) {
 			}
 			return nil
 		}
-		if !strings.HasSuffix(d.Name(), "_proxy.go") || slices.ContainsFunc(current, func(o emit.Output) bool { return o.Path() == path }) {
+		if !strings.HasSuffix(d.Name(), "_proxy.go") || slices.ContainsFunc(current, func(o emit.Output) bool { return isSameFile(o.Path(), path) }) {
 			return nil
 		}
 		text, err := os.ReadFile(path) //nolint:gosec // The path is a Go file under the caller's directory.
@@ -110,6 +120,16 @@ func staleProxies(root string, current []emit.Output) ([]string, error) {
 		return nil, fmt.Errorf("look for stale proxy files: %w", err)
 	}
 	return stale, nil
+}
+
+// isSameFile reports whether two paths name one file, as two spellings do where the file system ignores case.
+func isSameFile(a, b string) bool {
+	if a == b {
+		return true
+	}
+	ai, errA := os.Stat(a)
+	bi, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(ai, bi)
 }
 
 // isOutsideThePackages reports whether the go command's ./... skips the directory.
