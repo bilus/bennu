@@ -1,0 +1,16 @@
+package main
+
+import "github.com/bilus/bennu"
+
+templ chartPage(lv bennu.Ctx, v *chartView) {
+	<style>
+		body { margin: 0; font: 14px system-ui, sans-serif; }
+		.page { height: 100vh; display: flex; flex-direction: column; }
+		.bar { padding: 8px; }
+		.page svg { flex: 1; width: 100%; min-height: 0; }
+	</style>
+	<div class="page">
+		<div class="bar"><button phx-click={ v.More }>add bar</button> bars: <span class="count">{ v.Count() }</span></div>
+		@templ.Raw(v.SVG())
+	</div>
+}
