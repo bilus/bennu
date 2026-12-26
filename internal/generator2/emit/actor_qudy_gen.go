@@ -16,7 +16,7 @@ package emit
 //	}
 //
 //line actor_qudy.go:16
-func (w *codeEmitter) emitRef(actor string, methods []refMethod) {
+func (w *codeEmitter) emitRef(actor string, methods []proxyMethod) {
 	ref := actor + "Ref"
 //line actor_qudy.go:18
 	w.emit(`
@@ -58,5 +58,45 @@ func (ref %v) %v(%v) error {
 `, /*line actor_qudy.go:37*/ m.name, m.name /*line actor_qudy.go:38*/, ref, m.name, m.params /*line actor_qudy.go:39*/, actor, m.args)
 //line actor_qudy.go:42
 		}
+	}
+}
+
+// emitTopic writes the Topic type of a topic interface with its Subscribe method and one method per handler, example:
+//
+//	type TallyEventsTopic struct {
+//		Name string
+//	}
+//
+//	func (topic TallyEventsTopic) Subscribe(lv bennu.Ctx, state TallyEvents) error {
+//		return livegen.Subscribe[TallyEvents](lv, topic.Name, state)
+//	}
+//
+//	func (topic TallyEventsTopic) Added(lv bennu.Ctx, total int) (int, error) {
+//		return livegen.Broadcast[TallyEvents](lv, topic.Name, "Added", total)
+//	}
+func (w *codeEmitter) emitTopic(iface, ctx string, methods []proxyMethod) {
+	topic := iface + "Topic"
+//line actor_qudy.go:61
+	w.emit(`
+// %v addresses the %v topic at Name.
+type %v struct {
+	Name string
+}
+
+// Subscribe queues the topic's later calls for the page of lv, whose state is state.
+func (topic %v) Subscribe(lv %v, state %v) error {
+	return livegen.Subscribe[%v](lv, topic.Name, state)
+}
+`, /*line actor_qudy.go:62*/ topic, iface /*line actor_qudy.go:63*/, topic /*line actor_qudy.go:68*/, topic, ctx, iface /*line actor_qudy.go:69*/, iface)
+//line actor_qudy.go:71
+	for _, m := range methods {
+//line actor_qudy.go:72
+		w.emit(`
+// %v queues the method %v for each subscriber and returns how many took it.
+func (topic %v) %v(%v) (int, error) {
+	return livegen.Broadcast[%v](%v)
+}
+`, /*line actor_qudy.go:73*/ m.name, m.name /*line actor_qudy.go:74*/, topic, m.name, m.params /*line actor_qudy.go:75*/, iface, m.args)
+//line actor_qudy.go:77
 	}
 }
