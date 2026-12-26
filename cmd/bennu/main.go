@@ -1,6 +1,6 @@
 // Code generated from BOOK.org by make tangle. DO NOT EDIT.
 
-// Command bennu writes the Go files for the templates under its paths.
+// Command bennu writes the Go files for the templates and the actors under its paths.
 package main
 
 import (
@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/bilus/bennu/internal/generator"
+	"github.com/bilus/bennu/internal/generator2"
 	"github.com/bilus/bennu/internal/transform"
 )
 
@@ -19,6 +20,9 @@ func main() {
 	}
 	for _, path := range paths {
 		if err := generator.Generate(path, transform.Default()...); err != nil {
+			log.Fatalf("bennu: %v", err)
+		}
+		if err := generator2.GenerateActors(path); err != nil {
 			log.Fatalf("bennu: %v", err)
 		}
 	}
