@@ -14,6 +14,10 @@ import (
 )
 
 // ProxyPath returns the path of the proxy file of a Go file: x_proxy.go beside x.go.
+//
+// TODO(bilus): Generate page_bennu.go in place of page_live.go, and write the
+// proxies into _bennu.go files too, so that no _proxy.go file exists. The
+// generated files are then _bennu.go and _templ.go alone.
 func ProxyPath(goPath string) string {
 	return strings.TrimSuffix(goPath, ".go") + "_proxy.go"
 }
