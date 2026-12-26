@@ -19,11 +19,16 @@ type ActorSystem struct {
 	mu     sync.Mutex //exhaustruct:optional
 	specs  map[string]actor.Spec
 	actors map[actorsys.ActorAddress]*process
+	topics map[actorsys.TopicAddress]map[actorsys.Subscriber]struct{} // no entry for a topic without subscribers
 }
 
 // NewActorSystem returns an actor system without specs and without actors.
 func NewActorSystem() *ActorSystem {
-	return &ActorSystem{specs: map[string]actor.Spec{}, actors: map[actorsys.ActorAddress]*process{}}
+	return &ActorSystem{
+		specs:  map[string]actor.Spec{},
+		actors: map[actorsys.ActorAddress]*process{},
+		topics: map[actorsys.TopicAddress]map[actorsys.Subscriber]struct{}{},
+	}
 }
 
 // Register makes the spec's actors available to Call and Send; each spec registers once.
