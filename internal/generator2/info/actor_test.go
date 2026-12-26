@@ -11,25 +11,8 @@ import (
 	"github.com/bilus/bennu/internal/gentest"
 )
 
-const shopCart = `package shop
-
-import "github.com/bilus/bennu"
-
-type Cart struct {
-	bennu.Actor
-
-	items []string
-}
-
-func (c *Cart) Add(lv bennu.Ctx, item string, n int) (int, error) { return len(c.items), nil }
-func (c *Cart) Check(bennu.Ctx) error                             { return nil }
-func (c *Cart) Clear(_ bennu.Ctx)                                 { c.items = nil }
-func (c *Cart) Len() int                                          { return len(c.items) }
-func (c *Cart) Rename(name string) error                          { return nil }
-`
-
 func TestAnActorsHandlersAreItsExportedMethodsWithACtxFirst(t *testing.T) {
-	dir := gentest.WriteModule(t, "info.test", map[string]string{"shop/cart.go": shopCart})
+	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/cart"))
 	actors, err := info.LoadActors(filepath.Join(dir, "shop"))
 	if err != nil {
 		t.Fatal(err)
@@ -59,12 +42,7 @@ func TestAnActorsHandlersAreItsExportedMethodsWithACtxFirst(t *testing.T) {
 }
 
 func TestLoadActorsRefusesWhatTheRuntimeRefuses(t *testing.T) {
-	dir := gentest.WriteModule(t, "info.test", map[string]string{"shop/cart.go": shopCart + `
-func (c *Cart) Sum(lv bennu.Ctx, prices ...int) error { return nil }
-func (c *Cart) Size(bennu.Ctx) int                    { return 0 }
-func (c *Cart) Pair(bennu.Ctx) (int, int, error)      { return 0, 0, nil }
-func (c *Cart) Key(bennu.Ctx) (string, error)         { return "", nil }
-`})
+	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/refused"))
 	_, err := info.LoadActors(filepath.Join(dir, "shop"))
 	want := strings.Join([]string{
 		"shop/cart.go:17:16: the handler Sum of Cart has a variadic parameter",
