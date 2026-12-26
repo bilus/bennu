@@ -47,6 +47,9 @@ func (b *bank) open(_ livectx.Ctx, key string) (*account, error) {
 	if key == "panic" {
 		panic("the factory panicked")
 	}
+	if key == "slow" {
+		<-b.vault
+	}
 	return &account{Actor: actor.Actor{}, bank: b, balance: 0}, nil
 }
 
@@ -94,7 +97,14 @@ func (a *account) Park(livectx.Ctx) {
 	<-a.bank.vault
 }
 
-func (*account) Trip(livectx.Ctx) { panic("the sent handler panicked") }
+// Trip adds one to the balance and panics.
+func (a *account) Trip(livectx.Ctx) {
+	a.balance++
+	panic("the sent handler panicked")
+}
+
+// Bump adds one to the balance.
+func (a *account) Bump(livectx.Ctx) { a.balance++ }
 
 // accounts is the spec name of account.
 const accounts = "github.com/bilus/bennu/internal/native_test.account"
@@ -291,7 +301,7 @@ func TestSendsAndCallsFromManyGoroutinesReachOneActor(t *testing.T) {
 	var callers sync.WaitGroup
 	for range 20 {
 		callers.Go(func() {
-			if err := sys.Send(t.Context(), at("a1"), "Reset", nil); err != nil {
+			if err := sys.Send(t.Context(), at("a1"), "Bump", nil); err != nil {
 				t.Error(err)
 			}
 			if _, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{1}); err != nil {
@@ -300,6 +310,9 @@ func TestSendsAndCallsFromManyGoroutinesReachOneActor(t *testing.T) {
 		})
 	}
 	callers.Wait()
+	if got, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{0}); got != 40 || err != nil {
+		t.Errorf("the balance after 20 sent Bumps and 20 Deposits of 1 = %v, %v; want 40", got, err)
+	}
 	if n := b.opened.Load(); n != 1 {
 		t.Errorf("the factory ran %d times for one address; want 1", n)
 	}
@@ -355,8 +368,25 @@ func TestAPanicInASentHandlerLeavesTheActorRunning(t *testing.T) {
 	if err := sys.Send(t.Context(), at("a1"), "Trip", nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{0}); got != 3 || err != nil {
-		t.Fatalf("Deposit after the panic = %v, %v; want the kept balance 3", got, err)
+	if got, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{0}); got != 4 || err != nil {
+		t.Fatalf("Deposit after the panic = %v, %v; want 4, the balance that Trip left", got, err)
+	}
+}
+
+func TestACallToAStartingActorEndsWithItsContext(t *testing.T) {
+	sys, b := start(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	_, err := sys.Call(ctx, at("slow"), "Deposit", []any{1})
+	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: start actor "+accounts+"/slow: context deadline exceeded" {
+		t.Fatalf("err = %v", err)
+	}
+	close(b.vault) // the factory returns
+	if got, err := sys.Call(t.Context(), at("slow"), "Deposit", []any{1}); got != 1 || err != nil {
+		t.Fatalf("Deposit after the factory's end = %v, %v; want 1", got, err)
+	}
+	if n := b.opened.Load(); n != 1 {
+		t.Errorf("the factory ran %d times; want 1", n)
 	}
 }
 
