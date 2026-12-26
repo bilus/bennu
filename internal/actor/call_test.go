@@ -1,0 +1,86 @@
+package actor_test
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"testing"
+
+	"github.com/bilus/bennu/internal/actor"
+	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/internal/livectx"
+)
+
+// desk stands in for an actor system: it records each request and answers with reply.
+type desk struct {
+	reply any
+	err   error //exhaustruct:optional
+	asked []string
+}
+
+func (d *desk) Call(_ context.Context, to actorsys.ActorAddress, method string, args []any) (any, error) {
+	d.asked = append(d.asked, "call "+to.Spec+"/"+to.Key+" "+method)
+	_ = args
+	return d.reply, d.err
+}
+
+func (d *desk) Send(_ context.Context, to actorsys.ActorAddress, method string, _ []any) error {
+	d.asked = append(d.asked, "send "+to.Spec+"/"+to.Key+" "+method)
+	return d.err
+}
+
+func ctxAt(d *desk) livectx.Ctx {
+	return livectx.WithActors(livectx.New(context.Background(), "", new(url.URL), nil, false), d)
+}
+
+func TestCallReturnsTheReplyAsItsType(t *testing.T) {
+	d := &desk{reply: 3, asked: nil}
+	got, err := actor.Call[shelf, int](ctxAt(d), "s1", "Count", []any{1, ""})
+	if got != 3 || err != nil {
+		t.Fatalf("Call = %d, %v; want 3", got, err)
+	}
+	if len(d.asked) != 1 || d.asked[0] != "call "+pkg+"shelf/s1 Count" {
+		t.Fatalf("the actor system got %v", d.asked)
+	}
+}
+
+func TestCallReturnsTheZeroValueWithoutAReply(t *testing.T) {
+	d := &desk{reply: nil, asked: nil}
+	if got, err := actor.Call[shelf, any](ctxAt(d), "s1", "Store", []any{"b"}); got != nil || err != nil {
+		t.Fatalf("Call = %v, %v; want nil, nil", got, err)
+	}
+	d.err = errFull
+	if _, err := actor.Call[shelf, int](ctxAt(d), "s1", "Store", []any{"b"}); !errors.Is(err, errFull) {
+		t.Fatalf("Call = %v; want the handler's error", err)
+	}
+}
+
+func TestCallRefusesAReplyOfAnotherType(t *testing.T) {
+	d := &desk{reply: 3, asked: nil}
+	_, err := actor.Call[shelf, string](ctxAt(d), "s1", "Count", nil)
+	const want = "actor: handler Count replied with a int, not a string"
+	if err == nil || err.Error() != want {
+		t.Fatalf("Call = %v; want %s", err, want)
+	}
+}
+
+func TestSendQueuesOnTheActorOfTheType(t *testing.T) {
+	d := &desk{reply: nil, asked: nil}
+	if err := actor.Send[shelf](ctxAt(d), "s2", "Clear", nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.asked) != 1 || d.asked[0] != "send "+pkg+"shelf/s2 Clear" {
+		t.Fatalf("the actor system got %v", d.asked)
+	}
+}
+
+func TestACallNeedsAnActorSystem(t *testing.T) {
+	bare := livectx.New(context.Background(), "", new(url.URL), nil, false)
+	const want = "livectx: the context has no actor system"
+	if _, err := actor.Call[shelf, int](bare, "s1", "Count", nil); err == nil || err.Error() != want {
+		t.Fatalf("Call = %v; want %s", err, want)
+	}
+	if err := actor.Send[shelf](bare, "s1", "Clear", nil); err == nil || err.Error() != want {
+		t.Fatalf("Send = %v; want %s", err, want)
+	}
+}
