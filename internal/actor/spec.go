@@ -31,13 +31,16 @@ const (
 // NewSpec returns the spec of the actors that factory creates.
 // The spec's name is the package path and the name of T.
 // A method of *T that takes a C first is a handler.
-// It returns an error for a handler with an unsupported signature.
+// It returns an error for a T without an embedded Actor and for a handler with an unsupported signature.
 func NewSpec[T, C any](factory func(lv C, key string) (*T, error)) (Spec, error) {
 	actor := reflect.TypeFor[*T]()
 	if actor.Elem().Name() == "" {
 		return Spec{}, fmt.Errorf("actor spec: %v is not a pointer to a named type", actor)
 	}
 	name := nameOf(actor.Elem())
+	if _, ok := any(new(T)).(keyed); !ok {
+		return Spec{}, fmt.Errorf("actor spec %s: the type does not embed bennu.Actor", name)
+	}
 	handlers := map[string]handler{}
 	for i := range actor.NumMethod() {
 		m := actor.Method(i)
@@ -62,6 +65,7 @@ func NewSpec[T, C any](factory func(lv C, key string) (*T, error)) (Spec, error)
 		if a == nil {
 			return nil, fmt.Errorf("actor spec %s: the factory returned a nil actor", name)
 		}
+		any(a).(keyed).setKey(key) //nolint:forcetypeassert // NewSpec has checked T
 		self := reflect.ValueOf(a)
 		return func(lv any, method string, args []any) (any, error) {
 			c, ok := lv.(C)
