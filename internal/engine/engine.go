@@ -12,13 +12,15 @@ import (
 	"time"
 
 	"github.com/bilus/bennu/internal/interpreter"
+	"github.com/bilus/bennu/internal/native"
 	"github.com/bilus/bennu/internal/token"
 )
 
-// Engine holds this node's view registry and token signer, and serves
-// client connections.
+// Engine serves live pages: it runs a registered view for each page that a
+// client joins over its connection.
 type Engine struct {
 	signer   token.Signer
+	actors   *native.ActorSystem
 	mu       sync.Mutex
 	views    map[string]interpreter.View
 	devtools string // devtools' view name, or "" without development mode
@@ -28,6 +30,7 @@ type Engine struct {
 func New(secret []byte, maxAge time.Duration) *Engine {
 	return &Engine{
 		signer: token.Signer{Secret: secret, MaxAge: maxAge},
+		actors: native.NewActorSystem(),
 		views:  map[string]interpreter.View{},
 	}
 }

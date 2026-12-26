@@ -27,7 +27,7 @@ type EncodeFn[T any] func(message.Reply) (T, error)
 
 // NewConn creates an empty connection ready to spawn processes. Its workers
 // call encode before queuing replies, keeping encoding failures per process.
-func NewConn[T any](encode EncodeFn[T]) *Conn[T] {
+func NewConn[T any](_ *ActorSystem, encode EncodeFn[T]) *Conn[T] {
 	return &Conn[T]{
 		encode:  encode,
 		replies: make(chan T, outboxSize),

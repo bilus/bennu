@@ -36,7 +36,7 @@ func checkRejoin(t *testing.T, first *ctxPage, rejoin func(*native.Conn[message.
 	var logged bytes.Buffer
 	defer log.SetOutput(log.Writer())
 	log.SetOutput(&logged)
-	c := native.NewConn(keepReply)
+	c := native.NewConn(native.NewActorSystem(), keepReply)
 	defer c.Close()
 	var replies []message.Reply
 	drained := make(chan struct{})
