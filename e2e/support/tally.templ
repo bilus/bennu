@@ -1,0 +1,12 @@
+package main
+
+import (
+	"github.com/bilus/bennu"
+)
+
+templ tallyView(lv bennu.Ctx, p *tallyPage) {
+	<div id="tally">
+		<span class="total">{ p.Total }</span>
+		<button class="add" phx-click={ p.Add }>+</button>
+	</div>
+}
