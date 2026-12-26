@@ -14,25 +14,25 @@ func WithActors(lv Ctx, actors actorSystem) Ctx {
 }
 
 // Call runs the named handler of the actor at to and returns its reply.
-func Call(lv Ctx, to actorsys.ActorAddress, method string, args []any) (any, error) {
+func Call(lv Ctx, to actorsys.ActorAddress, m actorsys.Message) (any, error) {
 	if lv.actors == nil {
 		return nil, errNoActors
 	}
-	return lv.actors.Call(lv.Context, to, method, args) //nolint:wrapcheck // the actor system names the call
+	return lv.actors.Call(lv.Context, to, m) //nolint:wrapcheck // the actor system names the call
 }
 
 // Send queues the named handler of the actor at to and returns before it runs.
-func Send(lv Ctx, to actorsys.ActorAddress, method string, args []any) error {
+func Send(lv Ctx, to actorsys.ActorAddress, m actorsys.Message) error {
 	if lv.actors == nil {
 		return errNoActors
 	}
-	return lv.actors.Send(lv.Context, to, method, args) //nolint:wrapcheck // the actor system names the call
+	return lv.actors.Send(lv.Context, to, m) //nolint:wrapcheck // the actor system names the call
 }
 
 // actorSystem is what a context needs from the engine that runs actors.
 type actorSystem interface {
-	Call(ctx context.Context, to actorsys.ActorAddress, method string, args []any) (any, error)
-	Send(ctx context.Context, to actorsys.ActorAddress, method string, args []any) error
+	Call(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) (any, error)
+	Send(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) error
 }
 
 var errNoActors = errors.New("livectx: the context has no actor system")

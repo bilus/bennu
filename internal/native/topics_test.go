@@ -15,18 +15,18 @@ type listener struct {
 	calls []string
 }
 
-func (l *listener) Deliver(method string, args []any) bool {
+func (l *listener) Deliver(m actorsys.Message) bool {
 	if l.full {
 		return false
 	}
-	l.calls = append(l.calls, fmt.Sprint(method, args))
+	l.calls = append(l.calls, fmt.Sprint(m.Name, m.Args))
 	return true
 }
 
 // crowd is a subscriber whose type cannot be compared.
 type crowd []string
 
-func (crowd) Deliver(string, []any) bool { return true }
+func (crowd) Deliver(actorsys.Message) bool { return true }
 
 var (
 	added = actorsys.TopicAddress{Type: "shop.CartEvents", Name: "c1"}
@@ -48,7 +48,7 @@ func TestABroadcastReachesTheSubscribersOfItsTopicAndCountsThem(t *testing.T) {
 	first, second, elsewhere := new(listener), new(listener), new(listener)
 	subscribe(t, s, added, first, second)
 	subscribe(t, s, other, elsewhere)
-	reached, err := s.Broadcast(added, "Added", []any{5})
+	reached, err := s.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}})
 	if err != nil || reached != 2 {
 		t.Fatalf("Broadcast = %d, %v; want 2", reached, err)
 	}
@@ -59,7 +59,7 @@ func TestABroadcastReachesTheSubscribersOfItsTopicAndCountsThem(t *testing.T) {
 }
 
 func TestABroadcastWithoutSubscribersReachesNone(t *testing.T) {
-	reached, err := native.NewActorSystem().Broadcast(added, "Added", []any{5})
+	reached, err := native.NewActorSystem().Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}})
 	if err != nil || reached != 0 {
 		t.Fatalf("Broadcast = %d, %v; want 0", reached, err)
 	}
@@ -69,7 +69,7 @@ func TestABroadcastLeavesASubscriberThatRefusesTheCallOutOfTheCount(t *testing.T
 	s := native.NewActorSystem()
 	open, full := new(listener), &listener{full: true, calls: nil}
 	subscribe(t, s, added, open, full)
-	reached, err := s.Broadcast(added, "Added", []any{5})
+	reached, err := s.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}})
 	if err != nil || reached != 1 {
 		t.Fatalf("Broadcast = %d, %v; want 1", reached, err)
 	}
@@ -79,7 +79,7 @@ func TestASecondSubscribeOfTheSamePairDeliversEachCallOnce(t *testing.T) {
 	s := native.NewActorSystem()
 	l := new(listener)
 	subscribe(t, s, added, l, l)
-	reached, err := s.Broadcast(added, "Added", []any{5})
+	reached, err := s.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}})
 	if err != nil || reached != 1 || len(l.calls) != 1 {
 		t.Fatalf("Broadcast = %d, %v with the calls %v; want one call", reached, err, l.calls)
 	}
@@ -92,7 +92,7 @@ func TestUnsubscribeRemovesTheSubscriberFromEveryTopic(t *testing.T) {
 	subscribe(t, s, other, leaving)
 	s.Unsubscribe(leaving)
 	for topic, want := range map[actorsys.TopicAddress]int{added: 1, other: 0} {
-		if reached, err := s.Broadcast(topic, "Added", []any{5}); err != nil || reached != want {
+		if reached, err := s.Broadcast(topic, actorsys.Message{Name: "Added", Args: []any{5}}); err != nil || reached != want {
 			t.Fatalf("Broadcast to %v = %d, %v; want %d", topic, reached, err, want)
 		}
 	}
@@ -117,7 +117,7 @@ func TestSubscribeRefusesWhatItCannotKeep(t *testing.T) {
 		}
 		s.Unsubscribe(c.sub) // must not panic
 	}
-	if _, err := s.Broadcast(actorsys.TopicAddress{Type: "", Name: "c1"}, "Added", nil); err == nil || err.Error() != "native: broadcast Added: the topic has no type" {
+	if _, err := s.Broadcast(actorsys.TopicAddress{Type: "", Name: "c1"}, actorsys.Message{Name: "Added", Args: nil}); err == nil || err.Error() != "native: broadcast Added: the topic has no type" {
 		t.Errorf("Broadcast = %v; want the error of a topic of no type", err)
 	}
 }

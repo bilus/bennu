@@ -6,11 +6,11 @@ import (
 	"github.com/bilus/bennu/internal/actorsys"
 )
 
-// Broadcast delivers the call to every subscriber of the topic and returns how many took it.
+// Broadcast delivers the message to every subscriber of the topic and returns how many took it.
 // A subscriber that joins during the call may miss it.
-func (s *ActorSystem) Broadcast(topic actorsys.TopicAddress, method string, args []any) (int, error) {
+func (s *ActorSystem) Broadcast(topic actorsys.TopicAddress, m actorsys.Message) (int, error) {
 	if topic.Type == "" {
-		return 0, fmt.Errorf("native: broadcast %s: the topic has no type", method)
+		return 0, fmt.Errorf("native: broadcast %s: the topic has no type", m.Name)
 	}
 	s.mu.Lock()
 	subscribers := make([]actorsys.Subscriber, 0, len(s.topics[topic]))
@@ -21,7 +21,7 @@ func (s *ActorSystem) Broadcast(topic actorsys.TopicAddress, method string, args
 	// Deliver runs outside the system's lock, so a subscriber may call the system.
 	reached := 0
 	for _, sub := range subscribers {
-		if sub.Deliver(method, args) {
+		if sub.Deliver(m) {
 			reached++
 		}
 	}

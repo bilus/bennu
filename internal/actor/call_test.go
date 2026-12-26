@@ -18,14 +18,13 @@ type desk struct {
 	asked []string
 }
 
-func (d *desk) Call(_ context.Context, to actorsys.ActorAddress, method string, args []any) (any, error) {
-	d.asked = append(d.asked, "call "+to.Spec+"/"+to.Key+" "+method)
-	_ = args
+func (d *desk) Call(_ context.Context, to actorsys.ActorAddress, m actorsys.Message) (any, error) {
+	d.asked = append(d.asked, "call "+to.Spec+"/"+to.Key+" "+m.Name)
 	return d.reply, d.err
 }
 
-func (d *desk) Send(_ context.Context, to actorsys.ActorAddress, method string, _ []any) error {
-	d.asked = append(d.asked, "send "+to.Spec+"/"+to.Key+" "+method)
+func (d *desk) Send(_ context.Context, to actorsys.ActorAddress, m actorsys.Message) error {
+	d.asked = append(d.asked, "send "+to.Spec+"/"+to.Key+" "+m.Name)
 	return d.err
 }
 

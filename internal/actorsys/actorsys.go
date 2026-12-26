@@ -7,8 +7,14 @@ type ActorAddress struct{ Spec, Key string }
 // TopicAddress names one topic by the name of its interface type and the topic's own name.
 type TopicAddress struct{ Type, Name string }
 
+// Message names what an actor or a page shall handle, with its values, while it waits in a mailbox.
+type Message struct {
+	Name string
+	Args []any
+}
+
 // Subscriber lets an engine hand a topic's calls to whatever subscribed, such as a page.
 type Subscriber interface {
-	// Deliver queues the call for the subscriber without waiting and reports whether it took the call.
-	Deliver(method string, args []any) bool
+	// Deliver queues the message for the subscriber without waiting and reports whether it took the message.
+	Deliver(m Message) bool
 }

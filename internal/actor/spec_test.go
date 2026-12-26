@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/bilus/bennu/internal/actor"
+	"github.com/bilus/bennu/internal/actorsys"
 )
 
 // ctx stands in for bennu.Ctx, the first parameter of every handler.
@@ -98,20 +99,20 @@ func TestAStartedActorRunsItsHandlers(t *testing.T) {
 	}
 	lv := ctx{user: "ann"}
 	for _, book := range []string{"dune", "emma"} {
-		if reply, err := a(lv, "Store", []any{book}); reply != nil || err != nil {
+		if reply, err := a(lv, actorsys.Message{Name: "Store", Args: []any{book}}); reply != nil || err != nil {
 			t.Fatalf("Store(%s) = %v, %v", book, reply, err)
 		}
 	}
-	if _, err := a(lv, "Store", []any{"ulysses"}); !errors.Is(err, errFull) {
+	if _, err := a(lv, actorsys.Message{Name: "Store", Args: []any{"ulysses"}}); !errors.Is(err, errFull) {
 		t.Fatalf("a third Store = %v; want the handler's error", err)
 	}
-	if n, err := a(lv, "Count", []any{8, "ann:"}); n != 2 || err != nil {
+	if n, err := a(lv, actorsys.Message{Name: "Count", Args: []any{8, "ann:"}}); n != 2 || err != nil {
 		t.Fatalf("Count = %v, %v; want 2 books stored with the caller's ctx", n, err)
 	}
-	if reply, err := a(lv, "Clear", nil); reply != nil || err != nil {
+	if reply, err := a(lv, actorsys.Message{Name: "Clear", Args: nil}); reply != nil || err != nil {
 		t.Fatalf("Clear = %v, %v", reply, err)
 	}
-	if n, _ := a(lv, "Count", []any{0, ""}); n != 0 {
+	if n, _ := a(lv, actorsys.Message{Name: "Count", Args: []any{0, ""}}); n != 0 {
 		t.Fatalf("Count after Clear = %v; want 0", n)
 	}
 }
@@ -120,10 +121,10 @@ func TestActorsOfOneSpecShareNoState(t *testing.T) {
 	s := shelfSpec(t)
 	a, _ := s.New(ctx{}, "s1")
 	b, _ := s.New(ctx{}, "s2")
-	if _, err := a(ctx{}, "Store", []any{"dune"}); err != nil {
+	if _, err := a(ctx{}, actorsys.Message{Name: "Store", Args: []any{"dune"}}); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := b(ctx{}, "Count", []any{0, ""}); n != 0 {
+	if n, _ := b(ctx{}, actorsys.Message{Name: "Count", Args: []any{0, ""}}); n != 0 {
 		t.Fatalf("the second shelf counts %v books; want 0", n)
 	}
 }
@@ -145,7 +146,7 @@ func TestDispatchRefusesACallThatDoesNotFitTheHandler(t *testing.T) {
 		{"Count", []any{1, nil}, "actor spec " + pkg + "shelf: handler Count takes a string as argument 2, not a <nil>"},
 	}
 	for _, c := range cases {
-		if _, err := a(ctx{}, c.method, c.args); err == nil || err.Error() != c.want {
+		if _, err := a(ctx{}, actorsys.Message{Name: c.method, Args: c.args}); err == nil || err.Error() != c.want {
 			t.Errorf("dispatch(%s, %v) = %v; want %q", c.method, c.args, err, c.want)
 		}
 	}
@@ -172,7 +173,7 @@ func TestASpecRefusesAnotherContextType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := shelf("ann", "Clear", nil); err == nil || err.Error() != want {
+	if _, err := shelf("ann", actorsys.Message{Name: "Clear", Args: nil}); err == nil || err.Error() != want {
 		t.Errorf("dispatch = %v; want %q", err, want)
 	}
 }
@@ -223,7 +224,7 @@ func TestAStartedActorKnowsItsKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := dispatch(ctx{}, "Label", nil); got != "shelf s7" || err != nil {
+	if got, err := dispatch(ctx{}, actorsys.Message{Name: "Label", Args: nil}); got != "shelf s7" || err != nil {
 		t.Fatalf("Label = %v, %v; want shelf s7", got, err)
 	}
 }
@@ -257,12 +258,12 @@ func TestAHandlerTakesWhatItsInterfaceParametersAccept(t *testing.T) {
 		"1s 42":       {time.Second, 42},
 		"<nil> <nil>": {nil, nil},
 	} {
-		if got, err := a(ctx{}, "Tag", args); got != want || err != nil {
+		if got, err := a(ctx{}, actorsys.Message{Name: "Tag", Args: args}); got != want || err != nil {
 			t.Errorf("Tag(%v) = %v, %v; want %s", args, got, err, want)
 		}
 	}
 	const want = "actor spec " + pkg + "tagged: handler Tag takes a fmt.Stringer as argument 1, not a int"
-	if _, err := a(ctx{}, "Tag", []any{7, nil}); err == nil || err.Error() != want {
+	if _, err := a(ctx{}, actorsys.Message{Name: "Tag", Args: []any{7, nil}}); err == nil || err.Error() != want {
 		t.Errorf("Tag(7, nil) = %v; want %s", err, want)
 	}
 }
