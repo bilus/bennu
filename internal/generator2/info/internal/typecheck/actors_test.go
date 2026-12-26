@@ -81,11 +81,51 @@ func TestFindActorsReturnsTheMarkedStructsBesideAnUndefinedRef(t *testing.T) {
 		t.Fatalf("FindActors found\n%s\nwant\n%s", strings.Join(found, "\n"), strings.Join(want, "\n"))
 	}
 	var imports []string
-	for _, i := range actors[0].Methods[0].Imports {
+	for _, i := range actors[0].Methods[0].ParamImports {
 		imports = append(imports, i.Path)
 	}
 	if want := []string{"github.com/bilus/bennu", "time"}; !slices.Equal(imports, want) {
 		t.Fatalf("Deposit uses the imports %v; want %v", imports, want)
+	}
+}
+
+// bankDesk declares a handler on an alias of its actor, a method without a receiver, and a line directive.
+const bankDesk = `package bank
+
+import "github.com/bilus/bennu"
+
+//line ../elsewhere.go:1
+type Desk struct {
+	bennu.Actor
+}
+
+type Counter = Desk
+
+func (c *Counter) Open(bennu.Ctx) {}
+
+func () Lost() {}
+`
+
+func TestFindActorsNamesTheRealFileAndFindsAHandlerOnAnAliasOfTheActor(t *testing.T) {
+	dir := gentest.WriteModule(t, "typecheck.test", map[string]string{"bank/desk.go": bankDesk})
+	actors, err := typecheck.FindActors(filepath.Join(dir, "bank"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(actors) != 1 || actors[0].Pos.Filename != filepath.Join(dir, "bank", "desk.go") {
+		t.Fatalf("FindActors = %+v; want the actor Desk in bank/desk.go", actors)
+	}
+	if methods := actors[0].Methods; len(methods) != 1 || methods[0].Func.Name() != "Open" {
+		t.Fatalf("Desk has the methods %+v; want Open alone", methods)
+	}
+}
+
+func TestFindActorsRefusesAnEmbeddedActorWithoutAKnownType(t *testing.T) {
+	dir := gentest.WriteModule(t, "typecheck.test", map[string]string{"bank/account.go": strings.Replace(bankAccount, `"github.com/bilus/bennu"`, `bn "github.com/bilus/bennu"`, 1)})
+	_, err := typecheck.FindActors(filepath.Join(dir, "bank"))
+	const want = "bank/account.go:10:2: the embedded Actor of Account has no known type"
+	if err == nil || generr.RelativePaths(dir, err).Error() != want {
+		t.Fatalf("FindActors = %v; want %s", err, want)
 	}
 }
 
