@@ -13,7 +13,7 @@ import (
 
 func TestAProgramReachesEachKindOfHandlerThroughTheEmittedRef(t *testing.T) {
 	dir := gentest.WriteModule(t, "emit.test", gentest.LoadFixtureFiles(t, "testdata/shop"))
-	actors, err := info.LoadActors(filepath.Join(dir, "shop"))
+	actors, _, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	if err != nil {
 		t.Fatal(err)
 	}

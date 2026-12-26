@@ -19,9 +19,9 @@ func texts(params []typecheck.Param) string {
 	return strings.Join(parts, ", ")
 }
 
-func TestFindActorsReturnsTheMarkedStructsBesideAnUndefinedRef(t *testing.T) {
+func TestFindActorsAndTopicsReturnsTheMarkedStructsBesideAnUndefinedRef(t *testing.T) {
 	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/marked"))
-	actors, err := typecheck.FindActors(filepath.Join(dir, "bank"))
+	actors, _, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestFindActorsReturnsTheMarkedStructsBesideAnUndefinedRef(t *testing.T) {
 		"teller.go: Vault: Lock(bennu.Ctx) ()",
 	}
 	if !slices.Equal(found, want) {
-		t.Fatalf("FindActors found\n%s\nwant\n%s", strings.Join(found, "\n"), strings.Join(want, "\n"))
+		t.Fatalf("FindActorsAndTopics found\n%s\nwant\n%s", strings.Join(found, "\n"), strings.Join(want, "\n"))
 	}
 	var imports []string
 	for _, i := range actors[0].Methods[0].ParamImports {
@@ -49,36 +49,53 @@ func TestFindActorsReturnsTheMarkedStructsBesideAnUndefinedRef(t *testing.T) {
 	}
 }
 
-func TestFindActorsNamesTheRealFileAndFindsAHandlerOnAnAliasOfTheActor(t *testing.T) {
+func TestFindActorsAndTopicsNamesTheRealFileAndFindsAHandlerOnAnAliasOfTheActor(t *testing.T) {
 	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/aliased"))
-	actors, err := typecheck.FindActors(filepath.Join(dir, "bank"))
+	actors, _, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(actors) != 1 || actors[0].Pos.Filename != filepath.Join(dir, "bank", "desk.go") {
-		t.Fatalf("FindActors = %+v; want the actor Desk in bank/desk.go", actors)
+		t.Fatalf("FindActorsAndTopics = %+v; want the actor Desk in bank/desk.go", actors)
 	}
 	if methods := actors[0].Methods; len(methods) != 1 || methods[0].Func.Name() != "Open" {
 		t.Fatalf("Desk has the methods %+v; want Open alone", methods)
 	}
 }
 
-func TestFindActorsRefusesAnEmbeddedActorWithoutAKnownType(t *testing.T) {
+func TestFindActorsAndTopicsRefusesAnEmbeddedActorWithoutAKnownType(t *testing.T) {
 	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/unresolved"))
-	_, err := typecheck.FindActors(filepath.Join(dir, "bank"))
+	_, _, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	const want = "bank/account.go:10:2: the embedded Actor of Account has no known type"
 	if err == nil || generr.RelativePaths(dir, err).Error() != want {
-		t.Fatalf("FindActors = %v; want %s", err, want)
+		t.Fatalf("FindActorsAndTopics = %v; want %s", err, want)
 	}
 }
 
-func TestFindActorsReportsASyntaxError(t *testing.T) {
+func TestFindActorsAndTopicsReportsASyntaxError(t *testing.T) {
 	files := gentest.LoadFixtureFiles(t, "testdata/marked")
 	files["bank/broken.go"] = "package bank\n\nfunc {\n"
 	dir := gentest.WriteModule(t, "typecheck.test", files)
-	_, err := typecheck.FindActors(filepath.Join(dir, "bank"))
+	_, _, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	const want = "bank/broken.go:3:6: expected 'IDENT', found '{'\n"
 	if err == nil || !strings.HasPrefix(generr.RelativePaths(dir, err).Error(), want) {
-		t.Fatalf("FindActors = %v; want an error that starts with %s", err, want)
+		t.Fatalf("FindActorsAndTopics = %v; want an error that starts with %s", err, want)
+	}
+}
+
+func TestFindActorsAndTopicsReturnsTheInterfacesThatEmbedTopic(t *testing.T) {
+	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/news"))
+	_, topics, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	for _, topic := range topics {
+		for _, m := range topic.Methods {
+			found = append(found, filepath.Base(topic.Pos.Filename)+": "+topic.Type.Name()+": "+m.Func.Name()+"("+texts(m.Params)+")")
+		}
+	}
+	if want := []string{"news.go: News: Opened(lv bennu.Ctx, at time.Time)"}; len(topics) != 1 || !slices.Equal(found, want) {
+		t.Fatalf("FindActorsAndTopics found %d topics with\n%s\nwant\n%s", len(topics), strings.Join(found, "\n"), strings.Join(want, "\n"))
 	}
 }
