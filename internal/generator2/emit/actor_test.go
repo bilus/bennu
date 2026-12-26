@@ -48,6 +48,18 @@ func (c *Cart) Wait(lv bennu.Ctx, err string, time int) (time.Duration, error) {
 func (c *Cart) Audit(bennu.Ctx) status.Err { return nil }
 `
 
+// shopCartLater holds a handler of Cart in a second file, which names the import of time explicitly.
+const shopCartLater = `package shop
+
+import (
+	time "time"
+
+	"github.com/bilus/bennu"
+)
+
+func (c *Cart) Later(bennu.Ctx, time.Duration) error { return nil }
+`
+
 // shopIdle is an actor without handlers.
 const shopIdle = `package shop
 
@@ -85,12 +97,13 @@ func main() {
 	fmt.Println(cart.Tag(lv, "gift"))
 	fmt.Println(cart.Wait(lv, "late", 3))
 	fmt.Println(cart.Audit(lv), shop.IdleRef{Key: "i"}.Key)
+	fmt.Println(cart.Later(lv, time.Second))
 }
 `
 
 func TestAProgramReachesEachKindOfHandlerThroughTheEmittedRef(t *testing.T) {
 	dir := gentest.WriteModule(t, "emit.test", map[string]string{
-		"shop/cart.go": shopCart, "shop/idle.go": shopIdle, "shop/status/status.go": shopStatus, "main.go": shopMain,
+		"shop/cart.go": shopCart, "shop/cart_later.go": shopCartLater, "shop/idle.go": shopIdle, "shop/status/status.go": shopStatus, "main.go": shopMain,
 	})
 	actors, err := info.LoadActors(filepath.Join(dir, "shop"))
 	if err != nil {
@@ -111,7 +124,7 @@ func TestAProgramReachesEachKindOfHandlerThroughTheEmittedRef(t *testing.T) {
 	run := exec.Command("go", "run", "-mod=mod", ".")
 	run.Dir = dir
 	got, err := run.CombinedOutput()
-	const want = "2 <nil>\nnative: call Check on emit.test/shop.Cart/c1: the cart c1 holds 2 items\n<nil>\n1 <nil>\n1m0s <nil>\ntag gift <nil>\n0s <nil>\n<nil> i\n"
+	const want = "2 <nil>\nnative: call Check on emit.test/shop.Cart/c1: the cart c1 holds 2 items\n<nil>\n1 <nil>\n1m0s <nil>\ntag gift <nil>\n0s <nil>\n<nil> i\n<nil>\n"
 	if err != nil || string(got) != want {
 		t.Fatalf("the program ended with %v and printed\n%s\nwant\n%s\nwith the proxy file\n%s", err, got, want, outs[0].Text())
 	}
