@@ -230,7 +230,7 @@ func render(v View, lv livectx.Ctx, state any) (*tree.Tree, error) {
 // newCtx returns the context of a joined page, after every hook.
 // NOTE: It is the interpreter's one call of livectx.New, so no context skips the hooks.
 func (s *Interpreter) newCtx(j event.Join, u *url.URL) livectx.Ctx {
-	lv := livectx.New(s.ctx, j.View, u, j.Session, true)
+	lv := livectx.WithSubscriber(livectx.New(s.ctx, j.View, u, j.Session, true), j.Subscriber)
 	for _, hook := range s.ctxHooks {
 		lv = hook(lv)
 	}

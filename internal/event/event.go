@@ -6,6 +6,7 @@ package event
 import (
 	"slices"
 
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/effect"
 )
 
@@ -24,6 +25,8 @@ type Join struct {
 	URL       string
 	ClientURL string
 	Session   map[string]string
+	// Subscriber takes the calls of the topics that the page subscribes to.
+	Subscriber actorsys.Subscriber //exhaustruct:optional
 }
 
 // ClientEvent delivers a client's event, with the method it named and its values.
