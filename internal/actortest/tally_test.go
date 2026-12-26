@@ -1,5 +1,3 @@
-//go:build acceptance
-
 package actortest_test
 
 import (
@@ -21,11 +19,10 @@ type fixture struct {
 
 func startAppWithTallyActor(t *testing.T) fixture {
 	t.Helper()
-	f := fixture{starts: new(atomic.Int32), gate: make(chan struct{})}
+	starts, gate := new(atomic.Int32), make(chan struct{})
 	app := bennu.NewApp()
-	bennu.RegisterActor(&app, actortest.NewTallyFactory(f.starts, f.gate))
-	f.lv = app.Ctx(t.Context())
-	return f
+	bennu.RegisterActor(&app, actortest.NewTallyFactory(starts, gate))
+	return fixture{lv: app.Ctx(t.Context()), starts: starts, gate: gate}
 }
 
 func TestARefCallReturnsTheHandlersResult(t *testing.T) {

@@ -1,5 +1,3 @@
-//go:build acceptance
-
 // Package actortest holds an actor and a topic for the tests of the generated proxies.
 package actortest
 
@@ -28,7 +26,7 @@ func NewTallyFactory(starts *atomic.Int32, gate <-chan struct{}) func(bennu.Ctx,
 		if key == "broken" {
 			return nil, ErrBroken
 		}
-		return &Tally{gate: gate}, nil
+		return &Tally{Actor: bennu.Actor{}, total: 0, gate: gate}, nil
 	}
 }
 
