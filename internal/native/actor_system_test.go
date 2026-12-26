@@ -1,0 +1,243 @@
+package native_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/bilus/bennu/internal/actor"
+	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/internal/livectx"
+	"github.com/bilus/bennu/internal/native"
+)
+
+var (
+	errOverdrawn = errors.New("overdrawn")
+	errNoAccount = errors.New("no account")
+)
+
+// account is the actor of these tests.
+type account struct {
+	bank    *bank
+	balance int
+}
+
+// bank is what the tests observe of every account.
+type bank struct {
+	opened  atomic.Int32  //exhaustruct:optional factory calls
+	closed  atomic.Bool   //exhaustruct:optional while set, the factory fails
+	inside  atomic.Int32  //exhaustruct:optional handlers running now
+	most    atomic.Int32  //exhaustruct:optional the largest value of inside
+	waiting chan struct{} // Wait sends here when it starts
+	vault   chan struct{} // Wait returns after its close
+}
+
+func (b *bank) open(_ livectx.Ctx, key string) (*account, error) {
+	b.opened.Add(1)
+	if b.closed.Load() {
+		return nil, errNoAccount
+	}
+	if key == "panic" {
+		panic("the factory panicked")
+	}
+	return &account{bank: b, balance: 0}, nil
+}
+
+func (a *account) Deposit(_ livectx.Ctx, n int) (int, error) {
+	now := a.bank.inside.Add(1)
+	defer a.bank.inside.Add(-1)
+	if now > a.bank.most.Load() {
+		a.bank.most.Store(now)
+	}
+	time.Sleep(time.Millisecond)
+	a.balance += n
+	return a.balance, nil
+}
+
+func (a *account) Withdraw(_ livectx.Ctx, n int) error {
+	if n > a.balance {
+		return errOverdrawn
+	}
+	a.balance -= n
+	return nil
+}
+
+func (a *account) Wait(livectx.Ctx) error {
+	a.bank.waiting <- struct{}{}
+	<-a.bank.vault
+	return nil
+}
+
+func (*account) Crash(livectx.Ctx) error { panic("the handler panicked") }
+
+// accounts is the spec name of account.
+const accounts = "github.com/bilus/bennu/internal/native_test.account"
+
+func at(key string) actorsys.ActorAddress { return actorsys.ActorAddress{Spec: accounts, Key: key} }
+
+func start(t *testing.T) (*native.ActorSystem, *bank) {
+	t.Helper()
+	b := &bank{waiting: make(chan struct{}, 1), vault: make(chan struct{})}
+	spec, err := actor.NewSpec(b.open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sys := native.NewActorSystem()
+	if err := sys.Register(spec); err != nil {
+		t.Fatal(err)
+	}
+	return sys, b
+}
+
+func TestCallReturnsTheHandlersReplyAndKeepsTheActorsState(t *testing.T) {
+	sys, _ := start(t)
+	for _, want := range []int{2, 4, 6} {
+		if got, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{2}); got != want || err != nil {
+			t.Fatalf("Deposit = %v, %v; want %d", got, err, want)
+		}
+	}
+	if got, err := sys.Call(t.Context(), at("a1"), "Withdraw", []any{5}); got != nil || err != nil {
+		t.Fatalf("Withdraw = %v, %v; want no reply and no error", got, err)
+	}
+}
+
+func TestEachAddressHasOneActor(t *testing.T) {
+	sys, b := start(t)
+	for _, key := range []string{"a1", "a2", "a1", "a2"} {
+		if _, err := sys.Call(t.Context(), at(key), "Deposit", []any{1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := sys.Call(t.Context(), at("a2"), "Deposit", []any{0}); got != 2 {
+		t.Errorf("the balance of a2 = %v; want 2, its own deposits", got)
+	}
+	if n := b.opened.Load(); n != 2 {
+		t.Errorf("the factory ran %d times; want once per address", n)
+	}
+}
+
+func TestHandlersOfOneActorRunOneAtATime(t *testing.T) {
+	sys, b := start(t)
+	var calls sync.WaitGroup
+	for range 20 {
+		calls.Go(func() {
+			if _, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{1}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	calls.Wait()
+	if got, _ := sys.Call(t.Context(), at("a1"), "Deposit", []any{0}); got != 20 {
+		t.Errorf("the balance = %v; want 20", got)
+	}
+	if most := b.most.Load(); most != 1 {
+		t.Errorf("%d handlers ran at the same time; want 1", most)
+	}
+	if n := b.opened.Load(); n != 1 {
+		t.Errorf("the factory ran %d times for one address; want 1", n)
+	}
+}
+
+func TestCallReturnsTheHandlersError(t *testing.T) {
+	sys, _ := start(t)
+	_, err := sys.Call(t.Context(), at("a1"), "Withdraw", []any{1})
+	if !errors.Is(err, errOverdrawn) || err.Error() != "native: call Withdraw on "+accounts+"/a1: overdrawn" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAFailedFactoryReachesTheCallerAndTheNextCallStartsAgain(t *testing.T) {
+	sys, b := start(t)
+	b.closed.Store(true)
+	_, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{1})
+	if !errors.Is(err, errNoAccount) || err.Error() != "native: start actor "+accounts+"/a1: no account" {
+		t.Fatalf("err = %v", err)
+	}
+	b.closed.Store(false)
+	if got, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{1}); got != 1 || err != nil {
+		t.Fatalf("the next Deposit = %v, %v; want 1 from a new actor", got, err)
+	}
+	if n := b.opened.Load(); n != 2 {
+		t.Errorf("the factory ran %d times; want 2", n)
+	}
+}
+
+func TestAPanicReachesItsCallerAndTheActorSystemGoesOn(t *testing.T) {
+	sys, _ := start(t)
+	if _, err := sys.Call(t.Context(), at("panic"), "Deposit", []any{1}); err == nil || !strings.Contains(err.Error(), "the factory panicked") {
+		t.Fatalf("a panic in the factory gave %v", err)
+	}
+	if _, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{3}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sys.Call(t.Context(), at("a1"), "Crash", nil); err == nil || !strings.Contains(err.Error(), "the handler panicked") {
+		t.Fatalf("a panic in a handler gave %v", err)
+	}
+	if got, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{0}); got != 3 || err != nil {
+		t.Fatalf("Deposit after the panic = %v, %v; want the kept balance 3", got, err)
+	}
+}
+
+func TestCallEndsWithItsContext(t *testing.T) {
+	sys, b := start(t)
+	defer close(b.vault)
+	first := make(chan error, 1)
+	go func() {
+		_, err := sys.Call(context.Background(), at("a1"), "Wait", nil)
+		first <- err
+	}()
+	<-b.waiting // the actor is now inside Wait
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	_, err := sys.Call(ctx, at("a1"), "Deposit", []any{1}) // waits behind Wait
+	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: call Deposit on "+accounts+"/a1: context deadline exceeded" {
+		t.Fatalf("err = %v", err)
+	}
+	select {
+	case err := <-first:
+		t.Fatalf("the first call ended early: %v", err)
+	default:
+	}
+}
+
+func TestCallRefusesAnUnknownSpecHandlerOrArgument(t *testing.T) {
+	sys, b := start(t)
+	cases := []struct {
+		to     actorsys.ActorAddress
+		method string
+		args   []any
+		want   string
+	}{
+		{actorsys.ActorAddress{Spec: "ledger", Key: "l1"}, "Deposit", []any{1}, "native: no actor spec ledger"},
+		{at("a1"), "Close", nil, "native: actor spec " + accounts + " has no handler Close"},
+		{at("a1"), "Deposit", []any{"one"}, "native: call Deposit on " + accounts + "/a1: actor spec " + accounts + ": handler Deposit takes a int as argument 1, not a string"},
+	}
+	for _, c := range cases {
+		if _, err := sys.Call(t.Context(), c.to, c.method, c.args); err == nil || err.Error() != c.want {
+			t.Errorf("Call(%v, %s) = %v; want %q", c.to, c.method, err, c.want)
+		}
+	}
+	if n := b.opened.Load(); n != 1 {
+		t.Errorf("the factory ran %d times; want 1, for the call with a known handler", n)
+	}
+}
+
+func TestRegisterRefusesARegisteredSpecAndAnEmptySpec(t *testing.T) {
+	sys, b := start(t)
+	again, err := actor.NewSpec(b.open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "native: actor spec " + accounts + " is registered already"
+	if err := sys.Register(again); err == nil || err.Error() != want {
+		t.Fatalf("Register = %v; want %q", err, want)
+	}
+	want = "native: register an actor spec: the name is empty"
+	if err := sys.Register(actor.Spec{}); err == nil || err.Error() != want {
+		t.Fatalf("Register = %v; want %q", err, want)
+	}
+}
