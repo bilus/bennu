@@ -8,7 +8,7 @@ const open = async (context, path) => {
   return page;
 };
 
-test.skip('tally: a click in one view updates every view of the same tally', async ({ context }) => {
+test('tally: a click in one view updates every view of the same tally', async ({ context }) => {
   const first = await open(context, '/tally/shared');
   const second = await open(context, '/tally/shared');
   const other = await open(context, '/tally/other');
@@ -20,7 +20,7 @@ test.skip('tally: a click in one view updates every view of the same tally', asy
   await expect(other.locator('#tally .total')).toHaveText('0');
 });
 
-test.skip('tally: a view opened later shows the total the actor kept', async ({ context }) => {
+test('tally: a view opened later shows the total the actor kept', async ({ context }) => {
   const first = await open(context, '/tally/kept');
   await first.locator('#tally button.add').click();
   await expect(first.locator('#tally .total')).toHaveText('1');
