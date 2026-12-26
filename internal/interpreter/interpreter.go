@@ -37,16 +37,31 @@ type Interpreter struct {
 	// sets the cause: errClosed for Close, the reported error for crash.
 	ctx    context.Context
 	cancel context.CancelCauseFunc
+	// ctxHooks complete, in order, the context that a join builds.
+	ctxHooks []func(livectx.Ctx) livectx.Ctx
 	// lv is built at the join over ctx and reused by every event.
 	lv    livectx.Ctx
 	state any
 	tree  *tree.Tree
 }
 
+// Option changes an [Interpreter] that New creates.
+type Option func(*Interpreter)
+
+// WithCtxHook passes the context of the page's join through hook before the mount.
+// Several hooks run in the order of their options.
+func WithCtxHook(hook func(livectx.Ctx) livectx.Ctx) Option {
+	return func(s *Interpreter) { s.ctxHooks = append(s.ctxHooks, hook) }
+}
+
 // New creates an [Interpreter] for v.
-func New(v View) *Interpreter {
+func New(v View, opts ...Option) *Interpreter {
 	ctx, cancel := context.WithCancelCause(context.Background())
-	return &Interpreter{view: v, ctx: ctx, cancel: cancel}
+	s := &Interpreter{view: v, ctx: ctx, cancel: cancel}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // Handle processes m and returns its effects, along with a flag indicating
@@ -90,7 +105,7 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 		if err := checkClientURL(u, j.ClientURL); err != nil {
 			return err
 		}
-		s.lv = livectx.New(s.ctx, j.View, u, j.Session, true)
+		s.lv = s.newCtx(j, u)
 		state, err := s.view.Mount(s.lv)
 		if err != nil {
 			return err
@@ -210,4 +225,14 @@ func render(v View, lv livectx.Ctx, state any) (*tree.Tree, error) {
 		return nil, fmt.Errorf("render: Render returned a nil tree with no error, for state %T", state)
 	}
 	return t, nil
+}
+
+// newCtx returns the context of a joined page, after every hook.
+// NOTE: It is the interpreter's one call of livectx.New, so no context skips the hooks.
+func (s *Interpreter) newCtx(j event.Join, u *url.URL) livectx.Ctx {
+	lv := livectx.New(s.ctx, j.View, u, j.Session, true)
+	for _, hook := range s.ctxHooks {
+		lv = hook(lv)
+	}
+	return lv
 }
