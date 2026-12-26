@@ -70,8 +70,9 @@ func mountVisitPage(lv bennu.Ctx) (*visitPage, error) {
 	return &visitPage{label: label}, err
 }
 
-func renderVisitPage(_ bennu.Ctx, p *visitPage) (*tree.Tree, error) {
-	return tree.New([]string{"<p>" + p.label + "</p>"}), nil
+func renderVisitPage(lv bennu.Ctx, p *visitPage) (*tree.Tree, error) {
+	label, err := livegen.Call[visits, string](lv, "home", "Next")
+	return tree.New([]string{"<p>" + p.label + ", " + label + "</p>"}), err
 }
 
 func TestAPageCallsAnActorInItsRenderAndAfterItsJoin(t *testing.T) {
@@ -89,8 +90,8 @@ func TestAPageCallsAnActorInItsRenderAndAfterItsJoin(t *testing.T) {
 	}
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
-	if err != nil || !strings.Contains(string(body), "<p>home 1</p>") {
-		t.Fatalf("the HTTP render, read with %v, lacks the first visit:\n%s", err, body)
+	if err != nil || !strings.Contains(string(body), "<p>home 1, home 2</p>") {
+		t.Fatalf("the HTTP render, read with %v, lacks the visits of its mount and its render:\n%s", err, body)
 	}
 
 	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/live/websocket?vsn=2.0.0", nil)
@@ -105,7 +106,7 @@ func TestAPageCallsAnActorInItsRenderAndAfterItsJoin(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, reply, err := conn.ReadMessage()
-	if err != nil || !strings.Contains(string(reply), "home 2") {
-		t.Fatalf("the join's reply, read with %v, lacks the second visit:\n%s", err, reply)
+	if err != nil || !strings.Contains(string(reply), "home 3, home 4") {
+		t.Fatalf("the join's reply, read with %v, lacks the visits of its mount and its render:\n%s", err, reply)
 	}
 }
