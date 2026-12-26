@@ -16,6 +16,9 @@ var _ form.Values = livegen.Event{}
 
 // TestBennuImportsNoForm checks the root package's dependencies leave out form.
 func TestBennuImportsNoForm(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts the go command")
+	}
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("no go command on the path")
 	}

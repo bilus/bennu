@@ -30,9 +30,12 @@ generate:
 
 # test lints, runs tests, including the examples' tests, except those in
 # directories starting with _, and runs the end-to-end tests.
+# SHORT=true skips the tests that start the go command or load packages.
+GOTEST = go test $(if $(filter true,$(SHORT)),-short)
+
 test: lint
-	go test -timeout 30m ./...
-	@for d in examples/[!_]*/; do echo "go test: $$d"; ( cd "$$d" && go test ./... ) || exit 1; done
+	$(GOTEST) -timeout 30m ./...
+	@for d in examples/[!_]*/; do echo "go test: $$d"; ( cd "$$d" && $(GOTEST) ./... ) || exit 1; done
 	cd e2e && npx playwright test
 
 # lint reads its linters from .golangci.yml. Note: it generates code.

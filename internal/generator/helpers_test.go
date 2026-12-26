@@ -144,6 +144,9 @@ func fixtureModule(t *testing.T, name string) string {
 // makeModule makes dir a module named fixture, with bennu replaced by this checkout.
 func makeModule(t *testing.T, dir string) {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("starts the go command")
+	}
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("no go command on the path")
 	}
@@ -167,6 +170,9 @@ func generateModule(t *testing.T, dir, path string) {
 // runGo runs go with the arguments in the directory, or fails the test.
 func runGo(t *testing.T, dir string, args ...string) {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("starts the go command")
+	}
 	cmd := exec.Command("go", args...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -177,6 +183,9 @@ func runGo(t *testing.T, dir string, args ...string) {
 // goTest runs go test in the directory and returns its output, failing or not.
 func goTest(t *testing.T, dir string, args ...string) string {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("starts the go command")
+	}
 	cmd := exec.Command("go", append([]string{"test", "-count=1"}, args...)...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
@@ -208,6 +217,9 @@ func writeFile(t *testing.T, path, text string) {
 // buildFixture returns the compiler's output for a fixture's module.
 func buildFixture(t *testing.T, dir string) string {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("starts the go command")
+	}
 	build := exec.Command("go", "build", ".")
 	build.Dir = dir
 	out, _ := build.CombinedOutput()
