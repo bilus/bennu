@@ -22,6 +22,15 @@ type ActorDecl struct {
 	Methods []MethodDecl
 }
 
+// TopicDecl is a checked interface declaration that embeds the runtime's Topic.
+type TopicDecl struct {
+	Type *types.TypeName
+	// Pos is the place of the interface's name.
+	Pos token.Position
+	// Methods are the exported methods that the interface declares itself, in source order.
+	Methods []MethodDecl
+}
+
 // MethodDecl is a checked method declaration with its types as the source writes them.
 type MethodDecl struct {
 	Func *types.Func
@@ -35,11 +44,11 @@ type MethodDecl struct {
 	ResultImports [][]ImportReference
 }
 
-// FindActors returns the actors that the packages under an absolute directory declare, in source order.
+// FindActorsAndTopics returns the actors and topics that the packages under an absolute directory declare, in source order.
 // It reports syntax errors alone, so a name that is undefined before generation hides no actor.
-func FindActors(dir string) ([]ActorDecl, error) {
+func FindActorsAndTopics(dir string) ([]ActorDecl, []TopicDecl, error) {
 	if !filepath.IsAbs(dir) {
-		return nil, fmt.Errorf("internal error: the path %s is not absolute", dir)
+		return nil, nil, fmt.Errorf("internal error: the path %s is not absolute", dir)
 	}
 	cfg := &packages.Config{
 		Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedImports | packages.NeedModule |
@@ -48,14 +57,15 @@ func FindActors(dir string) ([]ActorDecl, error) {
 	}
 	pkgs, err := packages.Load(cfg, "./...")
 	if err != nil {
-		return nil, fmt.Errorf("load the package: %w", err)
+		return nil, nil, fmt.Errorf("load the package: %w", err)
 	}
 	var actors []ActorDecl
+	var topics []TopicDecl
 	var errs []error
 	for _, pkg := range pkgs {
 		for _, e := range pkg.Errors {
 			if e.Kind == packages.ListError {
-				return nil, fmt.Errorf("load the package %s: %s", pkg.PkgPath, e.Msg)
+				return nil, nil, fmt.Errorf("load the package %s: %s", pkg.PkgPath, e.Msg)
 			}
 			if e.Kind == packages.ParseError {
 				errs = append(errs, packageError(e))
@@ -64,11 +74,12 @@ func FindActors(dir string) ([]ActorDecl, error) {
 		found, unresolved := actorsOf(pkg)
 		actors = append(actors, found...)
 		errs = append(errs, unresolved...)
+		topics = append(topics, topicsOf(pkg)...)
 	}
 	if len(errs) > 0 {
-		return nil, errors.Join(errs...)
+		return nil, nil, errors.Join(errs...)
 	}
-	return actors, nil
+	return actors, topics, nil
 }
 
 // actorsOf returns the package's structs that embed the runtime's Actor.
@@ -100,6 +111,42 @@ func actorsOf(pkg *packages.Package) ([]ActorDecl, []error) {
 		}
 	}
 	return actors, errs
+}
+
+// topicsOf returns the package's interfaces that embed the runtime's Topic.
+func topicsOf(pkg *packages.Package) []TopicDecl {
+	var topics []TopicDecl
+	for _, file := range pkg.Syntax {
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				ts, ok := spec.(*ast.TypeSpec)
+				if !ok {
+					continue
+				}
+				iface, ok := ts.Type.(*ast.InterfaceType)
+				obj, isType := pkg.TypesInfo.Defs[ts.Name].(*types.TypeName)
+				if !ok || !isType || obj.IsAlias() || !embedsRuntimeType(obj.Type(), "Topic") {
+					continue
+				}
+				var methods []MethodDecl
+				for _, field := range iface.Methods.List {
+					ft, ok := field.Type.(*ast.FuncType)
+					if !ok || len(field.Names) != 1 || !field.Names[0].IsExported() {
+						continue
+					}
+					if fn, ok := pkg.TypesInfo.Defs[field.Names[0]].(*types.Func); ok {
+						methods = append(methods, methodDecl(pkg, fn, field.Names[0], ft))
+					}
+				}
+				topics = append(topics, TopicDecl{Type: obj, Pos: pkg.Fset.PositionFor(ts.Name.Pos(), false), Methods: methods})
+			}
+		}
+	}
+	return topics
 }
 
 // unresolvedActor returns the struct's embedded field named Actor that the type checker could not resolve, or nil.
@@ -139,28 +186,33 @@ func methodsOf(pkg *packages.Package, on *types.TypeName) []MethodDecl {
 			if !ok || receiverOf(obj) != on {
 				continue
 			}
-			sig := obj.Signature()
-			var results []Param
-			var resultImports [][]ImportReference
-			if fn.Type.Results != nil {
-				results = paramsOf(pkg.Fset, fn.Type.Results, func(i int) types.Type { return sig.Results().At(i).Type() })
-				for _, field := range fn.Type.Results.List {
-					for range max(len(field.Names), 1) {
-						resultImports = append(resultImports, collectImportsInNodes(pkg, field.Type))
-					}
-				}
-			}
-			methods = append(methods, MethodDecl{
-				Func:          obj,
-				Pos:           pkg.Fset.PositionFor(fn.Name.Pos(), false),
-				Params:        paramsOf(pkg.Fset, fn.Type.Params, func(i int) types.Type { return sig.Params().At(i).Type() }),
-				Results:       results,
-				ParamImports:  collectImportsInNodes(pkg, fn.Type.Params),
-				ResultImports: resultImports,
-			})
+			methods = append(methods, methodDecl(pkg, obj, fn.Name, fn.Type))
 		}
 	}
 	return methods
+}
+
+// methodDecl returns the declaration of a method from its name and its type in the source.
+func methodDecl(pkg *packages.Package, obj *types.Func, name *ast.Ident, ft *ast.FuncType) MethodDecl {
+	sig := obj.Signature()
+	var results []Param
+	var resultImports [][]ImportReference
+	if ft.Results != nil {
+		results = paramsOf(pkg.Fset, ft.Results, func(i int) types.Type { return sig.Results().At(i).Type() })
+		for _, field := range ft.Results.List {
+			for range max(len(field.Names), 1) {
+				resultImports = append(resultImports, collectImportsInNodes(pkg, field.Type))
+			}
+		}
+	}
+	return MethodDecl{
+		Func:          obj,
+		Pos:           pkg.Fset.PositionFor(name.Pos(), false),
+		Params:        paramsOf(pkg.Fset, ft.Params, func(i int) types.Type { return sig.Params().At(i).Type() }),
+		Results:       results,
+		ParamImports:  collectImportsInNodes(pkg, ft.Params),
+		ResultImports: resultImports,
+	}
 }
 
 // receiverOf returns the named type of a method's receiver, behind a pointer too.
@@ -180,15 +232,20 @@ func receiverOf(method *types.Func) *types.TypeName {
 	return named.Obj()
 }
 
-// embedsRuntimeType reports whether t is a struct with the runtime's named type as an embedded field.
+// embedsRuntimeType reports whether t is a struct or an interface that embeds the runtime's named type.
 func embedsRuntimeType(t types.Type, name string) bool {
-	s, ok := t.Underlying().(*types.Struct)
-	if !ok {
-		return false
-	}
-	for f := range s.Fields() {
-		if f.Embedded() && isRuntimeType(f.Type(), name) {
-			return true
+	switch u := t.Underlying().(type) {
+	case *types.Struct:
+		for f := range u.Fields() {
+			if f.Embedded() && isRuntimeType(f.Type(), name) {
+				return true
+			}
+		}
+	case *types.Interface:
+		for e := range u.EmbeddedTypes() {
+			if isRuntimeType(e, name) {
+				return true
+			}
 		}
 	}
 	return false

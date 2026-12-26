@@ -13,12 +13,12 @@ import (
 
 func TestAnActorsHandlersAreItsExportedMethodsWithACtxFirst(t *testing.T) {
 	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/cart"))
-	actors, err := info.LoadActors(filepath.Join(dir, "shop"))
+	actors, _, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(actors) != 1 || actors[0].Name() != "Cart" || actors[0].PackageName() != "shop" || filepath.Base(actors[0].Path()) != "cart.go" {
-		t.Fatalf("LoadActors = %v; want the actor Cart of package shop in cart.go", actors)
+		t.Fatalf("LoadActorsAndTopics = %v; want the actor Cart of package shop in cart.go", actors)
 	}
 	var found []string
 	for _, h := range actors[0].Handlers() {
@@ -41,9 +41,9 @@ func TestAnActorsHandlersAreItsExportedMethodsWithACtxFirst(t *testing.T) {
 	}
 }
 
-func TestLoadActorsRefusesWhatTheRuntimeRefuses(t *testing.T) {
+func TestLoadActorsAndTopicsRefusesWhatTheRuntimeRefuses(t *testing.T) {
 	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/refused"))
-	_, err := info.LoadActors(filepath.Join(dir, "shop"))
+	_, _, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	want := strings.Join([]string{
 		"shop/cart.go:17:16: the handler Sum of Cart has a variadic parameter",
 		"shop/cart.go:18:16: the handler Size of Cart must return (R, error), error or nothing",
@@ -51,6 +51,36 @@ func TestLoadActorsRefusesWhatTheRuntimeRefuses(t *testing.T) {
 		"shop/cart.go:20:16: the handler Key of Cart has the name of the field Key of CartRef",
 	}, "\n")
 	if err == nil || generr.RelativePaths(dir, err).Error() != want {
-		t.Fatalf("LoadActors = %v\nwant\n%s", err, want)
+		t.Fatalf("LoadActorsAndTopics = %v\nwant\n%s", err, want)
+	}
+}
+
+func TestATopicsHandlersAreItsExportedMethodsWithACtxFirst(t *testing.T) {
+	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/news"))
+	_, topics, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(topics) != 1 || topics[0].Name() != "News" || topics[0].PackageName() != "shop" || filepath.Base(topics[0].Path()) != "news.go" {
+		t.Fatalf("LoadActorsAndTopics = %v; want the topic News of package shop in news.go", topics)
+	}
+	handlers := topics[0].Handlers()
+	if len(handlers) != 1 || handlers[0].Name() != "Added" || len(handlers[0].Args()) != 2 || handlers[0].Args()[1].String() != "n int" {
+		t.Fatalf("the handlers are %v; want Added(item string, n int) alone", handlers)
+	}
+}
+
+func TestLoadActorsAndTopicsRefusesATopicThatHasNoTopicType(t *testing.T) {
+	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/refusedtopic"))
+	_, _, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
+	want := strings.Join([]string{
+		"shop/news.go:7:2: topic method Total has a result",
+		"shop/news.go:8:2: topic method Sum has a variadic parameter",
+		"shop/news.go:9:2: topic method Name has the name of a member of NewsTopic",
+		"shop/news.go:10:2: topic method Subscribe has the name of a member of NewsTopic",
+		"shop/news.go:13:6: the topic Quiet has no method with a Ctx first",
+	}, "\n")
+	if err == nil || generr.RelativePaths(dir, err).Error() != want {
+		t.Fatalf("LoadActorsAndTopics = %v\nwant\n%s", err, want)
 	}
 }

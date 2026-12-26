@@ -15,23 +15,29 @@ type Actor struct {
 	decl typecheck.ActorDecl
 }
 
-// ActorHandler tells the proxy generator how a Ref method reaches one handler of an actor.
+// Topic tells the proxy generator which Topic type an interface marked with bennu.Topic needs.
+type Topic struct {
+	decl typecheck.TopicDecl
+}
+
+// ActorHandler tells the proxy generator how a proxy's method reaches one handler of an actor or of a topic's subscribers.
 type ActorHandler struct {
 	decl typecheck.MethodDecl
 }
 
-// LoadActors returns the actors that the packages under an absolute directory declare, in source order.
+// LoadActorsAndTopics returns the actors and topics that the packages under an absolute directory declare, in source order.
 // It returns an error for a handler with a signature that the runtime refuses.
-func LoadActors(dir string) ([]Actor, error) {
-	decls, err := typecheck.FindActors(dir)
+func LoadActorsAndTopics(dir string) ([]Actor, []Topic, error) {
+	actorDecls, topicDecls, err := typecheck.FindActorsAndTopics(dir)
 	if err != nil {
-		return nil, err //nolint:wrapcheck // typecheck's error names its place
+		return nil, nil, err //nolint:wrapcheck // typecheck's error names its place
 	}
-	actors := xslices.Map(decls, func(d typecheck.ActorDecl) Actor { return Actor{decl: d} })
-	if err := errors.Join(xslices.Map(actors, Actor.check)...); err != nil {
-		return nil, err
+	actors := xslices.Map(actorDecls, func(d typecheck.ActorDecl) Actor { return Actor{decl: d} })
+	topics := xslices.Map(topicDecls, func(d typecheck.TopicDecl) Topic { return Topic{decl: d} })
+	if err := errors.Join(append(xslices.Map(actors, Actor.check), xslices.Map(topics, Topic.check)...)...); err != nil {
+		return nil, nil, err
 	}
-	return actors, nil
+	return actors, topics, nil
 }
 
 // Name returns the name of the actor's struct type.
@@ -57,13 +63,33 @@ func (a Actor) Path() string {
 
 // Handlers returns the actor's handlers in source order: its exported methods with a Ctx first.
 func (a Actor) Handlers() []ActorHandler {
-	var handlers []ActorHandler
-	for _, m := range a.decl.Methods {
-		if len(m.Params) > 0 && typecheck.IsRuntimeCtx(m.Params[0].Type.Type) {
-			handlers = append(handlers, ActorHandler{decl: m})
-		}
+	return handlersAmong(a.decl.Methods)
+}
+
+// Name returns the name of the topic's interface type.
+func (t Topic) Name() string {
+	if t.decl.Type == nil {
+		return ""
 	}
-	return handlers
+	return t.decl.Type.Name()
+}
+
+// PackageName returns the name of the package that declares the topic.
+func (t Topic) PackageName() string {
+	if t.decl.Type == nil {
+		return ""
+	}
+	return t.decl.Type.Pkg().Name()
+}
+
+// Path returns the path of the Go file that declares the topic.
+func (t Topic) Path() string {
+	return t.decl.Pos.Filename
+}
+
+// Handlers returns the methods that a subscriber handles, in source order: the exported ones with a Ctx first.
+func (t Topic) Handlers() []ActorHandler {
+	return handlersAmong(t.decl.Methods)
 }
 
 // Name returns the handler's method name.
@@ -155,6 +181,46 @@ func (h ActorHandler) check(actor string) error {
 		return generr.NewGoError(h.decl.Pos, "the handler %s of %s must return (R, error), error or nothing", h.Name(), actor)
 	}
 	return nil
+}
+
+// check returns an error for a topic that the proxy generator cannot write a Topic type for.
+func (t Topic) check() error {
+	name := t.Name()
+	var errs []error
+	if named, ok := t.decl.Type.Type().(*types.Named); ok && named.TypeParams().Len() > 0 {
+		// TODO(bilus): Write a Topic type with the interface's type parameters.
+		errs = append(errs, generr.NewGoError(t.decl.Pos, "the topic %s has type parameters, which is not supported", name))
+	}
+	if iface, ok := t.decl.Type.Type().Underlying().(*types.Interface); ok && iface.NumMethods() > iface.NumExplicitMethods() {
+		// TODO(bilus): Write a Topic method for a method of an embedded interface.
+		errs = append(errs, generr.NewGoError(t.decl.Pos, "the topic %s gets a method from an embedded interface, which is not supported", name))
+	}
+	handlers := t.Handlers()
+	if len(handlers) == 0 {
+		errs = append(errs, generr.NewGoError(t.decl.Pos, "the topic %s has no method with a Ctx first", name))
+	}
+	for _, h := range handlers {
+		switch {
+		case len(h.decl.Results) > 0:
+			errs = append(errs, generr.NewGoError(h.decl.Pos, "topic method %s has a result", h.Name()))
+		case h.decl.Func.Signature().Variadic():
+			errs = append(errs, generr.NewGoError(h.decl.Pos, "topic method %s has a variadic parameter", h.Name()))
+		case h.Name() == "Name", h.Name() == "Subscribe":
+			errs = append(errs, generr.NewGoError(h.decl.Pos, "topic method %s has the name of a member of %sTopic", h.Name(), name))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// handlersAmong returns the methods with a Ctx first.
+func handlersAmong(methods []typecheck.MethodDecl) []ActorHandler {
+	var handlers []ActorHandler
+	for _, m := range methods {
+		if len(m.Params) > 0 && typecheck.IsRuntimeCtx(m.Params[0].Type.Type) {
+			handlers = append(handlers, ActorHandler{decl: m})
+		}
+	}
+	return handlers
 }
 
 // isError reports whether t is the built-in error type.
