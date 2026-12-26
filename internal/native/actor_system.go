@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"log"
 	"net/url"
 	"sync"
 
@@ -25,7 +26,7 @@ func NewActorSystem() *ActorSystem {
 	return &ActorSystem{specs: map[string]actor.Spec{}, actors: map[actorsys.ActorAddress]*process{}}
 }
 
-// Register makes the spec's actors available to Call; each spec registers once.
+// Register makes the spec's actors available to Call and Send; each spec registers once.
 func (s *ActorSystem) Register(spec actor.Spec) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -44,7 +45,11 @@ func (s *ActorSystem) Register(spec actor.Spec) error {
 // It returns the error of ctx when ctx ends before the handler's result.
 // After an error of ctx the handler may still run.
 func (s *ActorSystem) Call(ctx context.Context, to actorsys.ActorAddress, method string, args []any) (any, error) {
-	p, err := s.processAt(to, method)
+	spec, _, err := s.handlerAt(to, method)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.started(to, spec)
 	if err != nil {
 		return nil, err
 	}
@@ -65,6 +70,29 @@ func (s *ActorSystem) Call(ctx context.Context, to actorsys.ActorAddress, method
 	}
 }
 
+// Send queues the named handler on the actor at to and returns before the handler runs.
+// It refuses a handler with a result, whose caller must use Call.
+// It waits for room in a full inbox until ctx ends.
+func (s *ActorSystem) Send(ctx context.Context, to actorsys.ActorAddress, method string, args []any) error {
+	spec, mode, err := s.handlerAt(to, method)
+	if err != nil {
+		return err
+	}
+	if mode != actor.DispatchSend {
+		return fmt.Errorf("native: send %s to %s/%s: the handler returns a result, so its caller must use Call", method, to.Spec, to.Key)
+	}
+	p, err := s.started(to, spec)
+	if err != nil {
+		return err
+	}
+	select {
+	case p.inbox <- request{method: method, args: args, reply: nil}:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("native: send %s to %s/%s: %w", method, to.Spec, to.Key, ctx.Err())
+	}
+}
+
 // inboxSize bounds the waiting calls of one actor; callers of a full actor wait for room.
 const inboxSize = 64
 
@@ -79,7 +107,7 @@ type process struct {
 type request struct {
 	method string
 	args   []any
-	reply  chan result // buffered, so the actor never waits for a caller that left
+	reply  chan result // nil for a send; buffered, so the actor never waits for a caller that left
 }
 
 // result is a handler's reply and error.
@@ -88,18 +116,24 @@ type result struct {
 	err   error
 }
 
-// processAt returns the started actor at to, after a check that its spec has the handler.
-func (s *ActorSystem) processAt(to actorsys.ActorAddress, method string) (*process, error) {
+// handlerAt returns the spec of to and how a caller reaches its named handler.
+func (s *ActorSystem) handlerAt(to actorsys.ActorAddress, method string) (actor.Spec, actor.DispatchMode, error) {
 	s.mu.Lock()
 	spec, ok := s.specs[to.Spec]
+	s.mu.Unlock()
 	if !ok {
-		s.mu.Unlock()
-		return nil, fmt.Errorf("native: no actor spec %s", to.Spec)
+		return actor.Spec{}, actor.DispatchNone, fmt.Errorf("native: no actor spec %s", to.Spec)
 	}
-	if spec.DispatchMode(method) == actor.DispatchNone {
-		s.mu.Unlock()
-		return nil, fmt.Errorf("native: actor spec %s has no handler %s", to.Spec, method)
+	mode := spec.DispatchMode(method)
+	if mode == actor.DispatchNone {
+		return actor.Spec{}, actor.DispatchNone, fmt.Errorf("native: actor spec %s has no handler %s", to.Spec, method)
 	}
+	return spec, mode, nil
+}
+
+// started returns the actor at to, which it creates by the spec's factory at the first call.
+func (s *ActorSystem) started(to actorsys.ActorAddress, spec actor.Spec) (*process, error) {
+	s.mu.Lock()
 	p, ok := s.actors[to]
 	if !ok {
 		p = &process{inbox: make(chan request, inboxSize)}
@@ -140,7 +174,12 @@ func (s *ActorSystem) run(p *process, spec actor.Spec, to actorsys.ActorAddress)
 				res.value, err = dispatch(lv, req.method, req.args)
 				return err
 			})
-			req.reply <- res
+			switch {
+			case req.reply != nil:
+				req.reply <- res
+			case res.err != nil:
+				log.Printf("native: send %s to %s/%s: %v", req.method, to.Spec, to.Key, res.err)
+			}
 		}
 		return nil
 	})

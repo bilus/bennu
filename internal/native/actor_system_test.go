@@ -32,7 +32,7 @@ type bank struct {
 	closed  atomic.Bool   //exhaustruct:optional while set, the factory fails
 	inside  atomic.Int32  //exhaustruct:optional handlers running now
 	most    atomic.Int32  //exhaustruct:optional the largest value of inside
-	waiting chan struct{} // Wait sends here when it starts
+	waiting chan struct{} // Wait and Park send here when they start
 	vault   chan struct{} // Wait returns after its close
 }
 
@@ -73,6 +73,15 @@ func (a *account) Wait(livectx.Ctx) error {
 }
 
 func (*account) Crash(livectx.Ctx) error { panic("the handler panicked") }
+
+func (a *account) Reset(livectx.Ctx) { a.balance = 0 }
+
+func (a *account) Park(livectx.Ctx) {
+	a.bank.waiting <- struct{}{}
+	<-a.bank.vault
+}
+
+func (*account) Trip(livectx.Ctx) { panic("the sent handler panicked") }
 
 // accounts is the spec name of account.
 const accounts = "github.com/bilus/bennu/internal/native_test.account"
@@ -239,5 +248,101 @@ func TestRegisterRefusesARegisteredSpecAndAnEmptySpec(t *testing.T) {
 	want = "native: register an actor spec: the name is empty"
 	if err := sys.Register(actor.Spec{}); err == nil || err.Error() != want {
 		t.Fatalf("Register = %v; want %q", err, want)
+	}
+}
+
+func TestSendReturnsBeforeItsHandlerEnds(t *testing.T) {
+	sys, b := start(t)
+	defer close(b.vault)
+	if err := sys.Send(t.Context(), at("a1"), "Park", nil); err != nil {
+		t.Fatal(err)
+	}
+	<-b.waiting // Send has returned, and the actor is inside Park
+}
+
+func TestSentAndWaitingCallsRunInTheOrderOfTheirArrival(t *testing.T) {
+	sys, _ := start(t)
+	if _, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{5}); err != nil {
+		t.Fatal(err)
+	}
+	if err := sys.Send(t.Context(), at("a1"), "Reset", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{2}); got != 2 || err != nil {
+		t.Fatalf("Deposit after a sent Reset = %v, %v; want 2", got, err)
+	}
+}
+
+func TestSendsAndCallsFromManyGoroutinesReachOneActor(t *testing.T) {
+	sys, b := start(t)
+	var callers sync.WaitGroup
+	for range 20 {
+		callers.Go(func() {
+			if err := sys.Send(t.Context(), at("a1"), "Reset", nil); err != nil {
+				t.Error(err)
+			}
+			if _, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{1}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	callers.Wait()
+	if n := b.opened.Load(); n != 1 {
+		t.Errorf("the factory ran %d times for one address; want 1", n)
+	}
+}
+
+func TestSendRefusesAHandlerItCannotQueue(t *testing.T) {
+	sys, b := start(t)
+	cases := []struct {
+		to     actorsys.ActorAddress
+		method string
+		want   string
+	}{
+		{at("a1"), "Deposit", "native: send Deposit to " + accounts + "/a1: the handler returns a result, so its caller must use Call"},
+		{at("a1"), "Withdraw", "native: send Withdraw to " + accounts + "/a1: the handler returns a result, so its caller must use Call"},
+		{at("a1"), "Close", "native: actor spec " + accounts + " has no handler Close"},
+		{actorsys.ActorAddress{Spec: "ledger", Key: "l1"}, "Reset", "native: no actor spec ledger"},
+	}
+	for _, c := range cases {
+		if err := sys.Send(t.Context(), c.to, c.method, nil); err == nil || err.Error() != c.want {
+			t.Errorf("Send(%v, %s) = %v; want %q", c.to, c.method, err, c.want)
+		}
+	}
+	if n := b.opened.Load(); n != 0 {
+		t.Errorf("the factory ran %d times; want 0, since no call was queued", n)
+	}
+}
+
+func TestSendToAFullInboxEndsWithItsContext(t *testing.T) {
+	sys, b := start(t)
+	defer close(b.vault)
+	if err := sys.Send(t.Context(), at("a1"), "Park", nil); err != nil {
+		t.Fatal(err)
+	}
+	<-b.waiting // the actor reads no further call
+	for range 64 {
+		if err := sys.Send(t.Context(), at("a1"), "Reset", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	err := sys.Send(ctx, at("a1"), "Reset", nil)
+	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: send Reset to "+accounts+"/a1: context deadline exceeded" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAPanicInASentHandlerLeavesTheActorRunning(t *testing.T) {
+	sys, _ := start(t)
+	if _, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{3}); err != nil {
+		t.Fatal(err)
+	}
+	if err := sys.Send(t.Context(), at("a1"), "Trip", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sys.Call(t.Context(), at("a1"), "Deposit", []any{0}); got != 3 || err != nil {
+		t.Fatalf("Deposit after the panic = %v, %v; want the kept balance 3", got, err)
 	}
 }
