@@ -1,5 +1,3 @@
-//go:build acceptance
-
 package actortest
 
 import "github.com/bilus/bennu"

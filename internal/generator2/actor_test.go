@@ -1,5 +1,3 @@
-//go:build acceptance
-
 package generator2_test
 
 import (
@@ -15,7 +13,7 @@ func TestTheProxiesOfTheTestActorAreCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"tally_proxy.go", "tally_events_proxy.go"} {
-		want, err := os.ReadFile("../actortest/" + name)
+		want, err := os.ReadFile("../actortest/" + name) //nolint:gosec // The names are the two constants above.
 		if err != nil {
 			t.Fatal(err)
 		}

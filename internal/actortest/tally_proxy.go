@@ -31,3 +31,8 @@ func (ref TallyRef) Reset(lv bennu.Ctx) error {
 func (ref TallyRef) Pause(lv bennu.Ctx) error {
 	return livegen.Send[Tally](lv, ref.Key, "Pause")
 }
+
+// Announce runs the handler Announce and returns its reply.
+func (ref TallyRef) Announce(lv bennu.Ctx) (int, error) {
+	return livegen.Call[Tally, int](lv, ref.Key, "Announce")
+}
