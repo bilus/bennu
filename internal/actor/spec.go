@@ -113,12 +113,24 @@ func (h handler) values(args []any) ([]reflect.Value, error) {
 	in := make([]reflect.Value, 0, len(args))
 	for n, arg := range args {
 		v := reflect.ValueOf(arg)
-		if !v.IsValid() || v.Type() != h.params[n] {
+		switch {
+		case !v.IsValid() && isNilable(h.params[n]):
+			v = reflect.Zero(h.params[n]) // an untyped nil
+		case !v.IsValid() || !v.Type().AssignableTo(h.params[n]):
 			return nil, fmt.Errorf("takes a %v as argument %d, not a %T", h.params[n], n+1, arg)
 		}
 		in = append(in, v)
 	}
 	return in, nil
+}
+
+// isNilable reports whether nil is a value of the type.
+func isNilable(t reflect.Type) bool {
+	switch t.Kind() { //nolint:exhaustive // every other kind has no nil
+	case reflect.Interface, reflect.Pointer, reflect.Map, reflect.Slice, reflect.Chan, reflect.Func:
+		return true
+	}
+	return false
 }
 
 // call runs the handler on self and returns its reply and its error.

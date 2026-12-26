@@ -2,8 +2,10 @@ package actor_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bilus/bennu/internal/actor"
 )
@@ -232,5 +234,35 @@ func TestNewSpecRefusesATypeWithoutActor(t *testing.T) {
 	const want = "actor spec " + pkg + "loose: the type does not embed bennu.Actor"
 	if got := specError[loose](); got != want {
 		t.Fatalf("NewSpec = %s; want %s", got, want)
+	}
+}
+
+// tagged has a handler with interface parameters.
+type tagged struct{ shelf }
+
+func (*tagged) Tag(_ ctx, what fmt.Stringer, note any) (string, error) {
+	return fmt.Sprint(what, " ", note), nil
+}
+
+func TestAHandlerTakesWhatItsInterfaceParametersAccept(t *testing.T) {
+	spec, err := actor.NewSpec(func(ctx, string) (*tagged, error) { return new(tagged), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := spec.New(ctx{}, "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for want, args := range map[string][]any{
+		"1s 42":       {time.Second, 42},
+		"<nil> <nil>": {nil, nil},
+	} {
+		if got, err := a(ctx{}, "Tag", args); got != want || err != nil {
+			t.Errorf("Tag(%v) = %v, %v; want %s", args, got, err, want)
+		}
+	}
+	const want = "actor spec " + pkg + "tagged: handler Tag takes a fmt.Stringer as argument 1, not a int"
+	if _, err := a(ctx{}, "Tag", []any{7, nil}); err == nil || err.Error() != want {
+		t.Errorf("Tag(7, nil) = %v; want %s", err, want)
 	}
 }
