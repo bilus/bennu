@@ -44,7 +44,7 @@ func (e *Engine) Serve(ctx context.Context, in socket, out io.Writer) error {
 func (e *Engine) serve(ctx context.Context, in socket, out io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	procs := native.NewConn(e.encodeReply)
+	procs := native.NewConn(e.actors, e.encodeReply)
 	defer procs.Close()
 	written := safe.Go(func() error { return writeReplies(out, procs.Replies()) })
 	reads := make(chan []byte)

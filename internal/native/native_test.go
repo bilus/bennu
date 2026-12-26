@@ -141,7 +141,7 @@ func keepReply(r message.Reply) (message.Reply, error) { return r, nil }
 
 func newConn(t *testing.T) (*native.Conn[message.Reply], *inbox) {
 	t.Helper()
-	c := native.NewConn(keepReply)
+	c := native.NewConn(native.NewActorSystem(), keepReply)
 	return c, collect(c)
 }
 
@@ -231,7 +231,7 @@ func TestCloseIsIdempotent(t *testing.T) {
 // TestCloseEndsTheReplies checks that closing a connection eventually
 // closes the reply channel after its workers stop.
 func TestCloseEndsTheReplies(t *testing.T) {
-	c := native.NewConn(keepReply)
+	c := native.NewConn(native.NewActorSystem(), keepReply)
 	c.Spawn(interpreter.New(&page{}), joinOf("t", "", "", event.Join{View: "p"}))
 	c.Close()
 
@@ -408,7 +408,7 @@ func TestMonitorGetsTheWarnings(t *testing.T) {
 // become the replying process's internal crash, replacing its reply in the
 // outbox and reporting the failure to its monitor.
 func TestAPanicWhileEncodingCrashesTheProcess(t *testing.T) {
-	c := native.NewConn(func(r message.Reply) (message.Reply, error) {
+	c := native.NewConn(native.NewActorSystem(), func(r message.Reply) (message.Reply, error) {
 		if _, ok := r.Effects[0].(effect.Render); ok && r.Topic == "t" {
 			panic("encoder panic")
 		}
