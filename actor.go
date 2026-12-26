@@ -7,19 +7,15 @@ import (
 	"github.com/bilus/bennu/internal/actor"
 )
 
-// Actor marks a struct as an actor: embed it, and each exported method that
-// takes a Ctx first becomes a handler. The handlers of one actor run one at a
-// time, so they need no lock for the actor's own fields.
+// Actor marks the struct that embeds it as an actor.
 //
-// A handler or a factory that calls its own actor waits forever, and so does
-// one that sends its own actor more calls than the inbox of 64 holds.
+// A handler or a factory that calls its own actor waits forever.
 //
-// Arguments and replies are not copied. Pass values, or treat a slice, a map
-// or a pointer as read-only once it has crossed to another actor or page.
+// Arguments and replies are not copied: treat a slice, a map or a pointer as
+// read-only once it has crossed to another actor or page.
 type Actor = actor.Actor
 
-// Topic marks an interface as a topic: embed it, and a call of one of its
-// methods reaches every page that subscribed its state.
+// Topic marks the interface that embeds it as a topic.
 type Topic = actor.Topic
 
 // RegisterActor makes the actors that factory creates available to calls.
