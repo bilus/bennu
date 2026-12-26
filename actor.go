@@ -18,6 +18,10 @@ import (
 // or a pointer as read-only once it has crossed to another actor or page.
 type Actor = actor.Actor
 
+// Topic marks an interface as a topic: embed it, and a call of one of its
+// methods reaches every page that subscribed its state.
+type Topic = actor.Topic
+
 // RegisterActor makes the actors that factory creates available to calls.
 // An actor starts at the first call for its key, with factory's result as its state.
 // It panics for a type that is registered already, and for a handler with an unsupported signature.
