@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/bilus/bennu"
+
+	"emit.test/shop/status"
 )
 
 type Cart struct {
@@ -40,7 +42,23 @@ func (c *Cart) Clear(_ bennu.Ctx) { c.items = 0 }
 func (c *Cart) Hold(bennu.Ctx, time.Duration, int) (time.Duration, error) { return time.Minute, nil }
 
 func (c *Cart) Tag(lv bennu.Ctx, ref string) (string, error) { return "tag " + ref, nil }
+
+func (c *Cart) Wait(lv bennu.Ctx, err string, time int) (time.Duration, error) { return 0, nil }
+
+func (c *Cart) Audit(bennu.Ctx) status.Err { return nil }
 `
+
+// shopIdle is an actor without handlers.
+const shopIdle = `package shop
+
+import "github.com/bilus/bennu"
+
+type Idle struct {
+	bennu.Actor
+}
+`
+
+const shopStatus = "package status\n\ntype Err = error\n"
 
 const shopMain = `package main
 
@@ -65,11 +83,15 @@ func main() {
 	fmt.Println(cart.Add(lv, "milk", 1))
 	fmt.Println(cart.Hold(lv, time.Second, 1))
 	fmt.Println(cart.Tag(lv, "gift"))
+	fmt.Println(cart.Wait(lv, "late", 3))
+	fmt.Println(cart.Audit(lv), shop.IdleRef{Key: "i"}.Key)
 }
 `
 
 func TestAProgramReachesEachKindOfHandlerThroughTheEmittedRef(t *testing.T) {
-	dir := gentest.WriteModule(t, "emit.test", map[string]string{"shop/cart.go": shopCart, "main.go": shopMain})
+	dir := gentest.WriteModule(t, "emit.test", map[string]string{
+		"shop/cart.go": shopCart, "shop/idle.go": shopIdle, "shop/status/status.go": shopStatus, "main.go": shopMain,
+	})
 	actors, err := info.LoadActors(filepath.Join(dir, "shop"))
 	if err != nil {
 		t.Fatal(err)
@@ -78,16 +100,18 @@ func TestAProgramReachesEachKindOfHandlerThroughTheEmittedRef(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(outs) != 1 || outs[0].Path() != filepath.Join(dir, "shop", "cart_proxy.go") {
-		t.Fatalf("Proxies returned %d files; want shop/cart_proxy.go alone", len(outs))
+	if len(outs) != 2 || outs[0].Path() != filepath.Join(dir, "shop", "cart_proxy.go") || outs[1].Path() != filepath.Join(dir, "shop", "idle_proxy.go") {
+		t.Fatalf("Proxies returned %d files; want shop/cart_proxy.go and shop/idle_proxy.go", len(outs))
 	}
-	if err := os.WriteFile(outs[0].Path(), outs[0].Text(), 0o600); err != nil {
-		t.Fatal(err)
+	for _, o := range outs {
+		if err := os.WriteFile(o.Path(), o.Text(), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	run := exec.Command("go", "run", "-mod=mod", ".")
 	run.Dir = dir
 	got, err := run.CombinedOutput()
-	const want = "2 <nil>\nnative: call Check on emit.test/shop.Cart/c1: the cart c1 holds 2 items\n<nil>\n1 <nil>\n1m0s <nil>\ntag gift <nil>\n"
+	const want = "2 <nil>\nnative: call Check on emit.test/shop.Cart/c1: the cart c1 holds 2 items\n<nil>\n1 <nil>\n1m0s <nil>\ntag gift <nil>\n0s <nil>\n<nil> i\n"
 	if err != nil || string(got) != want {
 		t.Fatalf("the program ended with %v and printed\n%s\nwant\n%s\nwith the proxy file\n%s", err, got, want, outs[0].Text())
 	}

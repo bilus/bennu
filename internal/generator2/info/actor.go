@@ -3,6 +3,7 @@ package info
 import (
 	"errors"
 	"go/types"
+	"slices"
 
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
 	"github.com/bilus/bennu/internal/generator2/internal/generr"
@@ -102,9 +103,13 @@ func (h ActorHandler) Reply() (Type, bool) {
 	return newType(h.decl.Results[0].Type), true
 }
 
-// Imports returns the imports that the handler's parameters and results name, sorted by path.
+// Imports returns the imports that the handler's parameters and its reply name.
 func (h ActorHandler) Imports() []ImportReference {
-	return xslices.Map(h.decl.Imports, newImportReference)
+	imports := h.decl.ParamImports
+	if len(h.decl.Results) == 2 && len(h.decl.ResultImports) == 2 {
+		imports = slices.Concat(imports, h.decl.ResultImports[0])
+	}
+	return xslices.Map(imports, newImportReference)
 }
 
 // check returns an error for an actor that the proxy generator cannot write a Ref type for.
@@ -139,6 +144,11 @@ func (a Actor) check() error {
 func (h ActorHandler) check(actor string) error {
 	results := h.decl.Results
 	switch {
+	case h.decl.Func.Signature().TypeParams().Len() > 0:
+		// TODO(bilus): Write a Ref method with the handler's type parameters.
+		return generr.NewGoError(h.decl.Pos, "the handler %s of %s has type parameters, which is not supported", h.Name(), actor)
+	case h.Name() == "Key":
+		return generr.NewGoError(h.decl.Pos, "the handler Key of %s has the name of the field Key of %sRef", actor, actor)
 	case h.decl.Func.Signature().Variadic():
 		return generr.NewGoError(h.decl.Pos, "the handler %s of %s has a variadic parameter", h.Name(), actor)
 	case len(results) > 2, len(results) > 0 && !isError(results[len(results)-1].Type.Type):

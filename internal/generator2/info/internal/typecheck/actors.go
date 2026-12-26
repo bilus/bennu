@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 
 	"golang.org/x/tools/go/packages"
+
+	"github.com/bilus/bennu/internal/generator2/internal/generr"
 )
 
 // ActorDecl is a checked struct declaration that embeds the runtime's Actor.
@@ -27,8 +29,10 @@ type MethodDecl struct {
 	Pos     token.Position
 	Params  []Param
 	Results []Param
-	// Imports are the imports that the parameters and results use.
-	Imports []ImportReference
+	// ParamImports are the imports that the parameters use.
+	ParamImports []ImportReference
+	// ResultImports are the imports that each result uses.
+	ResultImports [][]ImportReference
 }
 
 // FindActors returns the actors that the packages under an absolute directory declare, in source order.
@@ -57,7 +61,9 @@ func FindActors(dir string) ([]ActorDecl, error) {
 				errs = append(errs, packageError(e))
 			}
 		}
-		actors = append(actors, actorsOf(pkg)...)
+		found, unresolved := actorsOf(pkg)
+		actors = append(actors, found...)
+		errs = append(errs, unresolved...)
 	}
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
@@ -66,8 +72,10 @@ func FindActors(dir string) ([]ActorDecl, error) {
 }
 
 // actorsOf returns the package's structs that embed the runtime's Actor.
-func actorsOf(pkg *packages.Package) []ActorDecl {
+// It returns an error for an embedded Actor without a known type, since such a struct may be an actor.
+func actorsOf(pkg *packages.Package) ([]ActorDecl, []error) {
 	var actors []ActorDecl
+	var errs []error
 	for _, file := range pkg.Syntax {
 		for _, decl := range file.Decls {
 			gen, ok := decl.(*ast.GenDecl)
@@ -79,15 +87,43 @@ func actorsOf(pkg *packages.Package) []ActorDecl {
 				if !ok {
 					continue
 				}
+				if field := unresolvedActor(pkg, ts); field != nil {
+					errs = append(errs, generr.NewGoError(pkg.Fset.PositionFor(field.Pos(), false), "the embedded Actor of %s has no known type", ts.Name.Name))
+					continue
+				}
 				obj, ok := pkg.TypesInfo.Defs[ts.Name].(*types.TypeName)
 				if !ok || obj.IsAlias() || !embedsRuntimeType(obj.Type(), "Actor") {
 					continue
 				}
-				actors = append(actors, ActorDecl{Type: obj, Pos: pkg.Fset.Position(ts.Name.Pos()), Methods: methodsOf(pkg, obj)})
+				actors = append(actors, ActorDecl{Type: obj, Pos: pkg.Fset.PositionFor(ts.Name.Pos(), false), Methods: methodsOf(pkg, obj)})
 			}
 		}
 	}
-	return actors
+	return actors, errs
+}
+
+// unresolvedActor returns the struct's embedded field named Actor that the type checker could not resolve, or nil.
+func unresolvedActor(pkg *packages.Package, ts *ast.TypeSpec) ast.Expr {
+	st, ok := ts.Type.(*ast.StructType)
+	if !ok {
+		return nil
+	}
+	for _, field := range st.Fields.List {
+		if len(field.Names) > 0 {
+			continue
+		}
+		name, ok := field.Type.(*ast.Ident)
+		if sel, isSel := field.Type.(*ast.SelectorExpr); isSel {
+			name, ok = sel.Sel, true
+		}
+		if !ok || name.Name != "Actor" {
+			continue
+		}
+		if t, isBasic := pkg.TypesInfo.TypeOf(field.Type).(*types.Basic); pkg.TypesInfo.TypeOf(field.Type) == nil || isBasic && t.Kind() == types.Invalid {
+			return field.Type
+		}
+	}
+	return nil
 }
 
 // methodsOf returns the exported methods that the package declares on the type.
@@ -105,15 +141,22 @@ func methodsOf(pkg *packages.Package, on *types.TypeName) []MethodDecl {
 			}
 			sig := obj.Signature()
 			var results []Param
+			var resultImports [][]ImportReference
 			if fn.Type.Results != nil {
 				results = paramsOf(pkg.Fset, fn.Type.Results, func(i int) types.Type { return sig.Results().At(i).Type() })
+				for _, field := range fn.Type.Results.List {
+					for range max(len(field.Names), 1) {
+						resultImports = append(resultImports, collectImportsInNodes(pkg, field.Type))
+					}
+				}
 			}
 			methods = append(methods, MethodDecl{
-				Func:    obj,
-				Pos:     pkg.Fset.Position(fn.Name.Pos()),
-				Params:  paramsOf(pkg.Fset, fn.Type.Params, func(i int) types.Type { return sig.Params().At(i).Type() }),
-				Results: results,
-				Imports: collectImportsInNodes(pkg, fn.Type),
+				Func:          obj,
+				Pos:           pkg.Fset.PositionFor(fn.Name.Pos(), false),
+				Params:        paramsOf(pkg.Fset, fn.Type.Params, func(i int) types.Type { return sig.Params().At(i).Type() }),
+				Results:       results,
+				ParamImports:  collectImportsInNodes(pkg, fn.Type.Params),
+				ResultImports: resultImports,
 			})
 		}
 	}
@@ -122,9 +165,13 @@ func methodsOf(pkg *packages.Package, on *types.TypeName) []MethodDecl {
 
 // receiverOf returns the named type of a method's receiver, behind a pointer too.
 func receiverOf(method *types.Func) *types.TypeName {
-	t := method.Signature().Recv().Type()
+	recv := method.Signature().Recv()
+	if recv == nil {
+		return nil // a declaration without a receiver name and type, which the type checker reports
+	}
+	t := types.Unalias(recv.Type())
 	if p, ok := t.(*types.Pointer); ok {
-		t = p.Elem()
+		t = types.Unalias(p.Elem())
 	}
 	named, ok := t.(*types.Named)
 	if !ok {

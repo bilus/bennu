@@ -63,12 +63,14 @@ func TestLoadActorsRefusesWhatTheRuntimeRefuses(t *testing.T) {
 func (c *Cart) Sum(lv bennu.Ctx, prices ...int) error { return nil }
 func (c *Cart) Size(bennu.Ctx) int                    { return 0 }
 func (c *Cart) Pair(bennu.Ctx) (int, int, error)      { return 0, 0, nil }
+func (c *Cart) Key(bennu.Ctx) (string, error)         { return "", nil }
 `})
 	_, err := info.LoadActors(filepath.Join(dir, "shop"))
 	want := strings.Join([]string{
 		"shop/cart.go:17:16: the handler Sum of Cart has a variadic parameter",
 		"shop/cart.go:18:16: the handler Size of Cart must return (R, error), error or nothing",
 		"shop/cart.go:19:16: the handler Pair of Cart must return (R, error), error or nothing",
+		"shop/cart.go:20:16: the handler Key of Cart has the name of the field Key of CartRef",
 	}, "\n")
 	if err == nil || generr.RelativePaths(dir, err).Error() != want {
 		t.Fatalf("LoadActors = %v\nwant\n%s", err, want)
