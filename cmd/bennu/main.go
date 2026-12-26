@@ -22,6 +22,9 @@ func main() {
 		if err := generator.Generate(path, transform.Default()...); err != nil {
 			log.Fatalf("bennu: %v", err)
 		}
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			continue // a template file alone; actors are generated for a directory
+		}
 		if err := generator2.GenerateActors(path); err != nil {
 			log.Fatalf("bennu: %v", err)
 		}
