@@ -22,6 +22,8 @@ var (
 
 // account is the actor of these tests.
 type account struct {
+	actor.Actor
+
 	bank    *bank
 	balance int
 }
@@ -44,7 +46,7 @@ func (b *bank) open(_ livectx.Ctx, key string) (*account, error) {
 	if key == "panic" {
 		panic("the factory panicked")
 	}
-	return &account{bank: b, balance: 0}, nil
+	return &account{Actor: actor.Actor{}, bank: b, balance: 0}, nil
 }
 
 func (a *account) Deposit(_ livectx.Ctx, n int) (int, error) {

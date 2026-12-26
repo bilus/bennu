@@ -17,7 +17,8 @@ type ctx struct {
 const pkg = "github.com/bilus/bennu/internal/actor_test."
 
 type shelf struct {
-	key   string
+	actor.Actor
+
 	books []string
 }
 
@@ -44,9 +45,10 @@ func (s *shelf) Store(c ctx, book string) error {
 	return nil
 }
 
-func (s *shelf) Clear(ctx)           { s.books = nil }
-func (s *shelf) String() string      { return "shelf " + s.key }
-func (s *shelf) Rename(string) error { return nil }
+func (s *shelf) Clear(ctx)                 { s.books = nil }
+func (s *shelf) String() string            { return "shelf " + s.Key() }
+func (s *shelf) Label(ctx) (string, error) { return s.String(), nil }
+func (s *shelf) Rename(string) error       { return nil }
 
 func newShelf(_ ctx, key string) (*shelf, error) {
 	switch key {
@@ -55,7 +57,7 @@ func newShelf(_ ctx, key string) (*shelf, error) {
 	case "nil":
 		return nil, nil
 	}
-	return &shelf{key: key, books: nil}, nil
+	return &shelf{Actor: actor.Actor{}, books: nil}, nil
 }
 
 func shelfSpec(t *testing.T) actor.Spec {
@@ -211,5 +213,24 @@ func TestNewSpecRefusesInvalidHandlers(t *testing.T) {
 				t.Fatalf("err = %q, want it to contain %q", c.err, c.want)
 			}
 		})
+	}
+}
+
+func TestAStartedActorKnowsItsKey(t *testing.T) {
+	dispatch, err := shelfSpec(t).New(ctx{}, "s7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := dispatch(ctx{}, "Label", nil); got != "shelf s7" || err != nil {
+		t.Fatalf("Label = %v, %v; want shelf s7", got, err)
+	}
+}
+
+type loose struct{}
+
+func TestNewSpecRefusesATypeWithoutActor(t *testing.T) {
+	const want = "actor spec " + pkg + "loose: the type does not embed bennu.Actor"
+	if got := specError[loose](); got != want {
+		t.Fatalf("NewSpec = %s; want %s", got, want)
 	}
 }
