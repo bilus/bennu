@@ -133,3 +133,31 @@ func TestGenerateActorsKeepsTheProxyOfAnActorFileRenamedInCaseAlone(t *testing.T
 		t.Fatalf("shop/cart_proxy.go holds %q after %v; want the proxy of Cart", text, err)
 	}
 }
+
+func TestGenerateActorsWritesTheProxiesOfAModuleInsideTheDirectory(t *testing.T) {
+	dir := writeModule(t, "testdata/actors/shop", map[string]string{"inner/old/order_proxy.go": staleProxy})
+	for from, to := range map[string]string{"go.mod": "inner/go.mod", "go.sum": "inner/go.sum", "shop/audit/log.go": "inner/audit/log.go"} {
+		text, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(from))) //nolint:gosec // The path is in the test's module.
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, filepath.FromSlash(to))), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		//nolint:gosec // The path is in the test's module.
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(to)), text, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := generator2.GenerateActors(".", generator2.WithCWD(dir)); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"shop/cart_proxy.go", "inner/audit/log_proxy.go"} {
+		if !exists(t, dir, name) {
+			t.Errorf("GenerateActors wrote no %s", name)
+		}
+	}
+	if exists(t, dir, "inner/old/order_proxy.go") {
+		t.Error("GenerateActors kept the stale proxy inner/old/order_proxy.go of the inner module")
+	}
+}
