@@ -29,6 +29,14 @@ func Send(lv Ctx, to actorsys.ActorAddress, m actorsys.Message) error {
 	return lv.actors.Send(lv.Context, to, m) //nolint:wrapcheck // the actor system names the call
 }
 
+// Broadcast queues the message for each subscriber of the topic and returns how many took it.
+func Broadcast(lv Ctx, topic actorsys.TopicAddress, m actorsys.Message) (int, error) {
+	if lv.actors == nil {
+		return 0, errNoActors
+	}
+	return lv.actors.Broadcast(topic, m) //nolint:wrapcheck // the actor system names the call
+}
+
 // WithSubscriber returns lv with the page that Subscribe registers.
 func WithSubscriber(lv Ctx, page actorsys.Subscriber) Ctx {
 	lv.subscriber = page
@@ -51,6 +59,7 @@ func Subscribe(lv Ctx, topic actorsys.TopicAddress) error {
 type actorSystem interface {
 	Call(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) (any, error)
 	Send(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) error
+	Broadcast(topic actorsys.TopicAddress, m actorsys.Message) (int, error)
 	Subscribe(topic actorsys.TopicAddress, sub actorsys.Subscriber) error
 }
 

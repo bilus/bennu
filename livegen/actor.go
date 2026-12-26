@@ -11,6 +11,18 @@ func Call[A, R any](lv livectx.Ctx, key, method string, args ...any) (R, error) 
 	return actor.Call[A, R](lv, key, method, args)
 }
 
+// Broadcast queues the named method for each subscriber of the topic of type T at name.
+// It returns how many subscribers took the message.
+func Broadcast[T any](lv livectx.Ctx, name, method string, args ...any) (int, error) {
+	return actor.Broadcast[T](lv, name, method, args)
+}
+
+// Subscribe queues the later messages of the topic of type T at name for the page of lv, whose state is state.
+// It does nothing in an HTTP render.
+func Subscribe[T any](lv livectx.Ctx, name string, state T) error {
+	return actor.Subscribe(lv, name, state) //nolint:wrapcheck // the actor system names the call
+}
+
 // Send queues the named handler of the actor of type A at key and returns before it runs.
 func Send[A any](lv livectx.Ctx, key, method string, args ...any) error {
 	return actor.Send[A](lv, key, method, args)

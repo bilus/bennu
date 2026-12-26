@@ -8,6 +8,8 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/bilus/bennu/internal/actor"
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/tree"
 )
@@ -67,9 +69,13 @@ type serverEventHandler interface {
 	HandleServerEvent(lv Ctx, e ServerEvent)
 }
 
-// HandleServerEvent invokes the state's server event handler, if present,
-// and returns the state for rendering.
+// HandleServerEvent runs the state's method that a topic's message names.
+// For any other payload it invokes the state's server event handler, if present.
+// It returns the state for rendering.
 func (v *view) HandleServerEvent(lv Ctx, state any, e ServerEvent) (any, error) {
+	if m, ok := e.Payload.(actorsys.Message); ok {
+		return state, actor.Dispatch(lv, state, m) //nolint:wrapcheck // Dispatch names the state and the handler
+	}
 	if h, ok := state.(serverEventHandler); ok {
 		h.HandleServerEvent(lv, e)
 	}

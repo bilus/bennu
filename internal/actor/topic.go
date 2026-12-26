@@ -1,0 +1,49 @@
+package actor
+
+import (
+	"fmt"
+	"reflect"
+
+	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/internal/livectx"
+)
+
+// Topic marks an interface as a topic, whose methods reach every subscriber.
+type Topic any
+
+// Broadcast queues the named method for each subscriber of the topic of type T at name.
+// It returns how many subscribers took the message.
+func Broadcast[T any](lv livectx.Ctx, name, method string, args []any) (int, error) {
+	return livectx.Broadcast(lv, topicOf[T](name), actorsys.Message{Name: method, Args: args}) //nolint:wrapcheck // the actor system names the call
+}
+
+// Subscribe queues the later messages of the topic of type T at name for the page of lv.
+// The page's state takes them, so state is what the page's mount returns.
+// It does nothing in an HTTP render, which has no page to call.
+func Subscribe[T any](lv livectx.Ctx, name string, _ T) error {
+	return livectx.Subscribe(lv, topicOf[T](name)) //nolint:wrapcheck // the actor system names the call
+}
+
+// Dispatch runs the method of receiver that the message names, with lv as its first argument.
+// NOTE: It and Spec.New are the two places that turn a message's name into a method.
+func Dispatch[C any](lv C, receiver any, m actorsys.Message) error {
+	method, ok := reflect.TypeOf(receiver).MethodByName(m.Name)
+	if !ok || method.Type.NumIn() < 2 || method.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
+		return fmt.Errorf("actor: a %T has no handler %s", receiver, m.Name)
+	}
+	h, err := handlerOf(method)
+	if err != nil {
+		return fmt.Errorf("actor: method %s of a %T: %w", m.Name, receiver, err)
+	}
+	in, err := h.values(m.Args)
+	if err != nil {
+		return fmt.Errorf("actor: handler %s of a %T %w", m.Name, receiver, err)
+	}
+	_, err = h.call(reflect.ValueOf(receiver), reflect.ValueOf(&lv).Elem(), in)
+	return err
+}
+
+// topicOf returns the address of the topic of type T at name.
+func topicOf[T any](name string) actorsys.TopicAddress {
+	return actorsys.TopicAddress{Type: nameOf(reflect.TypeFor[T]()), Name: name}
+}
