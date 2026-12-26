@@ -39,3 +39,20 @@ func TestEveryGoroutineStartsThroughSafe(t *testing.T) {
 		}
 	}
 }
+
+// TestOnlyTheEngineImportsNative keeps the native engine replaceable: other packages reach it through the engine.
+func TestOnlyTheEngineImportsNative(t *testing.T) {
+	if testing.Short() {
+		t.Skip("loads every package of the module")
+	}
+	const native, engine = "github.com/bilus/bennu/internal/native", "github.com/bilus/bennu/internal/engine"
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.NeedName | packages.NeedImports, Dir: "../.."}, "./...")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pkg := range pkgs {
+		if _, imports := pkg.Imports[native]; imports && pkg.PkgPath != engine {
+			t.Errorf("%s imports %s; only %s may", pkg.PkgPath, native, engine)
+		}
+	}
+}
