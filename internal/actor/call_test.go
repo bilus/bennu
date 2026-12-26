@@ -28,6 +28,8 @@ func (d *desk) Send(_ context.Context, to actorsys.ActorAddress, m actorsys.Mess
 	return d.err
 }
 
+func (d *desk) Subscribe(actorsys.TopicAddress, actorsys.Subscriber) error { return d.err }
+
 func ctxAt(d *desk) livectx.Ctx {
 	return livectx.WithActors(livectx.New(context.Background(), "", new(url.URL), nil, false), d)
 }

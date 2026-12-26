@@ -29,10 +29,29 @@ func Send(lv Ctx, to actorsys.ActorAddress, m actorsys.Message) error {
 	return lv.actors.Send(lv.Context, to, m) //nolint:wrapcheck // the actor system names the call
 }
 
+// WithSubscriber returns lv with the page that Subscribe registers.
+func WithSubscriber(lv Ctx, page actorsys.Subscriber) Ctx {
+	lv.subscriber = page
+	return lv
+}
+
+// Subscribe queues the topic's later calls for the page of lv.
+// It does nothing in an HTTP render, which has no page to call.
+func Subscribe(lv Ctx, topic actorsys.TopicAddress) error {
+	if lv.subscriber == nil {
+		return nil
+	}
+	if lv.actors == nil {
+		return errNoActors
+	}
+	return lv.actors.Subscribe(topic, lv.subscriber) //nolint:wrapcheck // the actor system names the call
+}
+
 // actorSystem is what a context needs from the engine that runs actors.
 type actorSystem interface {
 	Call(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) (any, error)
 	Send(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) error
+	Subscribe(topic actorsys.TopicAddress, sub actorsys.Subscriber) error
 }
 
 var errNoActors = errors.New("livectx: the context has no actor system")

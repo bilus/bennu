@@ -8,6 +8,7 @@ import (
 	"log"
 	"sync"
 
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/interpreter"
@@ -27,8 +28,9 @@ type EncodeFn[T any] func(message.Reply) (T, error)
 
 // NewConn creates an empty connection ready to spawn processes. Its workers
 // call encode before queuing replies, keeping encoding failures per process.
-func NewConn[T any](_ *ActorSystem, encode EncodeFn[T]) *Conn[T] {
+func NewConn[T any](actors *ActorSystem, encode EncodeFn[T]) *Conn[T] {
 	return &Conn[T]{
+		actors:  actors,
 		encode:  encode,
 		replies: make(chan T, outboxSize),
 		done:    make(chan struct{}),
@@ -39,6 +41,7 @@ func NewConn[T any](_ *ActorSystem, encode EncodeFn[T]) *Conn[T] {
 // Conn manages the processes attached to a client connection and their
 // shared reply channel.
 type Conn[T any] struct {
+	actors  *ActorSystem // holds the topics of this connection's processes; may be nil
 	encode  EncodeFn[T]
 	replies chan T
 	done    chan struct{} // closed by Close
@@ -56,6 +59,7 @@ func (c *Conn[T]) Replies() <-chan T { return c.replies }
 // first message. The monitor topics receive a Down event when the process ends.
 func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessage, monitors ...string) {
 	w := c.startTopic(interp, join, monitors)
+	join.Event.Subscriber = w
 	c.mu.Lock()
 	// rejoin replaces the crashed or stale process
 	c.deleteTopic(join.Topic)
@@ -135,6 +139,10 @@ func (c *Conn[T]) run(w *topicWorker) error {
 		crash, err = c.loop(w)
 		return err
 	})
+	// NOTE: The topics drop w before crashed and down, which can wait for other processes.
+	if c.actors != nil {
+		c.actors.Unsubscribe(w)
+	}
 	if err != nil {
 		crash = c.crashed(w, err)
 	}
@@ -238,6 +246,23 @@ func crashOf(effects []effect.Effect) *effect.CrashReport {
 // serverEvent wraps a payload for this worker with the sender's topic.
 func (w *topicWorker) serverEvent(from string, payload any) message.AnyMessage {
 	return message.NewMessage(w.topic, w.joinRef, "", event.NewServerEvent(from, payload))
+}
+
+// Deliver queues a topic's message as a server event and reports whether the mailbox took it.
+// A full mailbox drops the message with a logged warning, and a stopped process takes none.
+func (w *topicWorker) Deliver(m actorsys.Message) bool {
+	select {
+	case <-w.stop:
+		return false
+	default:
+	}
+	select {
+	case w.mbox <- w.serverEvent("", m):
+		return true
+	default:
+		log.Printf("native: warning: mailbox full on %s, dropping the message %s", w.topic, m.Name)
+		return false
+	}
 }
 
 // offer reports whether m entered the mailbox without waiting for space.
