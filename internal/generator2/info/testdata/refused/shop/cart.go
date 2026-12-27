@@ -17,4 +17,4 @@ func (c *Cart) Rename(name string) error                          { return nil }
 func (c *Cart) Sum(lv bennu.Ctx, prices ...int) error { return nil }
 func (c *Cart) Size(bennu.Ctx) int                    { return 0 }
 func (c *Cart) Pair(bennu.Ctx) (int, int, error)      { return 0, 0, nil }
-func (c *Cart) PID(bennu.Ctx) (string, error)         { return "", nil }
+func (c *Cart) PID(bennu.Ctx) (string, error)         { return "", nil } // refused: CartRef has a field PID
