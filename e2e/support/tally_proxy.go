@@ -7,21 +7,6 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// TallyRef addresses the Tally that runs as the process PID.
-type TallyRef struct {
-	PID livegen.PID
-}
-
-// Add runs the handler Add and returns its reply.
-func (ref TallyRef) Add(lv bennu.Ctx, n int) (int, error) {
-	return livegen.Call[int](lv, ref.PID, "Add", n)
-}
-
-// Total runs the handler Total and returns its reply.
-func (ref TallyRef) Total(lv bennu.Ctx) (int, error) {
-	return livegen.Call[int](lv, ref.PID, "Total")
-}
-
 // tallyPageRef addresses the tallyPage that runs as the process PID.
 type tallyPageRef struct {
 	PID livegen.PID
@@ -35,22 +20,4 @@ func (ref tallyPageRef) Add(lv bennu.Ctx) error {
 // Added queues the handler Added and returns before it runs.
 func (ref tallyPageRef) Added(lv bennu.Ctx, total int) error {
 	return livegen.Send(lv, ref.PID, "Added", total)
-}
-
-// TallyEventsTopic addresses the TallyEvents topic at Name.
-type TallyEventsTopic struct {
-	Name string
-}
-
-// Subscribe queues the topic's later calls for state, which embeds bennu.Actor.
-func (topic TallyEventsTopic) Subscribe(lv bennu.Ctx, state interface {
-	TallyEvents
-	livegen.HasActor
-}) error {
-	return livegen.Subscribe[TallyEvents](lv, topic.Name, state)
-}
-
-// Added queues the method Added for each subscriber and returns how many took it.
-func (topic TallyEventsTopic) Added(lv bennu.Ctx, total int) (int, error) {
-	return livegen.Broadcast[TallyEvents](lv, topic.Name, "Added", total)
 }
