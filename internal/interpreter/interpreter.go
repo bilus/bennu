@@ -106,7 +106,7 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 			return err
 		}
 		s.lv = s.newCtx(j, u)
-		state, err := s.view.Mount(s.lv)
+		state, err := start(s.view, s.lv)
 		if err != nil {
 			return err
 		}
@@ -235,4 +235,19 @@ func (s *Interpreter) newCtx(j event.Join, u *url.URL) livectx.Ctx {
 		lv = hook(lv)
 	}
 	return lv
+}
+
+// start mounts the view's state and runs the state's Init method, if it has one.
+// A failed Init returns the mounted state too, for the crash report.
+func start(v View, lv livectx.Ctx) (any, error) {
+	state, err := v.Mount(lv)
+	if err != nil {
+		return nil, err
+	}
+	if s, ok := state.(interface{ Init(lv livectx.Ctx) error }); ok {
+		if err := s.Init(lv); err != nil {
+			return state, fmt.Errorf("init: %w", err)
+		}
+	}
+	return state, nil
 }
