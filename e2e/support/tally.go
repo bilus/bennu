@@ -39,8 +39,8 @@ type tallyPage struct {
 	key string
 }
 
-func mountTally(lv bennu.Ctx) (*tallyPage, error) {
-	return &tallyPage{Total: 0, key: lv.PathValue("key")}, nil
+func mountTally(p bennu.Params) (*tallyPage, error) {
+	return &tallyPage{Total: 0, key: p.PathValue("key")}, nil
 }
 
 // Init subscribes to the tally's events and then reads its total.

@@ -36,4 +36,4 @@ type stamp struct {
 func (s *stamp) Submit(lv bennu.Ctx, n int) { s.Saved = s.Name + " " + strconv.Itoa(n) }
 
 // mountFormValue starts with an empty form.
-func mountFormValue(bennu.Ctx) (*formValue, error) { return &formValue{}, nil }
+func mountFormValue(bennu.Params) (*formValue, error) { return &formValue{}, nil }

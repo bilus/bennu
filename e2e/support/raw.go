@@ -22,6 +22,6 @@ func (r *raw) Toggle(lv bennu.Ctx) {
 	r.Count++
 }
 
-func mountRaw(bennu.Ctx) (*raw, error) {
+func mountRaw(bennu.Params) (*raw, error) {
 	return &raw{Media: "all"}, nil
 }

@@ -108,8 +108,8 @@ type users struct {
 	Count   int
 }
 
-func mountUsers(lv bennu.Ctx) (*users, error) {
-	return newUsers(dirs.get(lv.PathValue("dir"))), nil
+func mountUsers(p bennu.Params) (*users, error) {
+	return newUsers(dirs.get(p.PathValue("dir"))), nil
 }
 
 // newUsers returns the page state over a directory, with its users as the rows.

@@ -13,7 +13,7 @@ import (
 // TestPathsTreeMatchesRender checks that stitching the tree gives templ's render.
 func TestPathsTreeMatchesRender(t *testing.T) {
 	lv := livectx.New(t.Context(), "/paths", &url.URL{Path: "/paths"}, nil, false)
-	s, err := mountPaths(lv)
+	s, err := mountPaths(livectx.ParamsOf(lv))
 	if err != nil {
 		t.Fatal(err)
 	}

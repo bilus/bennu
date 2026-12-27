@@ -63,7 +63,7 @@ func (r *row) Reset(lv bennu.Ctx) {
 }
 
 // mountTasks starts with an empty list.
-func mountTasks(bennu.Ctx) (*tasks, error) { return &tasks{}, nil }
+func mountTasks(bennu.Params) (*tasks, error) { return &tasks{}, nil }
 
 // Init loads the stored tasks into the list.
 func (s *tasks) Init(lv bennu.Ctx) error {

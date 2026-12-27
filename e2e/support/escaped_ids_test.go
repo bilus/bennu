@@ -13,7 +13,7 @@ import (
 // TestEscapedIDsTreeMatchesRender checks that stitching the tree gives templ's render.
 func TestEscapedIDsTreeMatchesRender(t *testing.T) {
 	lv := livectx.New(t.Context(), "/escaped-ids", &url.URL{Path: "/escaped-ids"}, nil, false)
-	s, err := mountEscapedIDs(lv)
+	s, err := mountEscapedIDs(livectx.ParamsOf(lv))
 	if err != nil {
 		t.Fatal(err)
 	}

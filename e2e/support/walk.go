@@ -12,6 +12,6 @@ type walk struct {
 	Hand remote.Hand
 }
 
-func mountWalk(bennu.Ctx) (*walk, error) {
+func mountWalk(bennu.Params) (*walk, error) {
 	return &walk{}, nil
 }

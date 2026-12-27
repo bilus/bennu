@@ -50,7 +50,7 @@ func newDevtools(url string, crash *bennu.CrashReport) *devtools {
 }
 
 // mount creates devtools for the request URL, without a crash report.
-func mount(lv bennu.Ctx) (*devtools, error) { return newDevtools(lv.URL.String(), nil), nil }
+func mount(p bennu.Params) (*devtools, error) { return newDevtools(p.URL.String(), nil), nil }
 
 // Init reads the session's crash report, if present.
 func (d *devtools) Init(lv bennu.Ctx) error {

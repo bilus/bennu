@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/bilus/bennu/internal/engine"
+	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/tree"
 )
 
@@ -68,11 +69,11 @@ const devtoolsName = "devtools"
 
 // WithDevTools installs a development view alongside every page.
 // Page processes forward their warnings to this view.
-func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Ctx) (*T, error)) AppOption {
+func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Params) (*T, error)) AppOption {
 	return func(o *appOptions) {
 		o.devtools = newView(devtoolsName,
 			func(lv Ctx, state any) (*tree.Tree, error) { return render(lv, state.(*T)) },
-			func(lv Ctx) (any, error) { return mount(lv) })
+			func(lv Ctx) (any, error) { return mount(livectx.ParamsOf(lv)) })
 	}
 }
 
