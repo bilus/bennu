@@ -106,6 +106,16 @@ func (a *account) Trip(livectx.Ctx) {
 // Bump adds one to the balance.
 func (a *account) Bump(livectx.Ctx) { a.balance++ }
 
+// rates is the topic that the account with the key "listener" subscribes to.
+var rates = actorsys.TopicAddress{Type: "native_test.Rates", Name: "daily"}
+
+func (a *account) Init(lv livectx.Ctx) error {
+	if a.Key() != "listener" {
+		return nil
+	}
+	return livectx.Subscribe(lv, rates, a.PID()) //nolint:wrapcheck // the test reads the error as it is
+}
+
 // accounts is the spec name of account.
 const accounts = "github.com/bilus/bennu/internal/native_test.account"
 
@@ -397,5 +407,23 @@ func TestAnActorCallsAnotherActorThroughItsContext(t *testing.T) {
 	}
 	if got, err := sys.Call(t.Context(), at("a2"), actorsys.Message{Name: "Pull", Args: []any{"a1"}}); got != 5 || err != nil {
 		t.Fatalf("Pull = %v, %v; want 5, the balance of a1", got, err)
+	}
+}
+
+func TestABroadcastToAnActorWithAFullInboxIsRefused(t *testing.T) {
+	sys, b := start(t)
+	defer close(b.vault)
+	if err := sys.Send(t.Context(), at("listener"), actorsys.Message{Name: "Park", Args: nil}); err != nil {
+		t.Fatal(err)
+	}
+	<-b.waiting // the actor reads no further message
+	bump := actorsys.Message{Name: "Bump", Args: nil}
+	for n := range 64 {
+		if reached, err := sys.Broadcast(rates, bump); reached != 1 || err != nil {
+			t.Fatalf("broadcast %d = %d, %v; want 1, the listener", n+1, reached, err)
+		}
+	}
+	if reached, err := sys.Broadcast(rates, bump); reached != 0 || err != nil {
+		t.Fatalf("a broadcast to the full inbox = %d, %v; want 0", reached, err)
 	}
 }

@@ -13,7 +13,7 @@ import (
 type Spec struct {
 	name     string
 	handlers map[string]handler
-	start    func(lv any, key string) (DispatchFn, error)
+	start    func(lv any, key string, self actorsys.PID) (DispatchFn, error)
 }
 
 // DispatchFn runs the named handler of one started actor.
@@ -32,7 +32,7 @@ const (
 
 // NewSpec returns the spec of the actors that factory creates.
 // The spec's name is the package path and the name of T.
-// A method of *T that takes a C first is a handler.
+// A method of *T that takes a C first is a handler, except Init, which runs once at the actor's start.
 // It returns an error for a T without an embedded Actor and for a handler with an unsupported signature.
 func NewSpec[T, C any](factory func(lv C, key string) (*T, error)) (Spec, error) {
 	actor := reflect.TypeFor[*T]()
@@ -46,7 +46,7 @@ func NewSpec[T, C any](factory func(lv C, key string) (*T, error)) (Spec, error)
 	handlers := map[string]handler{}
 	for i := range actor.NumMethod() {
 		m := actor.Method(i)
-		if m.Type.NumIn() < 2 || m.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
+		if m.Name == "Init" || m.Type.NumIn() < 2 || m.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
 			continue
 		}
 		h, err := handlerOf(m)
@@ -55,7 +55,7 @@ func NewSpec[T, C any](factory func(lv C, key string) (*T, error)) (Spec, error)
 		}
 		handlers[m.Name] = h
 	}
-	start := func(lv any, key string) (DispatchFn, error) {
+	start := func(lv any, key string, self actorsys.PID) (DispatchFn, error) {
 		c, ok := lv.(C)
 		if !ok {
 			return nil, contextError[C](name, lv)
@@ -68,7 +68,13 @@ func NewSpec[T, C any](factory func(lv C, key string) (*T, error)) (Spec, error)
 			return nil, fmt.Errorf("actor spec %s: the factory returned a nil actor", name)
 		}
 		any(a).(keyed).setKey(key) //nolint:forcetypeassert // NewSpec has checked T
-		self := reflect.ValueOf(a)
+		Bind(a, self)
+		if starter, ok := any(a).(interface{ Init(lv C) error }); ok {
+			if err := starter.Init(c); err != nil {
+				return nil, fmt.Errorf("init: %w", err)
+			}
+		}
+		receiver := reflect.ValueOf(a)
 		return func(lv any, m actorsys.Message) (any, error) {
 			c, ok := lv.(C)
 			if !ok {
@@ -82,7 +88,7 @@ func NewSpec[T, C any](factory func(lv C, key string) (*T, error)) (Spec, error)
 			if err != nil {
 				return nil, fmt.Errorf("actor spec %s: handler %s %w", name, m.Name, err)
 			}
-			return h.call(self, reflect.ValueOf(&c).Elem(), in)
+			return h.call(receiver, reflect.ValueOf(&c).Elem(), in)
 		}, nil
 	}
 	return Spec{name: name, handlers: handlers, start: start}, nil
@@ -94,8 +100,11 @@ func (s Spec) Name() string { return s.name }
 // DispatchMode returns how a caller reaches the named handler.
 func (s Spec) DispatchMode(method string) DispatchMode { return s.handlers[method].mode }
 
-// New starts the actor for key and returns the factory's error unchanged.
-func (s Spec) New(lv any, key string) (DispatchFn, error) { return s.start(lv, key) }
+// New starts the actor for key as the process self: the factory, then the actor's Init, if it has one.
+// It returns the factory's error unchanged.
+func (s Spec) New(lv any, key string, self actorsys.PID) (DispatchFn, error) {
+	return s.start(lv, key, self)
+}
 
 // handler represents a method of an actor type that can be dispatched to.
 type handler struct {

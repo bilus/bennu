@@ -93,7 +93,7 @@ func TestASpecKnowsHowACallerReachesEachHandler(t *testing.T) {
 }
 
 func TestAStartedActorRunsItsHandlers(t *testing.T) {
-	a, err := shelfSpec(t).New(ctx{}, "s1")
+	a, err := shelfSpec(t).New(ctx{}, "s1", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,8 +119,8 @@ func TestAStartedActorRunsItsHandlers(t *testing.T) {
 
 func TestActorsOfOneSpecShareNoState(t *testing.T) {
 	s := shelfSpec(t)
-	a, _ := s.New(ctx{}, "s1")
-	b, _ := s.New(ctx{}, "s2")
+	a, _ := s.New(ctx{}, "s1", 0)
+	b, _ := s.New(ctx{}, "s2", 0)
 	if _, err := a(ctx{}, actorsys.Message{Name: "Store", Args: []any{"dune"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestActorsOfOneSpecShareNoState(t *testing.T) {
 }
 
 func TestDispatchRefusesACallThatDoesNotFitTheHandler(t *testing.T) {
-	a, err := shelfSpec(t).New(ctx{}, "s1")
+	a, err := shelfSpec(t).New(ctx{}, "s1", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,11 +154,11 @@ func TestDispatchRefusesACallThatDoesNotFitTheHandler(t *testing.T) {
 
 func TestNewReturnsTheFactorysErrorAndRefusesANilActor(t *testing.T) {
 	s := shelfSpec(t)
-	if _, err := s.New(ctx{}, ""); !errors.Is(err, errNoShelf) {
+	if _, err := s.New(ctx{}, "", 0); !errors.Is(err, errNoShelf) {
 		t.Errorf("New without a key = %v; want the factory's error", err)
 	}
 	want := "actor spec " + pkg + "shelf: the factory returned a nil actor"
-	if _, err := s.New(ctx{}, "nil"); err == nil || err.Error() != want {
+	if _, err := s.New(ctx{}, "nil", 0); err == nil || err.Error() != want {
 		t.Errorf("New(nil) = %v; want %q", err, want)
 	}
 }
@@ -166,10 +166,10 @@ func TestNewReturnsTheFactorysErrorAndRefusesANilActor(t *testing.T) {
 func TestASpecRefusesAnotherContextType(t *testing.T) {
 	s := shelfSpec(t)
 	want := "actor spec " + pkg + "shelf: the context is a string, not a actor_test.ctx"
-	if _, err := s.New("ann", "s1"); err == nil || err.Error() != want {
+	if _, err := s.New("ann", "s1", 0); err == nil || err.Error() != want {
 		t.Errorf("New = %v; want %q", err, want)
 	}
-	shelf, err := s.New(ctx{}, "s1")
+	shelf, err := s.New(ctx{}, "s1", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestNewSpecRefusesInvalidHandlers(t *testing.T) {
 }
 
 func TestAStartedActorKnowsItsKey(t *testing.T) {
-	dispatch, err := shelfSpec(t).New(ctx{}, "s7")
+	dispatch, err := shelfSpec(t).New(ctx{}, "s7", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +250,7 @@ func TestAHandlerTakesWhatItsInterfaceParametersAccept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := spec.New(ctx{}, "t1")
+	a, err := spec.New(ctx{}, "t1", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,5 +265,42 @@ func TestAHandlerTakesWhatItsInterfaceParametersAccept(t *testing.T) {
 	const want = "actor spec " + pkg + "tagged: handler Tag takes a fmt.Stringer as argument 1, not a int"
 	if _, err := a(ctx{}, actorsys.Message{Name: "Tag", Args: []any{7, nil}}); err == nil || err.Error() != want {
 		t.Errorf("Tag(7, nil) = %v; want %s", err, want)
+	}
+}
+
+// clerk is an actor whose Init records what it knows at its start.
+type clerk struct {
+	actor.Actor
+
+	started string
+}
+
+func (c *clerk) Init(lv ctx) error {
+	if c.Key() == "late" {
+		return errNoShelf
+	}
+	c.started = fmt.Sprint("key ", c.Key(), " process ", c.PID(), " user ", lv.user)
+	return nil
+}
+
+func (c *clerk) Started(ctx) (string, error) { return c.started, nil }
+
+func TestNewRunsInitAfterTheFactoryWithTheKeyAndTheProcess(t *testing.T) {
+	s, err := actor.NewSpec(func(ctx, string) (*clerk, error) { return &clerk{Actor: actor.Actor{}, started: ""}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.DispatchMode("Init") != actor.DispatchNone {
+		t.Error("Init is a handler; want none, since the start runs it")
+	}
+	dispatch, err := s.New(ctx{user: "ann"}, "c1", 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := dispatch(ctx{}, actorsys.Message{Name: "Started", Args: nil}); err != nil || got != "key c1 process 7 user ann" {
+		t.Errorf("Init recorded %v, %v; want the key c1, the process 7 and the user ann", got, err)
+	}
+	if _, err := s.New(ctx{}, "late", 8); !errors.Is(err, errNoShelf) {
+		t.Errorf("New with a failed Init = %v; want the error of Init", err)
 	}
 }

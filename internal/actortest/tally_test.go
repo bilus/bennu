@@ -12,6 +12,7 @@ import (
 )
 
 type fixture struct {
+	app    *bennu.App
 	lv     bennu.Ctx
 	starts *atomic.Int32
 	gate   chan struct{}
@@ -22,7 +23,7 @@ func startAppWithTallyActor(t *testing.T) fixture {
 	starts, gate := new(atomic.Int32), make(chan struct{})
 	app := bennu.NewApp()
 	bennu.RegisterActor(&app, actortest.NewTallyFactory(starts, gate))
-	return fixture{lv: app.Ctx(t.Context()), starts: starts, gate: gate}
+	return fixture{app: &app, lv: app.Ctx(t.Context()), starts: starts, gate: gate}
 }
 
 func TestARefCallReturnsTheHandlersResult(t *testing.T) {

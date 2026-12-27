@@ -19,13 +19,7 @@ func (s *ActorSystem) AttachView(p actorsys.Process) actorsys.PID {
 func (s *ActorSystem) DetachView(view actorsys.PID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.processes, view)
-	for topic, subscribers := range s.topics {
-		delete(subscribers, view)
-		if len(subscribers) == 0 {
-			delete(s.topics, topic)
-		}
-	}
+	s.detach(view)
 }
 
 // Broadcast delivers the message to every subscriber of the topic and returns how many took it.
@@ -66,4 +60,15 @@ func (s *ActorSystem) Subscribe(topic actorsys.TopicAddress, sub actorsys.PID) e
 	}
 	s.topics[topic][sub] = struct{}{}
 	return nil
+}
+
+// detach removes the process with its subscriptions; the caller holds s.mu.
+func (s *ActorSystem) detach(self actorsys.PID) {
+	delete(s.processes, self)
+	for topic, subscribers := range s.topics {
+		delete(subscribers, self)
+		if len(subscribers) == 0 {
+			delete(s.topics, topic)
+		}
+	}
 }
