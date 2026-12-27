@@ -24,16 +24,13 @@ import (
 	"github.com/bilus/bennu/internal/wire"
 )
 
-// devServer serves /probe with optional mount warnings and application options.
+// devServer serves /probe with an optional warning at Init and application options.
 func devServer(t *testing.T, warn bool, opts ...bennu.AppOption) *httptest.Server {
 	t.Helper()
 	app := bennu.NewApp(opts...)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/probe", fixtures.DevProbePage, func(lv bennu.Ctx) (*fixtures.DevProbe, error) {
-		if warn {
-			lv.Warn("mounted")
-		}
-		return fixtures.NewDevProbe(), nil
+	mux.Handle(app.Handler("/probe", fixtures.DevProbePage, func(bennu.Ctx) (*fixtures.DevProbe, error) {
+		return &fixtures.DevProbe{Left: 2, WarnsAtInit: warn}, nil
 	}))
 	mux.Handle(app.Socket())
 	mux.Handle(app.Assets())

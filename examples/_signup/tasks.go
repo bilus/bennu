@@ -62,14 +62,16 @@ func (r *row) Reset(lv bennu.Ctx) {
 	r.Form = form.New(taskForm{Title: r.Saved, Done: r.Form.Done})
 }
 
-// mountTasks loads the stored tasks into their forms.
-func mountTasks(lv bennu.Ctx) (*tasks, error) {
-	s := &tasks{}
+// mountTasks starts with an empty list.
+func mountTasks(bennu.Ctx) (*tasks, error) { return &tasks{}, nil }
+
+// Init loads the stored tasks into the list.
+func (s *tasks) Init(lv bennu.Ctx) error {
 	for _, t := range storedTasks(lv) {
 		s.Items = append(s.Items, newRow(t.ID, t.Title, t.Done))
 	}
 	s.Count = strconv.Itoa(len(s.Items))
-	return s, nil
+	return nil
 }
 
 // storedTask is a task as the application's store returns it.

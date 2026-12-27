@@ -40,13 +40,17 @@ type tallyPage struct {
 }
 
 func mountTally(lv bennu.Ctx) (*tallyPage, error) {
-	p := &tallyPage{Total: 0, key: lv.PathValue("key")}
+	return &tallyPage{Total: 0, key: lv.PathValue("key")}, nil
+}
+
+// Init subscribes to the tally's events and then reads its total.
+func (p *tallyPage) Init(lv bennu.Ctx) error {
 	if err := (TallyEventsTopic{Name: p.key}).Subscribe(lv, p); err != nil {
-		return nil, err
+		return err
 	}
 	total, err := TallyRef{Key: p.key}.Total(lv)
 	p.Total = total
-	return p, err
+	return err
 }
 
 // Add is the handler of the button: it adds one to the page's tally.
