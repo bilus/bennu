@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+
+- `bennu.Actor`: embed it in a struct to make the struct an actor with message handlers.
+- `bennu.RegisterActor(&app, factory)` registers an actor type; `factory(lv, key)` creates an actor at its first message.
+- `bennu.Topic`: embed it in an interface to declare a typed topic for broadcasts.
+- The `bennu` command writes `<file>_proxy.go` with a `<Struct>Ref` per actor and an `<Interface>Topic` per topic.
+- `<Struct>Ref{Key: key}.Method(lv, args)` calls or sends to the actor with that key.
+- `<Interface>Topic{Name: name}.Method(lv, args)` broadcasts to subscribers; `.Subscribe(lv, state)` subscribes a view.
+- A view redraws after a topic's message runs a method of its state.
+- `App.Ctx(ctx)` returns a context for calls and broadcasts from code outside a view.
+- A view's state may define `Init(lv bennu.Ctx) error`, which runs after each mount.
+- `bennu.Params` holds a mount's request data: `PathValue`, `Session`, `URL` and `Connected`.
+- `bennu.NewParams(pattern, url, session, connected)` creates `Params`, so a test can call a mount.
+
+### Changed
+
+- **Breaking:** a mount is `func(bennu.Params) (*T, error)`; it took `bennu.Ctx` before.
+- **Breaking:** a mount only builds the state; load data, call actors, subscribe and warn in `Init`.
+- **Breaking:** `bennu.WithDevTools` takes a mount with the new signature.
