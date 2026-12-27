@@ -29,7 +29,7 @@ func (t *Tally) Total(bennu.Ctx) (int, error) {
 }
 
 func newTally(bennu.Ctx, string) (*Tally, error) {
-	return &Tally{Actor: bennu.Actor{}, total: 0}, nil
+	return &Tally{total: 0}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
 // tallyPage is the page state of /tally/{key}: the total of that tally.
@@ -42,7 +42,7 @@ type tallyPage struct {
 }
 
 func mountTally(p bennu.Params) (*tallyPage, error) {
-	return &tallyPage{Actor: bennu.Actor{}, Total: 0, key: p.PathValue("key")}, nil
+	return &tallyPage{Total: 0, key: p.PathValue("key")}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
 // Init subscribes to the tally's events and then reads its total.

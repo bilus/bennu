@@ -26,7 +26,7 @@ func NewTallyFactory(starts *atomic.Int32, gate <-chan struct{}) func(bennu.Ctx,
 		if key == "broken" {
 			return nil, ErrBroken
 		}
-		return &Tally{Actor: bennu.Actor{}, total: 0, gate: gate}, nil
+		return &Tally{total: 0, gate: gate}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 	}
 }
 
