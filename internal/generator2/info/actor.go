@@ -174,7 +174,7 @@ func (h ActorHandler) check(actor string) error {
 		// TODO(bilus): Write a Ref method with the handler's type parameters.
 		return generr.NewGoError(h.decl.Pos, "the handler %s of %s has type parameters, which is not supported", h.Name(), actor)
 	case h.Name() == "PID":
-		return generr.NewGoError(h.decl.Pos, "the handler PID of %s has the name of the field PID of %sRef", actor, actor)
+		return generr.NewGoError(h.decl.Pos, "rename the handler PID of %s: the generated %sRef has a field named PID", actor, actor)
 	case h.decl.Func.Signature().Variadic():
 		return generr.NewGoError(h.decl.Pos, "the handler %s of %s has a variadic parameter", h.Name(), actor)
 	case len(results) > 2, len(results) > 0 && !isError(results[len(results)-1].Type.Type):
