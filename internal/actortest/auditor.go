@@ -16,7 +16,7 @@ type Auditor struct {
 
 // NewAuditor creates an auditor without totals.
 func NewAuditor(bennu.Ctx, string) (*Auditor, error) {
-	return &Auditor{Actor: bennu.Actor{}, seen: nil}, nil
+	return &Auditor{seen: nil}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
 // Init subscribes to the tally's events; the key "deaf" fails.
