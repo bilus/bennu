@@ -134,3 +134,21 @@ func TestTheZeroPIDIdentifiesNoProcess(t *testing.T) {
 		t.Fatalf("AttachView returned the PID %d; want a PID that is not zero, and zero alone as no process", view)
 	}
 }
+
+func TestASendReachesAViewAndAViewThatTakesNoMessageRefusesIt(t *testing.T) {
+	s := native.NewActorSystem()
+	open, full := &listener{full: false, calls: nil}, &listener{full: true, calls: nil}
+	view, busy := s.AttachView(open), s.AttachView(full)
+	rename := actorsys.Message{Name: "Renamed", Args: []any{"fresh"}}
+	if err := s.Send(t.Context(), view, rename); err != nil || !slices.Equal(open.calls, []string{"Renamed[fresh]"}) {
+		t.Fatalf("Send = %v, the view took %v; want the one message", err, open.calls)
+	}
+	want := "native: send Renamed to <2>: the view took no message, since its mailbox is full or it has ended"
+	if err := s.Send(t.Context(), busy, rename); err == nil || err.Error() != want {
+		t.Fatalf("Send to a full view = %v; want %q", err, want)
+	}
+	want = "native: call Renamed on <1>: a call to a view is not supported"
+	if _, err := s.Call(t.Context(), view, rename); err == nil || err.Error() != want {
+		t.Fatalf("Call = %v; want %q", err, want)
+	}
+}

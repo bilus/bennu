@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The `bennu` command writes `<file>_proxy.go` with a `<Struct>Ref` per actor and an `<Interface>Topic` per topic.
 - `<Struct>Ref{PID: pid}.Method(lv, args)` calls or sends to the actor that runs as that process.
 - A call or send to a PID without a process returns `bennu.ErrNoProcess`.
+- A send through a Ref with a view's PID runs the method on the view's state and redraws the view.
 - `<Interface>Topic{Name: name}.Method(lv, args)` broadcasts to the topic's subscribers.
 - `<Interface>Topic{Name: name}.Subscribe(lv, state)` in `Init` subscribes a view or actor whose state embeds `bennu.Actor`.
 - `PID()` of a struct that embeds `bennu.Actor` returns its running process, zero before it runs.

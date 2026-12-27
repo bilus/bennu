@@ -2,7 +2,6 @@ package bennu_test
 
 import (
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -27,7 +26,9 @@ type newsPage struct {
 	label string
 }
 
-func mountNewsPage(bennu.Params) (*newsPage, error) { return &newsPage{Actor: bennu.Actor{}, label: "old"}, nil }
+func mountNewsPage(bennu.Params) (*newsPage, error) {
+	return &newsPage{Actor: bennu.Actor{}, label: "old"}, nil
+}
 
 func (p *newsPage) Init(lv bennu.Ctx) error { return livegen.Subscribe[deskNews](lv, "front", p) }
 
@@ -46,34 +47,12 @@ func TestABroadcastRunsTheMethodOnAJoinedPagesStateAndRendersThePage(t *testing.
 	defer srv.Close()
 	lv := app.Ctx(t.Context())
 
-	resp, err := http.Get(srv.URL + "/news")
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := io.ReadAll(resp.Body)
-	_ = resp.Body.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, body := get(t, srv.URL+"/news")
 	if reached, err := livegen.Broadcast[deskNews](lv, "front", "Renamed", "early"); reached != 0 || err != nil {
 		t.Fatalf("after the HTTP render alone, Broadcast = %d, %v; want 0, since no page has joined", reached, err)
 	}
 
-	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/live/websocket?vsn=2.0.0", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close() }()
-	id := match(t, `id="(phx-[^"]+)" data-phx-main`, body)
-	session := match(t, `data-phx-main data-phx-session="([^"]+)"`, body)
-	join := fmt.Sprintf(`["1","1","lv:%s","phx_join",{"session":%q,"url":%q}]`, id, session, srv.URL+"/news")
-	if err := conn.WriteMessage(websocket.TextMessage, []byte(join)); err != nil {
-		t.Fatal(err)
-	}
-	if _, reply, err := conn.ReadMessage(); err != nil || !strings.Contains(string(reply), "label old") {
-		t.Fatalf("the join's reply, read with %v, lacks the old label:\n%s", err, reply)
-	}
-
+	conn := join(t, srv.URL+"/news", body, "label old")
 	if reached, err := livegen.Broadcast[deskNews](lv, "front", "Renamed", "fresh"); reached != 1 || err != nil {
 		t.Fatalf("Broadcast = %d, %v; want 1, the joined page", reached, err)
 	}
@@ -83,4 +62,25 @@ func TestABroadcastRunsTheMethodOnAJoinedPagesStateAndRendersThePage(t *testing.
 	if _, update, err := conn.ReadMessage(); err != nil || !strings.Contains(string(update), "label fresh") {
 		t.Fatalf("the page's update, read with %v, lacks the new label:\n%s", err, update)
 	}
+}
+
+// join joins the page whose HTML is body and checks that the reply holds want.
+func join(t *testing.T, url, body, want string) *websocket.Conn {
+	t.Helper()
+	base := url[:strings.LastIndex(url, "/")]
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(base, "http")+"/live/websocket?vsn=2.0.0", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	id := match(t, `id="(phx-[^"]+)" data-phx-main`, []byte(body))
+	session := match(t, `data-phx-main data-phx-session="([^"]+)"`, []byte(body))
+	frame := fmt.Sprintf(`["1","1","lv:%s","phx_join",{"session":%q,"url":%q}]`, id, session, url)
+	if err := conn.WriteMessage(websocket.TextMessage, []byte(frame)); err != nil {
+		t.Fatal(err)
+	}
+	if _, reply, err := conn.ReadMessage(); err != nil || !strings.Contains(string(reply), want) {
+		t.Fatalf("the join's reply, read with %v, lacks %q:\n%s", err, want, reply)
+	}
+	return conn
 }

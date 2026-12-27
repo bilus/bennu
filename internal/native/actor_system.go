@@ -84,10 +84,16 @@ func (s *ActorSystem) Call(ctx context.Context, to actorsys.PID, m actorsys.Mess
 	}
 }
 
-// Send queues the named handler on the actor to and returns before the handler runs.
-// It refuses a handler with a result, whose caller must use Call.
-// It waits for room in a full inbox until ctx ends.
+// Send queues the named handler on the process to and returns before the handler runs.
+// It refuses an actor's handler with a result, whose caller must use Call.
+// It waits for room in an actor's full inbox until ctx ends; a view with a full mailbox refuses the message.
 func (s *ActorSystem) Send(ctx context.Context, to actorsys.PID, m actorsys.Message) error {
+	if view, ok := s.viewAt(to); ok {
+		if !view.Deliver(m) {
+			return fmt.Errorf("native: send %s to %v: the view took no message, since its mailbox is full or it has ended", m.Name, to)
+		}
+		return nil
+	}
 	p, mode, err := s.handlerAt(ctx, to, m.Name)
 	if err != nil {
 		return fmt.Errorf("native: send %s to %v: %w", m.Name, to, err)
@@ -138,6 +144,17 @@ type result struct {
 	err   error
 }
 
+// viewAt returns the view that runs under the PID, if a view does.
+func (s *ActorSystem) viewAt(to actorsys.PID) (actorsys.Process, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	running, ok := s.processes[to]
+	if _, isActor := running.(*process); !ok || isActor {
+		return nil, false
+	}
+	return running, true
+}
+
 // handlerAt returns the started actor to and how a caller reaches its named handler.
 // It waits for the actor's start until ctx ends.
 func (s *ActorSystem) handlerAt(ctx context.Context, to actorsys.PID, method string) (*process, actor.DispatchMode, error) {
@@ -149,8 +166,8 @@ func (s *ActorSystem) handlerAt(ctx context.Context, to actorsys.PID, method str
 	}
 	p, ok := running.(*process)
 	if !ok {
-		// TODO(bilus): Reach a view by its PID.
-		return nil, actor.DispatchNone, errors.New("the process is a view, which is not supported")
+		// TODO(bilus): Call a view by its PID.
+		return nil, actor.DispatchNone, errors.New("a call to a view is not supported")
 	}
 	select {
 	case <-p.ready:
