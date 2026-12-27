@@ -1,33 +1,20 @@
-// Package actortest holds an actor and a topic for the tests of the generated proxies.
+// Package actortest holds actors and a topic for the tests of the generated proxies.
 package actortest
 
-import (
-	"errors"
-	"sync/atomic"
+import "github.com/bilus/bennu"
 
-	"github.com/bilus/bennu"
-)
-
-// ErrBroken is the factory's error for the key "broken".
-var ErrBroken = errors.New("actortest: broken tally")
-
-// Tally keeps one total per key.
+// Tally keeps one total and announces it under its name.
 type Tally struct {
 	bennu.Actor
 
+	name  string
 	total int
 	gate  <-chan struct{}
 }
 
-// NewTallyFactory returns a factory that counts its calls and fails for the key "broken".
-func NewTallyFactory(starts *atomic.Int32, gate <-chan struct{}) func(bennu.Ctx, string) (*Tally, error) {
-	return func(_ bennu.Ctx, key string) (*Tally, error) {
-		starts.Add(1)
-		if key == "broken" {
-			return nil, ErrBroken
-		}
-		return &Tally{total: 0, gate: gate}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
-	}
+// NewTally creates a tally that announces under name and that Pause holds until gate closes.
+func NewTally(name string, gate <-chan struct{}) *Tally {
+	return &Tally{name: name, total: 0, gate: gate} //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
 // Add adds n and returns the new total.

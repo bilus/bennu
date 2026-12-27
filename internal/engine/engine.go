@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/native"
@@ -52,15 +51,6 @@ func (e *Engine) RegisterView(name string, v interpreter.View) {
 		panic(fmt.Sprintf("engine: view %q registered twice", name))
 	}
 	e.views[name] = v
-}
-
-// RegisterActor makes the spec's actors available to every context of the engine.
-// It returns an error for an actor type that is registered already.
-func (e *Engine) RegisterActor(spec actor.Spec) error {
-	if err := e.actors.Register(spec); err != nil {
-		return fmt.Errorf("engine: %w", err)
-	}
-	return nil
 }
 
 // Ctx returns a context outside any view, whose calls reach the engine's actors.

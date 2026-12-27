@@ -14,7 +14,7 @@ func Spawn[T HasActor](lv livectx.Ctx, factory func() (*T, error)) (actorsys.PID
 	if !ok {
 		return 0, errors.New("actor: spawn: the context has no actor system")
 	}
-	spec, err := NewSpec(func(livectx.Ctx, string) (*T, error) { return factory() })
+	spec, err := NewSpec[livectx.Ctx](factory)
 	if err != nil {
 		return 0, err
 	}

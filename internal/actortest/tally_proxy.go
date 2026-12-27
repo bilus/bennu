@@ -7,32 +7,32 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// TallyRef addresses the Tally actor at Key.
+// TallyRef addresses the Tally that runs as the process PID.
 type TallyRef struct {
-	Key string
+	PID livegen.PID
 }
 
 // Add runs the handler Add and returns its reply.
 func (ref TallyRef) Add(lv bennu.Ctx, n int) (int, error) {
-	return livegen.Call[Tally, int](lv, ref.Key, "Add", n)
+	return livegen.Call[int](lv, ref.PID, "Add", n)
 }
 
 // Total runs the handler Total and returns its reply.
 func (ref TallyRef) Total(lv bennu.Ctx) (int, error) {
-	return livegen.Call[Tally, int](lv, ref.Key, "Total")
+	return livegen.Call[int](lv, ref.PID, "Total")
 }
 
 // Reset queues the handler Reset and returns before it runs.
 func (ref TallyRef) Reset(lv bennu.Ctx) error {
-	return livegen.Send[Tally](lv, ref.Key, "Reset")
+	return livegen.Send(lv, ref.PID, "Reset")
 }
 
 // Pause queues the handler Pause and returns before it runs.
 func (ref TallyRef) Pause(lv bennu.Ctx) error {
-	return livegen.Send[Tally](lv, ref.Key, "Pause")
+	return livegen.Send(lv, ref.PID, "Pause")
 }
 
 // Announce runs the handler Announce and returns its reply.
 func (ref TallyRef) Announce(lv bennu.Ctx) (int, error) {
-	return livegen.Call[Tally, int](lv, ref.Key, "Announce")
+	return livegen.Call[int](lv, ref.PID, "Announce")
 }

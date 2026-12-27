@@ -7,17 +7,17 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// chartViewRef addresses the chartView actor at Key.
+// chartViewRef addresses the chartView that runs as the process PID.
 type chartViewRef struct {
-	Key string
+	PID livegen.PID
 }
 
 // More queues the handler More and returns before it runs.
 func (ref chartViewRef) More(lv bennu.Ctx) error {
-	return livegen.Send[chartView](lv, ref.Key, "More")
+	return livegen.Send(lv, ref.PID, "More")
 }
 
 // Changed queues the handler Changed and returns before it runs.
 func (ref chartViewRef) Changed(lv bennu.Ctx, c Chart) error {
-	return livegen.Send[chartView](lv, ref.Key, "Changed", c)
+	return livegen.Send(lv, ref.PID, "Changed", c)
 }

@@ -21,16 +21,16 @@ func System(lv Ctx) any {
 	return lv.actors
 }
 
-// Call runs the named handler of the actor at to and returns its reply.
-func Call(lv Ctx, to actorsys.ActorAddress, m actorsys.Message) (any, error) {
+// Call runs the named handler of the process to and returns its reply.
+func Call(lv Ctx, to actorsys.PID, m actorsys.Message) (any, error) {
 	if lv.actors == nil {
 		return nil, errNoActors
 	}
 	return lv.actors.Call(lv.Context, to, m) //nolint:wrapcheck // the actor system names the call
 }
 
-// Send queues the named handler of the actor at to and returns before it runs.
-func Send(lv Ctx, to actorsys.ActorAddress, m actorsys.Message) error {
+// Send queues the named handler of the process to and returns before it runs.
+func Send(lv Ctx, to actorsys.PID, m actorsys.Message) error {
 	if lv.actors == nil {
 		return errNoActors
 	}
@@ -55,8 +55,8 @@ func Subscribe(lv Ctx, topic actorsys.TopicAddress, sub actorsys.PID) error {
 
 // actorSystem is what a context needs from the engine that runs actors.
 type actorSystem interface {
-	Call(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) (any, error)
-	Send(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) error
+	Call(ctx context.Context, to actorsys.PID, m actorsys.Message) (any, error)
+	Send(ctx context.Context, to actorsys.PID, m actorsys.Message) error
 	Broadcast(topic actorsys.TopicAddress, m actorsys.Message) (int, error)
 	Subscribe(topic actorsys.TopicAddress, sub actorsys.PID) error
 }

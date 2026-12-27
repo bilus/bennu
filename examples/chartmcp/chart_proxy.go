@@ -7,24 +7,19 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// ChartActorRef addresses the ChartActor actor at Key.
+// ChartActorRef addresses the ChartActor that runs as the process PID.
 type ChartActorRef struct {
-	Key string
-}
-
-// Show runs the handler Show and returns its reply.
-func (ref ChartActorRef) Show(lv bennu.Ctx, c Chart) (Chart, error) {
-	return livegen.Call[ChartActor, Chart](lv, ref.Key, "Show", c)
+	PID livegen.PID
 }
 
 // Get runs the handler Get and returns its reply.
 func (ref ChartActorRef) Get(lv bennu.Ctx) (Chart, error) {
-	return livegen.Call[ChartActor, Chart](lv, ref.Key, "Get")
+	return livegen.Call[Chart](lv, ref.PID, "Get")
 }
 
 // AddBar runs the handler AddBar and returns its reply.
 func (ref ChartActorRef) AddBar(lv bennu.Ctx, value int) (Chart, error) {
-	return livegen.Call[ChartActor, Chart](lv, ref.Key, "AddBar", value)
+	return livegen.Call[Chart](lv, ref.PID, "AddBar", value)
 }
 
 // ChartEventsTopic addresses the ChartEvents topic at Name.

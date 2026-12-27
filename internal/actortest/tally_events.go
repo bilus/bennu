@@ -10,5 +10,5 @@ type TallyEvents interface {
 
 // Announce broadcasts the total and returns the number of subscribers.
 func (t *Tally) Announce(lv bennu.Ctx) (int, error) {
-	return TallyEventsTopic{Name: t.Key()}.Added(lv, t.total)
+	return TallyEventsTopic{Name: t.name}.Added(lv, t.total)
 }

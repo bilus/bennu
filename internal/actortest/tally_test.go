@@ -3,7 +3,6 @@ package actortest_test
 import (
 	"context"
 	"errors"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -12,23 +11,28 @@ import (
 )
 
 type fixture struct {
-	app    *bennu.App
-	lv     bennu.Ctx
-	starts *atomic.Int32
-	gate   chan struct{}
+	lv   bennu.Ctx
+	gate chan struct{}
 }
 
-func startAppWithTallyActor(t *testing.T) fixture {
+func startApp(t *testing.T) fixture {
 	t.Helper()
-	starts, gate := new(atomic.Int32), make(chan struct{})
 	app := bennu.NewApp()
-	bennu.RegisterActor(&app, actortest.NewTallyFactory(starts, gate))
-	return fixture{app: &app, lv: app.Ctx(t.Context()), starts: starts, gate: gate}
+	return fixture{lv: app.Ctx(t.Context()), gate: make(chan struct{})}
+}
+
+func (f fixture) spawnTally(t *testing.T, name string) actortest.TallyRef {
+	t.Helper()
+	pid, err := bennu.Spawn(f.lv, func() (*actortest.Tally, error) { return actortest.NewTally(name, f.gate), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return actortest.TallyRef{PID: pid}
 }
 
 func TestARefCallReturnsTheHandlersResult(t *testing.T) {
-	f := startAppWithTallyActor(t)
-	a, b := actortest.TallyRef{Key: "a"}, actortest.TallyRef{Key: "b"}
+	f := startApp(t)
+	a, b := f.spawnTally(t, "a"), f.spawnTally(t, "b")
 	if _, err := a.Add(f.lv, 2); err != nil {
 		t.Fatal(err)
 	}
@@ -42,8 +46,8 @@ func TestARefCallReturnsTheHandlersResult(t *testing.T) {
 }
 
 func TestARefCallWithoutAResultIsQueued(t *testing.T) {
-	f := startAppWithTallyActor(t)
-	ref := actortest.TallyRef{Key: "a"}
+	f := startApp(t)
+	ref := f.spawnTally(t, "a")
 	if _, err := ref.Add(f.lv, 4); err != nil {
 		t.Fatal(err)
 	}
@@ -64,28 +68,13 @@ func TestARefCallWithoutAResultIsQueued(t *testing.T) {
 	}
 }
 
-func TestAnActorStartsByItsFactory(t *testing.T) {
-	f := startAppWithTallyActor(t)
-	ref := actortest.TallyRef{Key: "a"}
-	for range 2 {
-		if _, err := ref.Total(f.lv); err != nil {
-			t.Fatal(err)
-		}
+func TestARefOfAPIDWithoutAProcessReturnsErrNoProcess(t *testing.T) {
+	f := startApp(t)
+	ref := actortest.TallyRef{PID: 99}
+	if _, err := ref.Total(f.lv); !errors.Is(err, bennu.ErrNoProcess) {
+		t.Fatalf("Total = %v; want ErrNoProcess", err)
 	}
-	if n := f.starts.Load(); n != 1 {
-		t.Fatalf("the factory ran %d times for one key; want 1", n)
-	}
-}
-
-func TestAFailedFactoryReachesTheCallerAndTheNextCallStartsAgain(t *testing.T) {
-	f := startAppWithTallyActor(t)
-	ref := actortest.TallyRef{Key: "broken"}
-	for range 2 {
-		if _, err := ref.Total(f.lv); !errors.Is(err, actortest.ErrBroken) {
-			t.Fatalf("Total = %v; want ErrBroken", err)
-		}
-	}
-	if n := f.starts.Load(); n != 2 {
-		t.Fatalf("the factory ran %d times; want 2", n)
+	if err := ref.Reset(f.lv); !errors.Is(err, bennu.ErrNoProcess) {
+		t.Fatalf("Reset = %v; want ErrNoProcess", err)
 	}
 }

@@ -8,11 +8,11 @@ package emit
 // emitRef writes the Ref type of an actor with one method per handler, example:
 //
 //	type TallyRef struct {
-//		Key string
+//		PID livegen.PID
 //	}
 //
 //	func (ref TallyRef) Add(lv bennu.Ctx, n int) (int, error) {
-//		return livegen.Call[Tally, int](lv, ref.Key, "Add", n)
+//		return livegen.Call[int](lv, ref.PID, "Add", n)
 //	}
 //
 //line actor_qudy.go:16
@@ -20,9 +20,9 @@ func (w *codeEmitter) emitRef(actor string, methods []proxyMethod) {
 	ref := actor + "Ref"
 //line actor_qudy.go:18
 	w.emit(`
-// %v addresses the %v actor at Key.
+// %v addresses the %v that runs as the process PID.
 type %v struct {
-	Key string
+	PID livegen.PID
 }
 `, /*line actor_qudy.go:19*/ ref, actor /*line actor_qudy.go:20*/, ref)
 //line actor_qudy.go:23
@@ -36,26 +36,26 @@ type %v struct {
 //line actor_qudy.go:27
 			w.emit(`// %v queues the handler %v and returns before it runs.
 func (ref %v) %v(%v) error {
-	return livegen.Send[%v](%v)
+	return livegen.Send(%v)
 }
-`, /*line actor_qudy.go:27*/ m.name, m.name /*line actor_qudy.go:28*/, ref, m.name, m.params /*line actor_qudy.go:29*/, actor, m.args)
+`, /*line actor_qudy.go:27*/ m.name, m.name /*line actor_qudy.go:28*/, ref, m.name, m.params /*line actor_qudy.go:29*/, m.args)
 //line actor_qudy.go:31
 		case m.reply != "":
 //line actor_qudy.go:32
 			w.emit(`// %v runs the handler %v and returns its reply.
 func (ref %v) %v(%v) (%v, error) {
-	return livegen.Call[%v, %v](%v)
+	return livegen.Call[%v](%v)
 }
-`, /*line actor_qudy.go:32*/ m.name, m.name /*line actor_qudy.go:33*/, ref, m.name, m.params, m.reply /*line actor_qudy.go:34*/, actor, m.reply, m.args)
+`, /*line actor_qudy.go:32*/ m.name, m.name /*line actor_qudy.go:33*/, ref, m.name, m.params, m.reply /*line actor_qudy.go:34*/, m.reply, m.args)
 //line actor_qudy.go:36
 		default:
 //line actor_qudy.go:37
 			w.emit(`// %v runs the handler %v and returns its error.
 func (ref %v) %v(%v) error {
-	_, err := livegen.Call[%v, any](%v)
+	_, err := livegen.Call[any](%v)
 	return err
 }
-`, /*line actor_qudy.go:37*/ m.name, m.name /*line actor_qudy.go:38*/, ref, m.name, m.params /*line actor_qudy.go:39*/, actor, m.args)
+`, /*line actor_qudy.go:37*/ m.name, m.name /*line actor_qudy.go:38*/, ref, m.name, m.params /*line actor_qudy.go:39*/, m.args)
 //line actor_qudy.go:42
 		}
 	}

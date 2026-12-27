@@ -7,24 +7,25 @@ import (
 	"github.com/bilus/bennu"
 )
 
-// Auditor is an actor that records the totals of the tally with its own key.
+// Auditor is an actor that records the totals of one tally.
 type Auditor struct {
 	bennu.Actor
 
-	seen []int
+	tally string
+	seen  []int
 }
 
-// NewAuditor creates an auditor without totals.
-func NewAuditor(bennu.Ctx, string) (*Auditor, error) {
-	return &Auditor{seen: nil}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
+// NewAuditor creates an auditor of the tally with that name.
+func NewAuditor(tally string) *Auditor {
+	return &Auditor{tally: tally, seen: nil} //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
-// Init subscribes to the tally's events; the key "deaf" fails.
+// Init subscribes to the tally's events; the tally "deaf" fails.
 func (a *Auditor) Init(lv bennu.Ctx) error {
-	if a.Key() == "deaf" {
+	if a.tally == "deaf" {
 		return errors.New("the auditor hears nothing")
 	}
-	return TallyEventsTopic{Name: a.Key()}.Subscribe(lv, a)
+	return TallyEventsTopic{Name: a.tally}.Subscribe(lv, a)
 }
 
 // Added records a total that the tally announced.

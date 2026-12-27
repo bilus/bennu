@@ -49,7 +49,7 @@ func TestAnUnknownChartHasNoPage(t *testing.T) {
 	if status == http.StatusOK {
 		t.Fatal("GET /charts/c9: status 200 for a chart that was never shown")
 	}
-	if _, err := (ChartActorRef{Key: "c9"}).Get(p.app.Ctx(t.Context())); err == nil || !strings.Contains(err.Error(), `no chart "c9"`) {
-		t.Fatalf("Get of c9 returned %v; want the error of a chart that was never shown", err)
+	if _, err := p.chart("c9"); err == nil || !strings.Contains(err.Error(), `no chart "c9"`) {
+		t.Fatalf("chart(c9) returned %v; want the error of a chart that was never shown", err)
 	}
 }

@@ -48,13 +48,13 @@ func (s *shelf) Store(c ctx, book string) error {
 	return nil
 }
 
-func (s *shelf) Clear(ctx)                 { s.books = nil }
-func (s *shelf) String() string            { return "shelf " + s.Key() }
-func (s *shelf) Label(ctx) (string, error) { return s.String(), nil }
-func (s *shelf) Rename(string) error       { return nil }
+func (s *shelf) Clear(ctx)           { s.books = nil }
+func (s *shelf) String() string      { return "shelf" }
+func (s *shelf) Rename(string) error { return nil }
 
-func newShelf(_ ctx, key string) (*shelf, error) {
-	switch key {
+// newShelf creates the shelf of that name; no name is an error and "nil" gives no shelf.
+func newShelf(name string) (*shelf, error) {
+	switch name {
 	case "":
 		return nil, errNoShelf
 	case "nil":
@@ -63,9 +63,11 @@ func newShelf(_ ctx, key string) (*shelf, error) {
 	return &shelf{Actor: actor.Actor{}, books: nil}, nil
 }
 
-func shelfSpec(t *testing.T) actor.Spec {
+func shelfSpec(t *testing.T) actor.Spec { return shelfSpecOf(t, "s1") }
+
+func shelfSpecOf(t *testing.T, name string) actor.Spec {
 	t.Helper()
-	s, err := actor.NewSpec(newShelf)
+	s, err := actor.NewSpec[ctx](func() (*shelf, error) { return newShelf(name) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +95,7 @@ func TestASpecKnowsHowACallerReachesEachHandler(t *testing.T) {
 }
 
 func TestAStartedActorRunsItsHandlers(t *testing.T) {
-	a, err := shelfSpec(t).New(ctx{}, "s1", 0)
+	a, err := shelfSpec(t).New(ctx{}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,8 +121,8 @@ func TestAStartedActorRunsItsHandlers(t *testing.T) {
 
 func TestActorsOfOneSpecShareNoState(t *testing.T) {
 	s := shelfSpec(t)
-	a, _ := s.New(ctx{}, "s1", 0)
-	b, _ := s.New(ctx{}, "s2", 0)
+	a, _ := s.New(ctx{}, 0)
+	b, _ := s.New(ctx{}, 0)
 	if _, err := a(ctx{}, actorsys.Message{Name: "Store", Args: []any{"dune"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +132,7 @@ func TestActorsOfOneSpecShareNoState(t *testing.T) {
 }
 
 func TestDispatchRefusesACallThatDoesNotFitTheHandler(t *testing.T) {
-	a, err := shelfSpec(t).New(ctx{}, "s1", 0)
+	a, err := shelfSpec(t).New(ctx{}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,12 +155,11 @@ func TestDispatchRefusesACallThatDoesNotFitTheHandler(t *testing.T) {
 }
 
 func TestNewReturnsTheFactorysErrorAndRefusesANilActor(t *testing.T) {
-	s := shelfSpec(t)
-	if _, err := s.New(ctx{}, "", 0); !errors.Is(err, errNoShelf) {
-		t.Errorf("New without a key = %v; want the factory's error", err)
+	if _, err := shelfSpecOf(t, "").New(ctx{}, 0); !errors.Is(err, errNoShelf) {
+		t.Errorf("New without a name = %v; want the factory's error", err)
 	}
 	want := "actor spec " + pkg + "shelf: the factory returned a nil actor"
-	if _, err := s.New(ctx{}, "nil", 0); err == nil || err.Error() != want {
+	if _, err := shelfSpecOf(t, "nil").New(ctx{}, 0); err == nil || err.Error() != want {
 		t.Errorf("New(nil) = %v; want %q", err, want)
 	}
 }
@@ -166,10 +167,10 @@ func TestNewReturnsTheFactorysErrorAndRefusesANilActor(t *testing.T) {
 func TestASpecRefusesAnotherContextType(t *testing.T) {
 	s := shelfSpec(t)
 	want := "actor spec " + pkg + "shelf: the context is a string, not a actor_test.ctx"
-	if _, err := s.New("ann", "s1", 0); err == nil || err.Error() != want {
+	if _, err := s.New("ann", 0); err == nil || err.Error() != want {
 		t.Errorf("New = %v; want %q", err, want)
 	}
-	shelf, err := s.New(ctx{}, "s1", 0)
+	shelf, err := s.New(ctx{}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,8 +192,8 @@ type twoReplies struct{ shelf }
 func (*twoReplies) Pair(ctx) (int, int, error) { return 0, 0, nil }
 
 // specError returns the message of NewSpec's error for the actor type T.
-func specError[T any]() string {
-	_, err := actor.NewSpec(func(ctx, string) (*T, error) { return nil, nil })
+func specError[T actor.HasActor]() string {
+	_, err := actor.NewSpec[ctx](func() (*T, error) { return nil, nil })
 	if err == nil {
 		return ""
 	}
@@ -219,25 +220,6 @@ func TestNewSpecRefusesInvalidHandlers(t *testing.T) {
 	}
 }
 
-func TestAStartedActorKnowsItsKey(t *testing.T) {
-	dispatch, err := shelfSpec(t).New(ctx{}, "s7", 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, err := dispatch(ctx{}, actorsys.Message{Name: "Label", Args: nil}); got != "shelf s7" || err != nil {
-		t.Fatalf("Label = %v, %v; want shelf s7", got, err)
-	}
-}
-
-type loose struct{}
-
-func TestNewSpecRefusesATypeWithoutActor(t *testing.T) {
-	const want = "actor spec " + pkg + "loose: the type does not embed bennu.Actor"
-	if got := specError[loose](); got != want {
-		t.Fatalf("NewSpec = %s; want %s", got, want)
-	}
-}
-
 // tagged has a handler with interface parameters.
 type tagged struct{ shelf }
 
@@ -246,11 +228,11 @@ func (*tagged) Tag(_ ctx, what fmt.Stringer, note any) (string, error) {
 }
 
 func TestAHandlerTakesWhatItsInterfaceParametersAccept(t *testing.T) {
-	spec, err := actor.NewSpec(func(ctx, string) (*tagged, error) { return new(tagged), nil })
+	spec, err := actor.NewSpec[ctx](func() (*tagged, error) { return new(tagged), nil })
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := spec.New(ctx{}, "t1", 0)
+	a, err := spec.New(ctx{}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,35 +254,42 @@ func TestAHandlerTakesWhatItsInterfaceParametersAccept(t *testing.T) {
 type clerk struct {
 	actor.Actor
 
+	late    bool
 	started string
 }
 
 func (c *clerk) Init(lv ctx) error {
-	if c.Key() == "late" {
+	if c.late {
 		return errNoShelf
 	}
-	c.started = fmt.Sprint("key ", c.Key(), " process ", c.PID(), " user ", lv.user)
+	c.started = fmt.Sprint("process ", c.PID(), " user ", lv.user)
 	return nil
 }
 
 func (c *clerk) Started(ctx) (string, error) { return c.started, nil }
 
-func TestNewRunsInitAfterTheFactoryWithTheKeyAndTheProcess(t *testing.T) {
-	s, err := actor.NewSpec(func(ctx, string) (*clerk, error) { return &clerk{Actor: actor.Actor{}, started: ""}, nil })
+func clerkSpec(t *testing.T, late bool) actor.Spec {
+	t.Helper()
+	s, err := actor.NewSpec[ctx](func() (*clerk, error) { return &clerk{Actor: actor.Actor{}, late: late, started: ""}, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
+	return s
+}
+
+func TestNewRunsInitAfterTheFactoryWithTheProcess(t *testing.T) {
+	s := clerkSpec(t, false)
 	if s.DispatchMode("Init") != actor.DispatchNone {
 		t.Error("Init is a handler; want none, since the start runs it")
 	}
-	dispatch, err := s.New(ctx{user: "ann"}, "c1", 7)
+	dispatch, err := s.New(ctx{user: "ann"}, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := dispatch(ctx{}, actorsys.Message{Name: "Started", Args: nil}); err != nil || got != "key c1 process <7> user ann" {
-		t.Errorf("Init recorded %v, %v; want the key c1, the process 7 and the user ann", got, err)
+	if got, err := dispatch(ctx{}, actorsys.Message{Name: "Started", Args: nil}); err != nil || got != "process <7> user ann" {
+		t.Errorf("Init recorded %v, %v; want the process <7> and the user ann", got, err)
 	}
-	if _, err := s.New(ctx{}, "late", 8); !errors.Is(err, errNoShelf) {
+	if _, err := clerkSpec(t, true).New(ctx{}, 8); !errors.Is(err, errNoShelf) {
 		t.Errorf("New with a failed Init = %v; want the error of Init", err)
 	}
 }

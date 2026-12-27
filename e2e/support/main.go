@@ -23,7 +23,7 @@ func main() {
 		opts = append(opts, devtool.Enable())
 	}
 	app := bennu.NewApp(opts...)
-	bennu.RegisterActor(&app, newTally)
+	counts := &tallies{refs: map[string]TallyRef{}}
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", helloTree, mountHello))
 	mux.Handle(app.Handler("/counter", counterPageTree, mountCounter))
@@ -41,7 +41,7 @@ func main() {
 	mux.Handle(app.Handler("/cond-attrs", condAttrsPageTree, mountCondAttrs))
 	mux.Handle(app.Handler("/users/{dir}", usersPageTree, mountUsers))
 	mux.Handle(app.Handler("/twins/{name}", twinsPageTree, mountTwins))
-	mux.Handle(app.Handler("/tally/{key}", tallyViewTree, mountTally))
+	mux.Handle(app.Handler("/tally/{key}", tallyViewTree, counts.mount))
 	mux.Handle(app.Handler("/greet", greetPageTree, mountGreeter))
 	mux.Handle(app.Handler("/signup", signupPageTree, mountSignup))
 	mux.Handle(app.Handler("/signup-on-submit", signupOnSubmitPageTree, mountSignupOnSubmit))
