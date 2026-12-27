@@ -48,7 +48,7 @@ type Interpreter struct {
 // Option changes an [Interpreter] that New creates.
 type Option func(*Interpreter)
 
-// WithCtxHook passes the context of the page's join through hook before the mount.
+// WithCtxHook passes the context of the view's join through hook before the mount.
 // Several hooks run in the order of their options.
 func WithCtxHook(hook func(livectx.Ctx) livectx.Ctx) Option {
 	return func(s *Interpreter) { s.ctxHooks = append(s.ctxHooks, hook) }
@@ -227,7 +227,7 @@ func render(v View, lv livectx.Ctx, state any) (*tree.Tree, error) {
 	return t, nil
 }
 
-// newCtx returns the context of a joined page, after every hook.
+// newCtx returns the context of a joined view, after every hook.
 // NOTE: It is the interpreter's one call of livectx.New, so no context skips the hooks.
 func (s *Interpreter) newCtx(j event.Join, u *url.URL) livectx.Ctx {
 	lv := livectx.WithSelf(livectx.New(s.ctx, j.View, u, j.Session, true), j.Self)

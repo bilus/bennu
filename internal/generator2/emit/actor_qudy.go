@@ -64,7 +64,7 @@ func (w *codeEmitter) emitTopic(iface, ctx string, methods []proxyMethod) {
 	//`	Name string
 	//`}
 	//`
-	//`// Subscribe queues the topic's later calls for the page of lv, whose state is state.
+	//`// Subscribe queues the topic's later calls for the view or actor of lv, whose state is state.
 	//`func (topic ~topic) Subscribe(lv ~ctx, state ~iface) error {
 	//`	return livegen.Subscribe[~iface](lv, topic.Name, state)
 	//`}

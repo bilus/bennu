@@ -63,7 +63,7 @@ func (e *Engine) RegisterActor(spec actor.Spec) error {
 	return nil
 }
 
-// Ctx returns a context outside any page, whose calls reach the engine's actors.
+// Ctx returns a context outside any view, whose calls reach the engine's actors.
 func (e *Engine) Ctx(ctx context.Context) livectx.Ctx {
 	root := new(url.URL)
 	root.Path = "/"

@@ -27,7 +27,7 @@ type TallyEventsTopic struct {
 	Name string
 }
 
-// Subscribe queues the topic's later calls for the page of lv, whose state is state.
+// Subscribe queues the topic's later calls for the view or actor of lv, whose state is state.
 func (topic TallyEventsTopic) Subscribe(lv bennu.Ctx, state TallyEvents) error {
 	return livegen.Subscribe[TallyEvents](lv, topic.Name, state)
 }
