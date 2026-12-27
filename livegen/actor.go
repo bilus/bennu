@@ -2,13 +2,17 @@ package livegen //nolint:revive // event.go holds the package comment
 
 import (
 	"github.com/bilus/bennu/internal/actor"
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/livectx"
 )
 
-// Call runs the named handler of the actor of type A at key and returns its reply.
+// PID identifies one running actor or view; it is bennu.PID.
+type PID = actorsys.PID
+
+// Call runs the named handler of the process to and returns its reply.
 // R is any for a handler that returns an error alone.
-func Call[A, R any](lv livectx.Ctx, key, method string, args ...any) (R, error) {
-	return actor.Call[A, R](lv, key, method, args)
+func Call[R any](lv livectx.Ctx, to PID, method string, args ...any) (R, error) {
+	return actor.Call[R](lv, to, method, args)
 }
 
 // Broadcast queues the named method for each subscriber of the topic of type T at name.
@@ -26,7 +30,7 @@ func Subscribe[T any](lv livectx.Ctx, name string, state HasActor) error {
 	return actor.Subscribe[T](lv, name, state) //nolint:wrapcheck // the actor system names the call
 }
 
-// Send queues the named handler of the actor of type A at key and returns before it runs.
-func Send[A any](lv livectx.Ctx, key, method string, args ...any) error {
-	return actor.Send[A](lv, key, method, args)
+// Send queues the named handler of the process to and returns before it runs.
+func Send(lv livectx.Ctx, to PID, method string, args ...any) error {
+	return actor.Send(lv, to, method, args) //nolint:wrapcheck // the actor system names the call
 }

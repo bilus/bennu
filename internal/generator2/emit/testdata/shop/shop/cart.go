@@ -15,7 +15,7 @@ type Cart struct {
 	items int
 }
 
-func NewCart(bennu.Ctx, string) (*Cart, error) { return &Cart{}, nil }
+func NewCart() (*Cart, error) { return &Cart{}, nil }
 
 func (c *Cart) Add(lv bennu.Ctx, item string, n int) (int, error) {
 	c.items += n
@@ -23,7 +23,7 @@ func (c *Cart) Add(lv bennu.Ctx, item string, n int) (int, error) {
 }
 
 func (c *Cart) Check(bennu.Ctx) error {
-	return fmt.Errorf("the cart %s holds %d items", c.Key(), c.items)
+	return fmt.Errorf("the cart %v holds %d items", c.PID(), c.items)
 }
 
 func (c *Cart) Clear(_ bennu.Ctx) { c.items = 0 }

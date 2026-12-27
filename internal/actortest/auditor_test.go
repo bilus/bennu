@@ -10,10 +10,18 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
+func (f fixture) spawnAuditor(tally string) (actortest.AuditorRef, error) {
+	pid, err := bennu.Spawn(f.lv, func() (*actortest.Auditor, error) { return actortest.NewAuditor(tally), nil })
+	return actortest.AuditorRef{PID: pid}, err //nolint:wrapcheck // the test reads the error as it is
+}
+
 func TestAnActorSubscribesInItsInitAndABroadcastRunsItsMethod(t *testing.T) {
-	f := startAppWithTallyActor(t)
-	bennu.RegisterActor(f.app, actortest.NewAuditor)
-	auditor, tally := actortest.AuditorRef{Key: "t1"}, actortest.TallyRef{Key: "t1"}
+	f := startApp(t)
+	auditor, err := f.spawnAuditor("t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tally := f.spawnTally(t, "t1")
 	if seen, err := auditor.Seen(f.lv); err != nil || len(seen) != 0 {
 		t.Fatalf("Seen at the start = %v, %v; want no totals", seen, err)
 	}
@@ -23,7 +31,7 @@ func TestAnActorSubscribesInItsInitAndABroadcastRunsItsMethod(t *testing.T) {
 	if reached, err := tally.Announce(f.lv); err != nil || reached != 1 {
 		t.Fatalf("Announce = %d, %v; want 1, the auditor", reached, err)
 	}
-	if reached, err := (actortest.TallyRef{Key: "t2"}).Announce(f.lv); err != nil || reached != 0 {
+	if reached, err := f.spawnTally(t, "t2").Announce(f.lv); err != nil || reached != 0 {
 		t.Fatalf("Announce of another tally = %d, %v; want 0", reached, err)
 	}
 	if seen, err := auditor.Seen(f.lv); err != nil || !slices.Equal(seen, []int{5}) {
@@ -31,22 +39,24 @@ func TestAnActorSubscribesInItsInitAndABroadcastRunsItsMethod(t *testing.T) {
 	}
 }
 
-func TestAnActorsFailedInitReachesTheCallerAndLeavesNoSubscriber(t *testing.T) {
-	f := startAppWithTallyActor(t)
-	bennu.RegisterActor(f.app, actortest.NewAuditor)
-	_, err := actortest.AuditorRef{Key: "deaf"}.Seen(f.lv)
+func TestAnActorsFailedInitFailsItsSpawnAndLeavesNoSubscriber(t *testing.T) {
+	f := startApp(t)
+	_, err := f.spawnAuditor("deaf")
 	if err == nil || !strings.HasSuffix(err.Error(), "the auditor hears nothing") {
-		t.Fatalf("Seen of an auditor with a failed Init = %v; want the error of Init", err)
+		t.Fatalf("Spawn of an auditor with a failed Init = %v; want the error of Init", err)
 	}
-	if reached, err := (actortest.TallyRef{Key: "deaf"}).Announce(f.lv); err != nil || reached != 0 {
+	if reached, err := f.spawnTally(t, "deaf").Announce(f.lv); err != nil || reached != 0 {
 		t.Fatalf("Announce = %d, %v; want 0 subscribers", reached, err)
 	}
 }
 
 func TestInitIsNoHandler(t *testing.T) {
-	f := startAppWithTallyActor(t)
-	bennu.RegisterActor(f.app, actortest.NewAuditor)
-	_, err := livegen.Call[actortest.Auditor, any](f.lv, "t1", "Init")
+	f := startApp(t)
+	auditor, err := f.spawnAuditor("t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = livegen.Call[any](f.lv, auditor.PID, "Init")
 	if err == nil || !strings.HasSuffix(err.Error(), "has no handler Init") {
 		t.Fatalf("a call of Init = %v; want the error of a missing handler", err)
 	}

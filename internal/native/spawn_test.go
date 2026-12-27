@@ -36,9 +36,9 @@ func (b *bell) Init(lv livectx.Ctx) error {
 
 func (b *bell) Ring(livectx.Ctx) { b.rings <- b.PID() }
 
-func cast(t *testing.T, factory func(livectx.Ctx, string) (*bell, error)) actor.Spec {
+func cast(t *testing.T, factory func() (*bell, error)) actor.Spec {
 	t.Helper()
-	spec, err := actor.NewSpec(factory)
+	spec, err := actor.NewSpec[livectx.Ctx](factory)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func cast(t *testing.T, factory func(livectx.Ctx, string) (*bell, error)) actor.
 
 func TestSpawnReturnsAfterInitAndEachSpawnStartsItsOwnActor(t *testing.T) {
 	sys, rings := native.NewActorSystem(), make(chan actorsys.PID, 2)
-	spec := cast(t, func(livectx.Ctx, string) (*bell, error) {
+	spec := cast(t, func() (*bell, error) {
 		return &bell{Actor: actor.Actor{}, rings: rings, deaf: false}, nil
 	})
 	first, err := sys.Spawn(spec)
@@ -71,9 +71,9 @@ func TestSpawnReturnsAfterInitAndEachSpawnStartsItsOwnActor(t *testing.T) {
 
 func TestAFailedSpawnReturnsItsErrorAndLeavesNoSubscriber(t *testing.T) {
 	sys := native.NewActorSystem()
-	factories := map[string]func(livectx.Ctx, string) (*bell, error){
-		"a failed factory": func(livectx.Ctx, string) (*bell, error) { return nil, errNoOre },
-		"a failed Init": func(livectx.Ctx, string) (*bell, error) {
+	factories := map[string]func() (*bell, error){
+		"a failed factory": func() (*bell, error) { return nil, errNoOre },
+		"a failed Init": func() (*bell, error) {
 			return &bell{Actor: actor.Actor{}, rings: nil, deaf: true}, nil
 		},
 	}

@@ -7,12 +7,12 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// ListenerRef addresses the Listener actor at Key.
+// ListenerRef addresses the Listener that runs as the process PID.
 type ListenerRef struct {
-	Key string
+	PID livegen.PID
 }
 
 // Added queues the handler Added and returns before it runs.
 func (ref ListenerRef) Added(lv bennu.Ctx, total int) error {
-	return livegen.Send[Listener](lv, ref.Key, "Added", total)
+	return livegen.Send(lv, ref.PID, "Added", total)
 }

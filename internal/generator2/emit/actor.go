@@ -44,7 +44,7 @@ func Proxies(actors []info.Actor, topics []info.Topic) ([]Output, error) {
 		var handlers []info.ActorHandler
 		for _, a := range actors {
 			if a.Path() == path {
-				w.emitRef(a.Name(), xslices.Map(a.Handlers(), func(h info.ActorHandler) proxyMethod { return newProxyMethod(h, "ref", "Key") }))
+				w.emitRef(a.Name(), xslices.Map(a.Handlers(), func(h info.ActorHandler) proxyMethod { return newProxyMethod(h, "ref", "PID") }))
 				handlers = append(handlers, a.Handlers()...)
 			}
 		}
@@ -60,8 +60,8 @@ func Proxies(actors []info.Actor, topics []info.Topic) ([]Output, error) {
 			handlers = append(handlers, t.Handlers()...)
 		}
 		names := map[string]string{} // the path of each import by the name that the file gives it
+		w.useImport(livegenImport)   // a Ref holds a livegen.PID, also without handlers
 		for _, h := range handlers {
-			w.useImport(livegenImport)
 			w.useReferencedImports(h.Imports())
 			for _, i := range h.Imports() {
 				name := cmp.Or(i.Name(), pathpkg.Base(i.Path()))

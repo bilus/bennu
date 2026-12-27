@@ -11,15 +11,15 @@ import (
 	"github.com/bilus/bennu"
 )
 
-// pages serves the live chart pages; the chart actors of its app hold the charts.
+// pages serves the live chart pages and spawns one chart actor per shown chart.
 type pages struct {
 	http.Handler
 
 	app  bennu.App
 	next atomic.Int64 // the number of chart ids handed out
 
-	mu  sync.Mutex
-	ids map[string]bool // the ids of the shown charts
+	mu     sync.Mutex
+	charts map[string]ChartActorRef // the actor of each shown chart, by the chart's id
 }
 
 // chartView is the page state of /charts/{id}: the chart as its actor last announced it.
@@ -28,13 +28,13 @@ type chartView struct {
 
 	Chart Chart
 
-	id string
+	id    string
+	actor ChartActorRef
 }
 
 // newPages returns the handler of the live chart pages, with no charts.
 func newPages() *pages {
-	p := &pages{app: bennu.NewApp(), ids: map[string]bool{}}
-	bennu.RegisterActor(&p.app, newChartActor)
+	p := &pages{app: bennu.NewApp(), charts: map[string]ChartActorRef{}}
 	mux := http.NewServeMux()
 	mux.Handle(p.app.Handler("/charts/{id}", chartPageTree, p.mount))
 	mux.Handle(p.app.Assets())
@@ -43,32 +43,35 @@ func newPages() *pages {
 	return p
 }
 
-// show gives c to the actor of a new id and returns the id.
+// show spawns the actor of c under a new id and returns the id.
 func (p *pages) show(ctx context.Context, c Chart) (string, error) {
 	id := "c" + strconv.FormatInt(p.next.Add(1), 10)
-	if _, err := (ChartActorRef{Key: id}).Show(p.app.Ctx(ctx), c); err != nil {
+	pid, err := bennu.Spawn(p.app.Ctx(ctx), func() (*ChartActor, error) { return newChartActor(id, c), nil })
+	if err != nil {
 		return "", err
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.ids[id] = true
+	p.charts[id] = ChartActorRef{PID: pid}
 	return id, nil
 }
 
-// known returns an error for an id of no shown chart, so a request for it starts no actor.
-func (p *pages) known(id string) error {
+// chart returns the actor of a shown chart; an unknown id is an error.
+func (p *pages) chart(id string) (ChartActorRef, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if !p.ids[id] {
-		return fmt.Errorf("no chart %q", id)
+	ref, ok := p.charts[id]
+	if !ok {
+		return ChartActorRef{}, fmt.Errorf("no chart %q", id)
 	}
-	return nil
+	return ref, nil
 }
 
 // mount creates the view of a shown chart; an unknown id is an error.
 func (p *pages) mount(params bennu.Params) (*chartView, error) {
-	v := &chartView{id: params.PathValue("id")}
-	return v, p.known(v.id)
+	id := params.PathValue("id")
+	ref, err := p.chart(id)
+	return &chartView{id: id, actor: ref}, err
 }
 
 // Init subscribes before it reads the chart, so no change between the two is lost.
@@ -76,14 +79,14 @@ func (v *chartView) Init(lv bennu.Ctx) error {
 	if err := (ChartEventsTopic{Name: v.id}).Subscribe(lv, v); err != nil {
 		return err
 	}
-	c, err := ChartActorRef{Key: v.id}.Get(lv)
+	c, err := v.actor.Get(lv)
 	v.Chart = c
 	return err
 }
 
 // More is the handler of the button: it asks the chart's actor for another bar.
 func (v *chartView) More(lv bennu.Ctx) {
-	if _, err := (ChartActorRef{Key: v.id}).AddBar(lv, len(v.Chart.Values)%7+1); err != nil {
+	if _, err := v.actor.AddBar(lv, len(v.Chart.Values)%7+1); err != nil {
 		lv.Warn("add bar failed", "error", err.Error())
 	}
 }

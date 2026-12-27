@@ -9,4 +9,4 @@ type Vault struct {
 
 func (v *Vault) Lock(bennu.Ctx) {}
 
-func Pay(lv bennu.Ctx) (int, error) { return AccountRef{Key: "a"}.Deposit(lv, 1) }
+func Pay(lv bennu.Ctx) (int, error) { return AccountRef{PID: 1}.Deposit(lv, 1) }

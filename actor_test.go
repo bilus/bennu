@@ -19,70 +19,69 @@ import (
 type visits struct {
 	bennu.Actor
 
-	n int
+	page string
+	n    int
 }
 
-func newVisits(bennu.Ctx, string) (*visits, error) { return &visits{Actor: bennu.Actor{}, n: 0}, nil }
+func spawnVisits(t *testing.T, lv bennu.Ctx, page string) bennu.PID {
+	t.Helper()
+	pid, err := bennu.Spawn(lv, func() (*visits, error) { return &visits{Actor: bennu.Actor{}, page: page, n: 0}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pid
+}
 
 func (v *visits) Next(bennu.Ctx) (string, error) {
 	v.n++
-	return fmt.Sprintf("%s %d", v.Key(), v.n), nil
+	return fmt.Sprintf("%s %d", v.page, v.n), nil
 }
 
 func (v *visits) Forget(bennu.Ctx) { v.n = 0 }
 
-func TestCodeOutsideAPageCallsARegisteredActor(t *testing.T) {
+func TestCodeOutsideAPageCallsASpawnedActor(t *testing.T) {
 	app := bennu.NewApp()
-	bennu.RegisterActor(&app, newVisits)
 	lv := app.Ctx(t.Context())
+	home, about := spawnVisits(t, lv, "home"), spawnVisits(t, lv, "about")
 	for _, want := range []string{"home 1", "home 2"} {
-		if got, err := livegen.Call[visits, string](lv, "home", "Next"); got != want || err != nil {
+		if got, err := livegen.Call[string](lv, home, "Next"); got != want || err != nil {
 			t.Fatalf("Next = %q, %v; want %q", got, err, want)
 		}
 	}
-	if err := livegen.Send[visits](lv, "home", "Forget"); err != nil {
+	if err := livegen.Send(lv, home, "Forget"); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := livegen.Call[visits, string](lv, "home", "Next"); got != "home 1" || err != nil {
+	if got, err := livegen.Call[string](lv, home, "Next"); got != "home 1" || err != nil {
 		t.Fatalf("Next after Forget = %q, %v; want home 1", got, err)
 	}
-	if got, err := livegen.Call[visits, string](lv, "about", "Next"); got != "about 1" || err != nil {
-		t.Fatalf("Next of another key = %q, %v; want about 1", got, err)
+	if got, err := livegen.Call[string](lv, about, "Next"); got != "about 1" || err != nil {
+		t.Fatalf("Next of another actor = %q, %v; want about 1", got, err)
 	}
 }
 
-func TestRegisterActorPanicsForARegisteredType(t *testing.T) {
-	app := bennu.NewApp()
-	bennu.RegisterActor(&app, newVisits)
-	defer func() {
-		const want = "bennu: engine: native: actor spec github.com/bilus/bennu_test.visits is registered already"
-		if got := recover(); got != want {
-			t.Fatalf("RegisterActor panicked with %v; want %s", got, want)
-		}
-	}()
-	bennu.RegisterActor(&app, newVisits)
+// visitPage shows the visits that its Init and its render count on one actor.
+type visitPage struct {
+	label string
+	home  bennu.PID
 }
 
-type visitPage struct{ label string }
-
-func mountVisitPage(bennu.Params) (*visitPage, error) { return &visitPage{label: ""}, nil }
-
 func (p *visitPage) Init(lv bennu.Ctx) error {
-	label, err := livegen.Call[visits, string](lv, "home", "Next")
+	label, err := livegen.Call[string](lv, p.home, "Next")
 	p.label = label
 	return err
 }
 
 func renderVisitPage(lv bennu.Ctx, p *visitPage) (*tree.Tree, error) {
-	label, err := livegen.Call[visits, string](lv, "home", "Next")
+	label, err := livegen.Call[string](lv, p.home, "Next")
 	return tree.New([]string{"<p>" + p.label + ", " + label + "</p>"}), err
 }
 
 func TestAPageCallsAnActorInItsRenderAndAfterItsJoin(t *testing.T) {
 	app := bennu.NewApp()
-	bennu.RegisterActor(&app, newVisits)
+	home := spawnVisits(t, app.Ctx(t.Context()), "home")
+	mount := func(bennu.Params) (*visitPage, error) { return &visitPage{label: "", home: home}, nil }
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/visit", renderVisitPage, mountVisitPage))
+	mux.Handle(app.Handler("/visit", renderVisitPage, mount))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()

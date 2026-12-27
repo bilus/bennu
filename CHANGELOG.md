@@ -9,10 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `bennu.Actor`: embed it in a struct to make the struct an actor with message handlers.
-- `bennu.RegisterActor(&app, factory)` registers an actor type; `factory(lv, key)` creates an actor at its first message.
 - `bennu.Topic`: embed it in an interface to declare a typed topic for broadcasts.
 - The `bennu` command writes `<file>_proxy.go` with a `<Struct>Ref` per actor and an `<Interface>Topic` per topic.
-- `<Struct>Ref{Key: key}.Method(lv, args)` calls or sends to the actor with that key.
+- `<Struct>Ref{PID: pid}.Method(lv, args)` calls or sends to the actor that runs as that process.
+- A call or send to a PID without a process returns `bennu.ErrNoProcess`.
 - `<Interface>Topic{Name: name}.Method(lv, args)` broadcasts to the topic's subscribers.
 - `<Interface>Topic{Name: name}.Subscribe(lv, state)` in `Init` subscribes a view or actor whose state embeds `bennu.Actor`.
 - `PID()` of a struct that embeds `bennu.Actor` returns its running process, zero before it runs.

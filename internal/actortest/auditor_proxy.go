@@ -7,17 +7,17 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// AuditorRef addresses the Auditor actor at Key.
+// AuditorRef addresses the Auditor that runs as the process PID.
 type AuditorRef struct {
-	Key string
+	PID livegen.PID
 }
 
 // Added queues the handler Added and returns before it runs.
 func (ref AuditorRef) Added(lv bennu.Ctx, total int) error {
-	return livegen.Send[Auditor](lv, ref.Key, "Added", total)
+	return livegen.Send(lv, ref.PID, "Added", total)
 }
 
 // Seen runs the handler Seen and returns its reply.
 func (ref AuditorRef) Seen(lv bennu.Ctx) ([]int, error) {
-	return livegen.Call[Auditor, []int](lv, ref.Key, "Seen")
+	return livegen.Call[[]int](lv, ref.PID, "Seen")
 }

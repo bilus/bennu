@@ -7,18 +7,18 @@ package emit
 // emitRef writes the Ref type of an actor with one method per handler, example:
 //
 //	type TallyRef struct {
-//		Key string
+//		PID livegen.PID
 //	}
 //
 //	func (ref TallyRef) Add(lv bennu.Ctx, n int) (int, error) {
-//		return livegen.Call[Tally, int](lv, ref.Key, "Add", n)
+//		return livegen.Call[int](lv, ref.PID, "Add", n)
 //	}
 func (w *codeEmitter) emitRef(actor string, methods []proxyMethod) {
 	ref := actor + "Ref"
 	//`
-	//`// ~ref addresses the ~actor actor at Key.
+	//`// ~ref addresses the ~actor that runs as the process PID.
 	//`type ~ref struct {
-	//`	Key string
+	//`	PID livegen.PID
 	//`}
 	for _, m := range methods {
 		//`
@@ -26,17 +26,17 @@ func (w *codeEmitter) emitRef(actor string, methods []proxyMethod) {
 		case m.queued:
 			//`// ~{m.name} queues the handler ~{m.name} and returns before it runs.
 			//`func (ref ~ref) ~{m.name}(~{m.params}) error {
-			//`	return livegen.Send[~actor](~{m.args})
+			//`	return livegen.Send(~{m.args})
 			//`}
 		case m.reply != "":
 			//`// ~{m.name} runs the handler ~{m.name} and returns its reply.
 			//`func (ref ~ref) ~{m.name}(~{m.params}) (~{m.reply}, error) {
-			//`	return livegen.Call[~actor, ~{m.reply}](~{m.args})
+			//`	return livegen.Call[~{m.reply}](~{m.args})
 			//`}
 		default:
 			//`// ~{m.name} runs the handler ~{m.name} and returns its error.
 			//`func (ref ~ref) ~{m.name}(~{m.params}) error {
-			//`	_, err := livegen.Call[~actor, any](~{m.args})
+			//`	_, err := livegen.Call[any](~{m.args})
 			//`	return err
 			//`}
 		}

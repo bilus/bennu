@@ -1,7 +1,13 @@
 // Package actorsys holds the types shared by actor code and the engines that run it.
 package actorsys
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrNoProcess is the error of a call or send to a PID that no process runs under.
+var ErrNoProcess = errors.New("no process")
 
 // PID identifies one running process, such as a view, so an actor system can reach it.
 type PID uint64
@@ -11,9 +17,6 @@ func (p PID) String() string { return fmt.Sprintf("<%d>", uint64(p)) }
 
 // IsZero reports whether p identifies no process.
 func (p PID) IsZero() bool { return p == 0 }
-
-// ActorAddress names one actor by its spec's name and its key.
-type ActorAddress struct{ Spec, Key string }
 
 // TopicAddress names one topic by the name of its interface type and the topic's own name.
 type TopicAddress struct{ Type, Name string }
