@@ -19,15 +19,22 @@ type ActorSystem struct {
 	mu     sync.Mutex //exhaustruct:optional
 	specs  map[string]actor.Spec
 	actors map[actorsys.ActorAddress]*process
-	topics map[actorsys.TopicAddress]map[actorsys.Subscriber]struct{} // no entry for a topic without subscribers
+	// processes holds what runs under each PID, for the delivery of a topic's messages.
+	// TODO(bilus): Hold the actors here too, in place of the field actors.
+	processes map[actorsys.PID]actorsys.Process
+	lastPID   actorsys.PID //exhaustruct:optional the newest PID
+	// topics holds the processes that subscribed; no entry for a topic without subscribers.
+	// NOTE: DetachView drops a view's PID, so each PID here has an entry in processes.
+	topics map[actorsys.TopicAddress]map[actorsys.PID]struct{}
 }
 
 // NewActorSystem returns an actor system without specs and without actors.
 func NewActorSystem() *ActorSystem {
 	return &ActorSystem{
-		specs:  map[string]actor.Spec{},
-		actors: map[actorsys.ActorAddress]*process{},
-		topics: map[actorsys.TopicAddress]map[actorsys.Subscriber]struct{}{},
+		specs:     map[string]actor.Spec{},
+		actors:    map[actorsys.ActorAddress]*process{},
+		processes: map[actorsys.PID]actorsys.Process{},
+		topics:    map[actorsys.TopicAddress]map[actorsys.PID]struct{}{},
 	}
 }
 

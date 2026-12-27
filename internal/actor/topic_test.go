@@ -14,10 +14,10 @@ type shelfNews interface {
 	Stored(c ctx, book string)
 }
 
-// reader stands in for a page's worker.
+// reader is the state of a view that takes shelfNews.
 type reader struct{}
 
-func (*reader) Deliver(actorsys.Message) bool { return true }
+func (*reader) Stored(ctx, string) {}
 
 func TestBroadcastQueuesOnTheTopicOfTheType(t *testing.T) {
 	d := &desk{reply: nil, asked: nil}
@@ -30,16 +30,16 @@ func TestBroadcastQueuesOnTheTopicOfTheType(t *testing.T) {
 	}
 }
 
-func TestSubscribeRegistersAPageOnTheTopicOfTheTypeAndNothingWithoutAPage(t *testing.T) {
+func TestSubscribeRegistersTheContextsOwnAddressAndNothingInAnHTTPRender(t *testing.T) {
 	d := &desk{reply: nil, asked: nil}
-	var state shelfNews
-	if err := actor.Subscribe(ctxAt(d), "n1", state); err != nil || len(d.asked) != 0 {
-		t.Fatalf("Subscribe without a page = %v and asked %v; want no request", err, d.asked)
+	if err := actor.Subscribe[shelfNews](ctxAt(d), "n1", new(reader)); err != nil || len(d.asked) != 0 {
+		t.Fatalf("Subscribe in an HTTP render = %v and asked %v; want no request", err, d.asked)
 	}
-	if err := actor.Subscribe(livectx.WithSubscriber(ctxAt(d), new(reader)), "n1", state); err != nil {
+	view := livectx.WithSelf(ctxAt(d), 7)
+	if err := actor.Subscribe[shelfNews](view, "n1", new(reader)); err != nil {
 		t.Fatal(err)
 	}
-	if len(d.asked) != 1 || d.asked[0] != "subscribe "+pkg+"shelfNews/n1" {
+	if len(d.asked) != 1 || d.asked[0] != "subscribe "+pkg+"shelfNews/n1 as 7" {
 		t.Fatalf("the actor system got %v", d.asked)
 	}
 }
