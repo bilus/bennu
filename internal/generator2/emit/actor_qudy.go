@@ -13,11 +13,11 @@ package emit
 //	func (ref TallyRef) Add(lv bennu.Ctx, n int) (int, error) {
 //		return livegen.Call[int](lv, ref.PID, "Add", n)
 //	}
-func (w *codeEmitter) emitRef(actor, ref string, methods []proxyMethod) {
+func (w *codeEmitter) emitRef(actor, ref, pid string, methods []proxyMethod) {
 	//`
-	//`// ~ref addresses the ~actor that runs as the process PID.
+	//`// ~ref addresses the ~actor that runs as the process ~pid.
 	//`type ~ref struct {
-	//`	PID livegen.PID
+	//`	~pid livegen.PID
 	//`}
 	for _, m := range methods {
 		//`

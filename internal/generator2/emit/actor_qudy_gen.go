@@ -16,14 +16,14 @@ package emit
 //	}
 //
 //line actor_qudy.go:16
-func (w *codeEmitter) emitRef(actor, ref string, methods []proxyMethod) {
+func (w *codeEmitter) emitRef(actor, ref, pid string, methods []proxyMethod) {
 //line actor_qudy.go:17
 	w.emit(`
-// %v addresses the %v that runs as the process PID.
+// %v addresses the %v that runs as the process %v.
 type %v struct {
-	PID livegen.PID
+	%v livegen.PID
 }
-`, /*line actor_qudy.go:18*/ ref, actor /*line actor_qudy.go:19*/, ref)
+`, /*line actor_qudy.go:18*/ ref, actor, pid /*line actor_qudy.go:19*/, ref /*line actor_qudy.go:20*/, pid)
 //line actor_qudy.go:22
 	for _, m := range methods {
 //line actor_qudy.go:22

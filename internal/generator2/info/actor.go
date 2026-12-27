@@ -3,12 +3,17 @@ package info
 import (
 	"errors"
 	"go/types"
+	"reflect"
 	"slices"
 
+	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
 	"github.com/bilus/bennu/internal/generator2/internal/generr"
 	xslices "github.com/bilus/bennu/pkg/slices"
 )
+
+// RefPIDField is the name of a Ref's field for the actor's process.
+const RefPIDField = "PID"
 
 // Actor tells the proxy generator which Ref type a struct marked with bennu.Actor needs.
 type Actor struct {
@@ -183,8 +188,8 @@ func (h ActorHandler) check(actor, ref string) error {
 	case h.decl.Func.Signature().TypeParams().Len() > 0:
 		// TODO(bilus): Write a Ref method with the handler's type parameters.
 		return generr.NewGoError(h.decl.Pos, "the handler %s of %s has type parameters, which is not supported", h.Name(), actor)
-	case h.Name() == "PID":
-		return generr.NewGoError(h.decl.Pos, "the PID method of %s conflicts with the generated field of %s", actor, ref)
+	case h.Name() == RefPIDField:
+		return generr.NewGoError(h.decl.Pos, "the %s method of %s conflicts with the generated field of %s", RefPIDField, actor, ref)
 	case h.decl.Func.Signature().Variadic():
 		return generr.NewGoError(h.decl.Pos, "the handler %s of %s has a variadic parameter", h.Name(), actor)
 	case len(results) > 2, len(results) > 0 && !isError(results[len(results)-1].Type.Type):
@@ -236,4 +241,11 @@ func handlersAmong(methods []typecheck.MethodDecl) []ActorHandler {
 // isError reports whether t is the built-in error type.
 func isError(t types.Type) bool {
 	return types.Identical(t, types.Universe.Lookup("error").Type())
+}
+
+// NOTE: RefPIDField repeats the name of the method of actor.HasActor; a rename of one alone panics here.
+func init() {
+	if _, ok := reflect.TypeFor[actor.HasActor]().MethodByName(RefPIDField); !ok {
+		panic("info: actor.HasActor has no method " + RefPIDField + ", the name of a Ref's field")
+	}
 }
