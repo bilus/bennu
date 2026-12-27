@@ -50,8 +50,8 @@ func (g *guest) Init(lv bennu.Ctx) error {
 	return nil
 }
 
-func mountGuest(book *guestbook, broken bool) func(bennu.Ctx) (*guest, error) {
-	return func(bennu.Ctx) (*guest, error) {
+func mountGuest(book *guestbook, broken bool) func(bennu.Params) (*guest, error) {
+	return func(bennu.Params) (*guest, error) {
 		book.add("mount")
 		return &guest{book: book, broken: broken, greeting: ""}, nil
 	}
@@ -96,7 +96,7 @@ func TestAnInitErrorFailsTheViewAsAMountErrorDoes(t *testing.T) {
 	app := bennu.NewApp()
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/init", renderGuest, mountGuest(new(guestbook), true)))
-	mux.Handle(app.Handler("/mount", renderGuest, func(bennu.Ctx) (*guest, error) { return nil, errors.New("no guest list") }))
+	mux.Handle(app.Handler("/mount", renderGuest, func(bennu.Params) (*guest, error) { return nil, errors.New("no guest list") }))
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 

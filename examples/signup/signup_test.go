@@ -105,7 +105,7 @@ func TestGroups(t *testing.T) {
 
 func TestRowsAndSeed(t *testing.T) {
 	lv := bennu.NewCtx(t.Context(), "/signup", &url.URL{Path: "/signup"}, nil, false)
-	s, err := mountSignup(lv)
+	s, err := mountSignup(bennu.NewParams("/signup", &url.URL{Path: "/signup"}, nil, false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestRowsAndSeed(t *testing.T) {
 
 func TestRenderersAgree(t *testing.T) {
 	lv := bennu.NewCtx(t.Context(), "/signup", &url.URL{Path: "/signup"}, nil, false)
-	s, err := mountSignup(lv)
+	s, err := mountSignup(bennu.NewParams("/signup", &url.URL{Path: "/signup"}, nil, false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestRenderersAgree(t *testing.T) {
 
 func TestStart(t *testing.T) {
 	lv := bennu.NewCtx(t.Context(), "/start", &url.URL{Path: "/start"}, nil, false)
-	s, err := mountStart(lv)
+	s, err := mountStart(bennu.NewParams("/start", &url.URL{Path: "/start"}, nil, false))
 	if err != nil {
 		t.Fatal(err)
 	}

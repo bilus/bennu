@@ -65,7 +65,7 @@ func TestRegisterActorPanicsForARegisteredType(t *testing.T) {
 
 type visitPage struct{ label string }
 
-func mountVisitPage(bennu.Ctx) (*visitPage, error) { return &visitPage{label: ""}, nil }
+func mountVisitPage(bennu.Params) (*visitPage, error) { return &visitPage{label: ""}, nil }
 
 func (p *visitPage) Init(lv bennu.Ctx) error {
 	label, err := livegen.Call[visits, string](lv, "home", "Next")

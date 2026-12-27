@@ -49,7 +49,7 @@ func (g *grid) addRow(cols int) {
 	g.Rows = append(g.Rows, row)
 }
 
-func mountGrid(bennu.Ctx) (*grid, error) { return newGrid(2, 2), nil }
+func mountGrid(bennu.Params) (*grid, error) { return newGrid(2, 2), nil }
 
 // AddRow appends a row as wide as the first.
 func (g *grid) AddRow(lv bennu.Ctx) { g.addRow(len(g.Rows[0].Cells)) }

@@ -41,7 +41,7 @@ type shop struct {
 }
 
 // mountShop starts a guest with an empty cart.
-func mountShop(bennu.Ctx) (*shop, error) { return newShop(), nil }
+func mountShop(bennu.Params) (*shop, error) { return newShop(), nil }
 
 // newShop returns a guest's shop with an empty cart and three products.
 func newShop() *shop {

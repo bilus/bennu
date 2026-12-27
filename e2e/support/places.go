@@ -25,6 +25,6 @@ type places struct {
 // Changed runs on every change event, after the decode and the rules.
 func (p *places) Changed(lv bennu.Ctx) {}
 
-func mountRadioPlaces(bennu.Ctx) (*radioPlaces, error) {
+func mountRadioPlaces(bennu.Params) (*radioPlaces, error) {
 	return &radioPlaces{Choice: form.New(places{Shade: "dark", Size: "l", Fit: "slim"})}, nil
 }

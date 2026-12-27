@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"reflect"
 
+	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/tree"
 )
 
@@ -22,7 +23,7 @@ import (
 // 1.27, so page and mount are typed `any` here and validated by
 // reflection when the route is registered (a mispaired call panics at
 // startup). page must be a func(bennu.Ctx, *T) (*tree.Tree, error) and
-// mount a func(Ctx) (*T, error) for the same T. On Go 1.27+ this method is
+// mount a func(Params) (*T, error) for the same T. On Go 1.27+ this method is
 // generic and the same call sites are checked by the compiler instead.
 func (app App) Handler(pattern string, page any, mount any, options ...Option) (string, http.Handler) {
 	pv := reflect.ValueOf(page)
@@ -35,9 +36,9 @@ func (app App) Handler(pattern string, page any, mount any, options ...Option) (
 	
 	mv := reflect.ValueOf(mount)
 	mt := mv.Type()
-	if mt.Kind() != reflect.Func || mt.NumIn() != 1 || mt.In(0) != reflect.TypeFor[Ctx]() ||
+	if mt.Kind() != reflect.Func || mt.NumIn() != 1 || mt.In(0) != reflect.TypeFor[Params]() ||
 	    mt.NumOut() != 2 || mt.Out(0) != stateType || mt.Out(1) != reflect.TypeFor[error]() {
-	    panic(fmt.Sprintf("live: Handler: mount must be func(bennu.Ctx) (%s, error) to pair with page, got %T",
+	    panic(fmt.Sprintf("live: Handler: mount must be func(bennu.Params) (%s, error) to pair with page, got %T",
 	        stateType, mount))
 	}
 	view := func(lv Ctx, state any) (*tree.Tree, error) {
@@ -49,7 +50,7 @@ func (app App) Handler(pattern string, page any, mount any, options ...Option) (
 		return out[0].Interface().(*tree.Tree), err
 	}
 	mountFn := func(lv Ctx) (any, error) {
-		out := mv.Call([]reflect.Value{reflect.ValueOf(lv)})
+		out := mv.Call([]reflect.Value{reflect.ValueOf(livectx.ParamsOf(lv))})
 		var err error
 		if !out[1].IsNil() {
 			err = out[1].Interface().(error)

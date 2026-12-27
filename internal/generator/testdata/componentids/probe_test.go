@@ -39,7 +39,7 @@ var (
 )
 
 // mount builds a fresh page state with the chosen On value.
-func mount(bennu.Ctx) (*p.B, error) {
+func mount(bennu.Params) (*p.B, error) {
 	mu.Lock()
 	defer mu.Unlock()
 	lastState = p.NewB(nextOn)

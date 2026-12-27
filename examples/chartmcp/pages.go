@@ -64,8 +64,8 @@ func (p *pages) known(id string) error {
 }
 
 // mount creates the view of a shown chart; an unknown id is an error.
-func (p *pages) mount(lv bennu.Ctx) (*chartView, error) {
-	v := &chartView{id: lv.PathValue("id")}
+func (p *pages) mount(params bennu.Params) (*chartView, error) {
+	v := &chartView{id: params.PathValue("id")}
 	return v, p.known(v.id)
 }
 

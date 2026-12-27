@@ -15,4 +15,4 @@ type pathBox struct {
 }
 
 // mountPaths starts with a tick at 0.
-func mountPaths(bennu.Ctx) (*paths, error) { return &paths{}, nil }
+func mountPaths(bennu.Params) (*paths, error) { return &paths{}, nil }

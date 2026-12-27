@@ -21,7 +21,7 @@ func failingServer(t *testing.T, panics bool, opts ...bennu.AppOption) *httptest
 	t.Helper()
 	app := bennu.NewApp(opts...)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/probe", fixtures.DevProbePage, func(bennu.Ctx) (*fixtures.DevProbe, error) {
+	mux.Handle(app.Handler("/probe", fixtures.DevProbePage, func(bennu.Params) (*fixtures.DevProbe, error) {
 		if panics {
 			panic("boom")
 		}

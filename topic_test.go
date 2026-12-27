@@ -23,7 +23,7 @@ type deskNews interface {
 
 type newsPage struct{ label string }
 
-func mountNewsPage(bennu.Ctx) (*newsPage, error) { return &newsPage{label: "old"}, nil }
+func mountNewsPage(bennu.Params) (*newsPage, error) { return &newsPage{label: "old"}, nil }
 
 func (p *newsPage) Init(lv bennu.Ctx) error { return livegen.Subscribe[deskNews](lv, "front", p) }
 

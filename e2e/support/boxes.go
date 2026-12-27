@@ -24,6 +24,6 @@ type prefs struct {
 // Changed runs on every change event, after the decode and the rules.
 func (p *prefs) Changed(lv bennu.Ctx) {}
 
-func mountCheckboxPlaces(bennu.Ctx) (*checkboxPlaces, error) {
+func mountCheckboxPlaces(bennu.Params) (*checkboxPlaces, error) {
 	return &checkboxPlaces{Prefs: form.New(prefs{Agree: true, News: true}), Locked: true}, nil
 }

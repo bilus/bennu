@@ -19,7 +19,7 @@ type cond struct {
 }
 
 // mountCond initializes the page with mode "a".
-func mountCond(bennu.Ctx) (*cond, error) {
+func mountCond(bennu.Params) (*cond, error) {
 	return &cond{Mode: "a", Items: []string{"x", "y"}, ShowItems: true, ShowCounter: true}, nil
 }
 

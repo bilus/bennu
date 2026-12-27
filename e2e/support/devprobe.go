@@ -20,7 +20,7 @@ func (p *devProbe) Boom(lv bennu.Ctx) { panic("boom") }
 
 
 // mountDevProbe creates a probe with two items.
-func mountDevProbe(bennu.Ctx) (*devProbe, error) { return &devProbe{Left: 2}, nil }
+func mountDevProbe(bennu.Params) (*devProbe, error) { return &devProbe{Left: 2}, nil }
 
 // Init records the warning "mounted".
 func (p *devProbe) Init(lv bennu.Ctx) error {
@@ -29,12 +29,12 @@ func (p *devProbe) Init(lv bennu.Ctx) error {
 }
 
 // mountDevCrash crashes the page's dead render with a "mount boom" panic.
-func mountDevCrash(lv bennu.Ctx) (*devProbe, error) { panic("mount boom") }
+func mountDevCrash(bennu.Params) (*devProbe, error) { panic("mount boom") }
 
 // mountDevJoinCrash panics with "connected mount boom" once connected, so
 // only the page's join crashes.
-func mountDevJoinCrash(lv bennu.Ctx) (*devProbe, error) {
-	if lv.Connected() {
+func mountDevJoinCrash(p bennu.Params) (*devProbe, error) {
+	if p.Connected() {
 		panic("connected mount boom")
 	}
 	return &devProbe{Left: 2}, nil
