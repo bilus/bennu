@@ -11,6 +11,7 @@ import (
 
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/devtool"
+	"github.com/bilus/bennu/internal/actortest"
 )
 
 func main() {
@@ -23,7 +24,7 @@ func main() {
 		opts = append(opts, devtool.Enable())
 	}
 	app := bennu.NewApp(opts...)
-	counts := &tallies{refs: map[string]TallyRef{}}
+	counts := &tallies{refs: map[string]actortest.TallyRef{}}
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", helloTree, mountHello))
 	mux.Handle(app.Handler("/counter", counterPageTree, mountCounter))
