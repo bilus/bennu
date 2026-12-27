@@ -4,8 +4,12 @@ package interpreter_test
 
 import (
 	"errors"
+	"net/url"
+	"slices"
 	"testing"
 
+	"github.com/bilus/bennu/internal/actor"
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/interpreter"
@@ -73,5 +77,48 @@ func TestCrashCancelsTheCtx(t *testing.T) {
 	}
 	if p.lv.Err() == nil {
 		t.Fatal("the crash left the Ctx running")
+	}
+}
+
+// badge is a state with an Actor, whose Init records the process it is bound to.
+type badge struct {
+	actor.Actor
+
+	seen []actorsys.PID
+}
+
+// badgeView mounts a badge that shares its record with the test.
+type badgeView struct {
+	lifetimePage
+
+	seen *[]actorsys.PID
+}
+
+func (v *badgeView) Mount(livectx.Ctx) (any, error) {
+	return &badge{Actor: actor.Actor{}, seen: nil}, nil
+}
+
+func (b *badge) Init(livectx.Ctx) error {
+	b.seen = append(b.seen, b.PID())
+	return nil
+}
+
+func (v *badgeView) Render(_ livectx.Ctx, state any) (*tree.Tree, error) {
+	*v.seen = append(*v.seen, state.(*badge).seen...)
+	return tree.New([]string{"<p>x</p>"}), nil
+}
+
+func TestAViewsActorIsBoundInInitAtTheJoinAndUnboundInTheDeadRender(t *testing.T) {
+	var seen []actorsys.PID
+	v := &badgeView{lifetimePage: lifetimePage{}, seen: &seen}
+	u, _ := url.Parse("http://bennu.test/")
+	if _, report := interpreter.DeadRender(v, livectx.New(t.Context(), "/", u, nil, false)); report != nil {
+		t.Fatalf("the dead render failed: %+v", report)
+	}
+	if _, dead := interpreter.New(v).Handle(event.Join{Self: 7}); dead {
+		t.Fatal("the join crashed")
+	}
+	if want := []actorsys.PID{0, 7}; !slices.Equal(seen, want) {
+		t.Fatalf("Init saw the processes %v; want %v, none in the dead render and the join's own", seen, want)
 	}
 }

@@ -22,13 +22,31 @@ func (ref TallyRef) Total(lv bennu.Ctx) (int, error) {
 	return livegen.Call[Tally, int](lv, ref.Key, "Total")
 }
 
+// tallyPageRef addresses the tallyPage actor at Key.
+type tallyPageRef struct {
+	Key string
+}
+
+// Add queues the handler Add and returns before it runs.
+func (ref tallyPageRef) Add(lv bennu.Ctx) error {
+	return livegen.Send[tallyPage](lv, ref.Key, "Add")
+}
+
+// Added queues the handler Added and returns before it runs.
+func (ref tallyPageRef) Added(lv bennu.Ctx, total int) error {
+	return livegen.Send[tallyPage](lv, ref.Key, "Added", total)
+}
+
 // TallyEventsTopic addresses the TallyEvents topic at Name.
 type TallyEventsTopic struct {
 	Name string
 }
 
-// Subscribe queues the topic's later calls for the view or actor of lv, whose state is state.
-func (topic TallyEventsTopic) Subscribe(lv bennu.Ctx, state TallyEvents) error {
+// Subscribe queues the topic's later calls for state, which embeds bennu.Actor.
+func (topic TallyEventsTopic) Subscribe(lv bennu.Ctx, state interface {
+	TallyEvents
+	livegen.HasActor
+}) error {
 	return livegen.Subscribe[TallyEvents](lv, topic.Name, state)
 }
 

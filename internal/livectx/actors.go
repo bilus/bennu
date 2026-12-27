@@ -37,25 +37,12 @@ func Broadcast(lv Ctx, topic actorsys.TopicAddress, m actorsys.Message) (int, er
 	return lv.actors.Broadcast(topic, m) //nolint:wrapcheck // the actor system names the call
 }
 
-// WithSelf returns lv as the context of the view or actor with the PID self.
-func WithSelf(lv Ctx, self actorsys.PID) Ctx {
-	lv.self = self
-	return lv
-}
-
-// Subscribe queues the topic's later messages for the view or actor of lv.
-// It does nothing in an HTTP render, which has no view to take a message.
-func Subscribe(lv Ctx, topic actorsys.TopicAddress) error {
-	if lv.self.IsZero() {
-		if lv.connected {
-			return errors.New("livectx: subscribe: the context belongs to no view and no actor")
-		}
-		return nil
-	}
+// Subscribe queues the topic's later messages for the process sub.
+func Subscribe(lv Ctx, topic actorsys.TopicAddress, sub actorsys.PID) error {
 	if lv.actors == nil {
 		return errNoActors
 	}
-	return lv.actors.Subscribe(topic, lv.self) //nolint:wrapcheck // the actor system names the call
+	return lv.actors.Subscribe(topic, sub) //nolint:wrapcheck // the actor system names the call
 }
 
 // actorSystem is what a context needs from the engine that runs actors.

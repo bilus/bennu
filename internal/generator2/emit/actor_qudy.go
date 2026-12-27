@@ -49,7 +49,10 @@ func (w *codeEmitter) emitRef(actor string, methods []proxyMethod) {
 //		Name string
 //	}
 //
-//	func (topic TallyEventsTopic) Subscribe(lv bennu.Ctx, state TallyEvents) error {
+//	func (topic TallyEventsTopic) Subscribe(lv bennu.Ctx, state interface {
+//		TallyEvents
+//		livegen.HasActor
+//	}) error {
 //		return livegen.Subscribe[TallyEvents](lv, topic.Name, state)
 //	}
 //
@@ -64,8 +67,11 @@ func (w *codeEmitter) emitTopic(iface, ctx string, methods []proxyMethod) {
 	//`	Name string
 	//`}
 	//`
-	//`// Subscribe queues the topic's later calls for the view or actor of lv, whose state is state.
-	//`func (topic ~topic) Subscribe(lv ~ctx, state ~iface) error {
+	//`// Subscribe queues the topic's later calls for state, which embeds bennu.Actor.
+	//`func (topic ~topic) Subscribe(lv ~ctx, state interface {
+	//`	~iface
+	//`	livegen.HasActor
+	//`}) error {
 	//`	return livegen.Subscribe[~iface](lv, topic.Name, state)
 	//`}
 	for _, m := range methods {

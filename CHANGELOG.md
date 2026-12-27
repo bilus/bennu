@@ -13,7 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `bennu.Topic`: embed it in an interface to declare a typed topic for broadcasts.
 - The `bennu` command writes `<file>_proxy.go` with a `<Struct>Ref` per actor and an `<Interface>Topic` per topic.
 - `<Struct>Ref{Key: key}.Method(lv, args)` calls or sends to the actor with that key.
-- `<Interface>Topic{Name: name}.Method(lv, args)` broadcasts to subscribers; `.Subscribe(lv, state)` subscribes a view.
+- `<Interface>Topic{Name: name}.Method(lv, args)` broadcasts to the topic's subscribers.
+- `<Interface>Topic{Name: name}.Subscribe(lv, state)` in `Init` subscribes a view whose state embeds `bennu.Actor`.
+- `PID()` of a struct that embeds `bennu.Actor` returns its running process, zero before it runs.
 - A view redraws after a topic's message runs a method of its state.
 - `App.Ctx(ctx)` returns a context for calls and broadcasts from code outside a view.
 - A view's state may define `Init(lv bennu.Ctx) error`, which runs after each mount.

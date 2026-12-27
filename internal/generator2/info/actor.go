@@ -212,11 +212,11 @@ func (t Topic) check() error {
 	return errors.Join(errs...)
 }
 
-// handlersAmong returns the methods with a Ctx first.
+// handlersAmong returns the methods with a Ctx first, without Init, which the runtime calls itself.
 func handlersAmong(methods []typecheck.MethodDecl) []ActorHandler {
 	var handlers []ActorHandler
 	for _, m := range methods {
-		if len(m.Params) > 0 && typecheck.IsRuntimeCtx(m.Params[0].Type.Type) {
+		if m.Func.Name() != "Init" && len(m.Params) > 0 && typecheck.IsRuntimeCtx(m.Params[0].Type.Type) {
 			handlers = append(handlers, ActorHandler{decl: m})
 		}
 	}

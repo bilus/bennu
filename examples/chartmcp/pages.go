@@ -24,6 +24,8 @@ type pages struct {
 
 // chartView is the page state of /charts/{id}: the chart as its actor last announced it.
 type chartView struct {
+	bennu.Actor
+
 	Chart Chart
 
 	id string

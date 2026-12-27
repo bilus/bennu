@@ -8,8 +8,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-
-	"github.com/bilus/bennu/internal/actorsys"
 )
 
 // Ctx supplies callbacks with the process context and page information
@@ -46,9 +44,6 @@ type Ctx struct {
 
 	// actors runs the actors that Call and Send reach; nil outside an engine.
 	actors actorSystem //exhaustruct:optional
-
-	// self is the PID of the view or actor that the context belongs to; zero outside both.
-	self actorsys.PID //exhaustruct:optional
 }
 
 // Connected reports whether a socket is open: false on the dead render, true on
