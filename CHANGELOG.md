@@ -14,11 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The `bennu` command writes `<file>_proxy.go` with a `<Struct>Ref` per actor and an `<Interface>Topic` per topic.
 - `<Struct>Ref{Key: key}.Method(lv, args)` calls or sends to the actor with that key.
 - `<Interface>Topic{Name: name}.Method(lv, args)` broadcasts to the topic's subscribers.
-- `<Interface>Topic{Name: name}.Subscribe(lv, state)` in `Init` subscribes a view whose state embeds `bennu.Actor`.
+- `<Interface>Topic{Name: name}.Subscribe(lv, state)` in `Init` subscribes a view or actor whose state embeds `bennu.Actor`.
 - `PID()` of a struct that embeds `bennu.Actor` returns its running process, zero before it runs.
 - A view redraws after a topic's message runs a method of its state.
 - `App.Ctx(ctx)` returns a context for calls and broadcasts from code outside a view.
 - A view's state may define `Init(lv bennu.Ctx) error`, which runs after each mount.
+- An actor may define `Init(lv bennu.Ctx) error`, which runs once after its factory; a Ref has no `Init`.
 - `bennu.Params` holds a mount's request data: `PathValue`, `Session`, `URL` and `Connected`.
 - `bennu.NewParams(pattern, url, session, connected)` creates `Params`, so a test can call a mount.
 

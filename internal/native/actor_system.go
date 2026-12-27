@@ -16,15 +16,15 @@ import (
 
 // ActorSystem is an implementation of an actor system using goroutines.
 type ActorSystem struct {
-	mu     sync.Mutex //exhaustruct:optional
-	specs  map[string]actor.Spec
-	actors map[actorsys.ActorAddress]*process
-	// processes holds what runs under each PID, for the delivery of a topic's messages.
-	// TODO(bilus): Hold the actors here too, in place of the field actors.
+	mu    sync.Mutex //exhaustruct:optional
+	specs map[string]actor.Spec
+	// names holds the PID of each started actor.
+	names map[actorsys.ActorAddress]actorsys.PID
+	// processes holds what runs under each PID: a view or an actor.
 	processes map[actorsys.PID]actorsys.Process
 	lastPID   actorsys.PID //exhaustruct:optional the newest PID
 	// topics holds the processes that subscribed; no entry for a topic without subscribers.
-	// NOTE: DetachView drops a view's PID, so each PID here has an entry in processes.
+	// NOTE: detach drops a PID, so each PID here has an entry in processes.
 	topics map[actorsys.TopicAddress]map[actorsys.PID]struct{}
 }
 
@@ -32,7 +32,7 @@ type ActorSystem struct {
 func NewActorSystem() *ActorSystem {
 	return &ActorSystem{
 		specs:     map[string]actor.Spec{},
-		actors:    map[actorsys.ActorAddress]*process{},
+		names:     map[actorsys.ActorAddress]actorsys.PID{},
 		processes: map[actorsys.PID]actorsys.Process{},
 		topics:    map[actorsys.TopicAddress]map[actorsys.PID]struct{}{},
 	}
@@ -110,9 +110,19 @@ const inboxSize = 64
 
 // process is one actor: its handlers run in turn on the goroutine that reads inbox.
 type process struct {
-	ready chan struct{} // closed when the factory has ended
-	err   error         //exhaustruct:optional the factory's failure; set before ready closes
+	ready chan struct{} // closed when the factory and Init have ended
+	err   error         //exhaustruct:optional the failure of the start; set before ready closes
 	inbox chan request
+}
+
+// Deliver queues a topic's message as a send; a full inbox refuses it.
+func (p *process) Deliver(m actorsys.Message) bool {
+	select {
+	case p.inbox <- request{Message: m, reply: nil}:
+		return true
+	default:
+		return false
+	}
 }
 
 // request is one call waiting for its actor.
@@ -147,12 +157,15 @@ func (s *ActorSystem) handlerAt(to actorsys.ActorAddress, method string) (actor.
 // It waits for the factory until ctx ends.
 func (s *ActorSystem) started(ctx context.Context, to actorsys.ActorAddress, spec actor.Spec) (*process, error) {
 	s.mu.Lock()
-	p, ok := s.actors[to]
+	self, ok := s.names[to]
+	p, _ := s.processes[self].(*process) // a name's PID belongs to an actor
 	if !ok {
 		p = &process{ready: make(chan struct{}), inbox: make(chan request, inboxSize)}
-		s.actors[to] = p
+		s.lastPID++
+		self = s.lastPID
+		s.names[to], s.processes[self] = self, p
 		safe.Go(func() error {
-			s.run(p, spec, to)
+			s.run(p, spec, to, self)
 			return nil
 		})
 	}
@@ -168,21 +181,22 @@ func (s *ActorSystem) started(ctx context.Context, to actorsys.ActorAddress, spe
 	return p, nil
 }
 
-// run creates the actor by its factory and then runs its handlers in turn, on the actor's own goroutine.
-// After a failed factory it removes p, so the next call starts a new actor.
-func (s *ActorSystem) run(p *process, spec actor.Spec, to actorsys.ActorAddress) {
+// run starts the actor by its spec and then runs its handlers in turn, on the actor's own goroutine.
+// After a failed start it removes p with its subscriptions, so the next call starts a new actor.
+func (s *ActorSystem) run(p *process, spec actor.Spec, to actorsys.ActorAddress, self actorsys.PID) {
 	root := new(url.URL)
 	root.Path = "/"
 	lv := livectx.WithActors(livectx.New(context.Background(), "", root, nil, false), s)
 	var dispatch actor.DispatchFn
 	var failed error
 	panicked := safe.Run(func() error {
-		dispatch, failed = spec.New(lv, to.Key)
+		dispatch, failed = spec.New(lv, to.Key, self)
 		return nil
 	})
 	if err := cmp.Or(panicked, failed); err != nil {
 		s.mu.Lock()
-		delete(s.actors, to)
+		delete(s.names, to)
+		s.detach(self)
 		s.mu.Unlock()
 		p.err = fmt.Errorf("native: start actor %s/%s: %w", to.Spec, to.Key, err)
 		close(p.ready)
