@@ -12,7 +12,7 @@ import (
 // A handler or a factory that calls its own actor waits forever.
 //
 // Arguments and replies are not copied: treat a slice, a map or a pointer as
-// read-only once it has crossed to another actor or page.
+// read-only once it has crossed to another actor or view.
 type Actor = actor.Actor
 
 // Topic marks the interface that embeds it as a topic.
@@ -31,5 +31,5 @@ func RegisterActor[T any](app *App, factory func(lv Ctx, key string) (*T, error)
 	}
 }
 
-// Ctx returns a context outside any page, for calls to actors from other code.
+// Ctx returns a context outside any view, for calls to actors from other code.
 func (a App) Ctx(ctx context.Context) Ctx { return a.engine.Ctx(ctx) }

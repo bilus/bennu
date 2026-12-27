@@ -83,7 +83,7 @@ type %v struct {
 	Name string
 }
 
-// Subscribe queues the topic's later calls for the page of lv, whose state is state.
+// Subscribe queues the topic's later calls for the view or actor of lv, whose state is state.
 func (topic %v) Subscribe(lv %v, state %v) error {
 	return livegen.Subscribe[%v](lv, topic.Name, state)
 }

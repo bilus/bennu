@@ -32,7 +32,7 @@ type ChartEventsTopic struct {
 	Name string
 }
 
-// Subscribe queues the topic's later calls for the page of lv, whose state is state.
+// Subscribe queues the topic's later calls for the view or actor of lv, whose state is state.
 func (topic ChartEventsTopic) Subscribe(lv bennu.Ctx, state ChartEvents) error {
 	return livegen.Subscribe[ChartEvents](lv, topic.Name, state)
 }
