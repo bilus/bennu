@@ -52,6 +52,26 @@ func (s *ActorSystem) Register(spec actor.Spec) error {
 	return nil
 }
 
+// Spawn starts an actor by the spec and returns its PID after the factory and Init.
+// A failed start returns its error and leaves no process and no subscription.
+func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
+	p := &process{ready: make(chan struct{}), inbox: make(chan request, inboxSize)}
+	s.mu.Lock()
+	s.lastPID++
+	self := s.lastPID
+	s.processes[self] = p
+	s.mu.Unlock()
+	safe.Go(func() error {
+		s.run(p, spec, "", self, fmt.Sprintf("%s %v", spec.Name(), self), func() {})
+		return nil
+	})
+	<-p.ready
+	if p.err != nil {
+		return 0, p.err
+	}
+	return self, nil
+}
+
 // Call runs the named handler on the actor at to and returns its reply.
 // It starts the actor at the first call for its address.
 // It returns the error of ctx when ctx ends before the actor's start or the handler's result.
@@ -165,7 +185,7 @@ func (s *ActorSystem) started(ctx context.Context, to actorsys.ActorAddress, spe
 		self = s.lastPID
 		s.names[to], s.processes[self] = self, p
 		safe.Go(func() error {
-			s.run(p, spec, to, self)
+			s.run(p, spec, to.Key, self, to.Spec+"/"+to.Key, func() { delete(s.names, to) })
 			return nil
 		})
 	}
@@ -182,23 +202,24 @@ func (s *ActorSystem) started(ctx context.Context, to actorsys.ActorAddress, spe
 }
 
 // run starts the actor by its spec and then runs its handlers in turn, on the actor's own goroutine.
-// After a failed start it removes p with its subscriptions, so the next call starts a new actor.
-func (s *ActorSystem) run(p *process, spec actor.Spec, to actorsys.ActorAddress, self actorsys.PID) {
+// After a failed start it removes p with its subscriptions and calls forget while it holds s.mu.
+// label names the actor in errors and in the log.
+func (s *ActorSystem) run(p *process, spec actor.Spec, key string, self actorsys.PID, label string, forget func()) {
 	root := new(url.URL)
 	root.Path = "/"
 	lv := livectx.WithActors(livectx.New(context.Background(), "", root, nil, false), s)
 	var dispatch actor.DispatchFn
 	var failed error
 	panicked := safe.Run(func() error {
-		dispatch, failed = spec.New(lv, to.Key, self)
+		dispatch, failed = spec.New(lv, key, self)
 		return nil
 	})
 	if err := cmp.Or(panicked, failed); err != nil {
 		s.mu.Lock()
-		delete(s.names, to)
+		forget()
 		s.detach(self)
 		s.mu.Unlock()
-		p.err = fmt.Errorf("native: start actor %s/%s: %w", to.Spec, to.Key, err)
+		p.err = fmt.Errorf("native: start actor %s: %w", label, err)
 		close(p.ready)
 		return
 	}
@@ -214,7 +235,7 @@ func (s *ActorSystem) run(p *process, spec actor.Spec, to actorsys.ActorAddress,
 		case req.reply != nil:
 			req.reply <- res
 		case res.err != nil:
-			log.Printf("native: send %s to %s/%s: %v", req.Name, to.Spec, to.Key, res.err)
+			log.Printf("native: send %s to %s: %v", req.Name, label, res.err)
 		}
 	}
 }

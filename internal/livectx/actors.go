@@ -13,6 +13,14 @@ func WithActors(lv Ctx, actors actorSystem) Ctx {
 	return lv
 }
 
+// System returns the actor system of lv, or nil outside an engine.
+func System(lv Ctx) any {
+	if lv.actors == nil {
+		return nil
+	}
+	return lv.actors
+}
+
 // Call runs the named handler of the actor at to and returns its reply.
 func Call(lv Ctx, to actorsys.ActorAddress, m actorsys.Message) (any, error) {
 	if lv.actors == nil {
