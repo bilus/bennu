@@ -54,10 +54,22 @@ func (c *Clicker) Ping(lv bennu.Ctx) {
 func ClickerPage(lv bennu.Ctx, c *Clicker) (*tree.Tree, error) { return clickerPageTree(lv, c) }
 
 // DevProbe supplies warning and panic handlers for development tests.
-type DevProbe struct{ Left int }
+type DevProbe struct {
+	Left int
+	// WarnsAtInit makes Init record the warning "mounted".
+	WarnsAtInit bool
+}
 
 // NewDevProbe creates a probe with two items remaining.
-func NewDevProbe() *DevProbe { return &DevProbe{Left: 2} }
+func NewDevProbe() *DevProbe { return &DevProbe{Left: 2, WarnsAtInit: false} }
+
+// Init records the warning "mounted" when the probe warns at Init.
+func (p *DevProbe) Init(lv bennu.Ctx) error {
+	if p.WarnsAtInit {
+		lv.Warn("mounted")
+	}
+	return nil
+}
 
 // Warn records a low-stock warning with the remaining item count.
 func (p *DevProbe) Warn(lv bennu.Ctx) { lv.Warn("low stock", "left", p.Left) }

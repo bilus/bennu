@@ -19,10 +19,13 @@ func (p *devProbe) Take(lv bennu.Ctx) { p.Left-- }
 func (p *devProbe) Boom(lv bennu.Ctx) { panic("boom") }
 
 
-// mountDevProbe records a mount warning and creates a probe with two items.
-func mountDevProbe(lv bennu.Ctx) (*devProbe, error) {
+// mountDevProbe creates a probe with two items.
+func mountDevProbe(bennu.Ctx) (*devProbe, error) { return &devProbe{Left: 2}, nil }
+
+// Init records the warning "mounted".
+func (p *devProbe) Init(lv bennu.Ctx) error {
 	lv.Warn("mounted")
-	return &devProbe{Left: 2}, nil
+	return nil
 }
 
 // mountDevCrash crashes the page's dead render with a "mount boom" panic.

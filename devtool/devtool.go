@@ -49,17 +49,19 @@ func newDevtools(url string, crash *bennu.CrashReport) *devtools {
 	return &devtools{Warnings: stream.New("warnings", warningKey), URL: url, Crash: crash}
 }
 
-// mount initializes devtools from the request URL and the session's crash
-// report, if present, through newDevtools.
-func mount(lv bennu.Ctx) (*devtools, error) {
+// mount creates devtools for the request URL, without a crash report.
+func mount(lv bennu.Ctx) (*devtools, error) { return newDevtools(lv.URL.String(), nil), nil }
+
+// Init reads the session's crash report, if present.
+func (d *devtools) Init(lv bennu.Ctx) error {
 	crash, ok, err := lv.LookupCrash()
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if !ok {
-		return newDevtools(lv.URL.String(), nil), nil
+	if ok {
+		d.Crash = &crash
 	}
-	return newDevtools(lv.URL.String(), &crash), nil
+	return nil
 }
 
 // HandleServerEvent counts and streams warnings from a view, or replaces

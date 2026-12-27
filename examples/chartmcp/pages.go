@@ -63,18 +63,20 @@ func (p *pages) known(id string) error {
 	return nil
 }
 
-// mount subscribes the page before it reads the chart, so no change between the two is lost.
+// mount creates the view of a shown chart; an unknown id is an error.
 func (p *pages) mount(lv bennu.Ctx) (*chartView, error) {
 	v := &chartView{id: lv.PathValue("id")}
-	if err := p.known(v.id); err != nil {
-		return nil, err
-	}
+	return v, p.known(v.id)
+}
+
+// Init subscribes before it reads the chart, so no change between the two is lost.
+func (v *chartView) Init(lv bennu.Ctx) error {
 	if err := (ChartEventsTopic{Name: v.id}).Subscribe(lv, v); err != nil {
-		return nil, err
+		return err
 	}
 	c, err := ChartActorRef{Key: v.id}.Get(lv)
 	v.Chart = c
-	return v, err
+	return err
 }
 
 // More is the handler of the button: it asks the chart's actor for another bar.
