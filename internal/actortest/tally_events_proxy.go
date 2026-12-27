@@ -12,8 +12,11 @@ type TallyEventsTopic struct {
 	Name string
 }
 
-// Subscribe queues the topic's later calls for the view or actor of lv, whose state is state.
-func (topic TallyEventsTopic) Subscribe(lv bennu.Ctx, state TallyEvents) error {
+// Subscribe queues the topic's later calls for state, which embeds bennu.Actor.
+func (topic TallyEventsTopic) Subscribe(lv bennu.Ctx, state interface {
+	TallyEvents
+	livegen.HasActor
+}) error {
 	return livegen.Subscribe[TallyEvents](lv, topic.Name, state)
 }
 

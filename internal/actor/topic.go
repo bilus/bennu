@@ -1,6 +1,7 @@
 package actor
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 
@@ -17,11 +18,20 @@ func Broadcast[T any](lv livectx.Ctx, name, method string, args []any) (int, err
 	return livectx.Broadcast(lv, topicOf[T](name), actorsys.Message{Name: method, Args: args}) //nolint:wrapcheck // the actor system names the call
 }
 
-// Subscribe queues the later messages of the topic of type T at name for the view or actor of lv.
-// State is that view's or actor's own state, which takes the messages.
-// It does nothing in an HTTP render, which has no view to take a message.
-func Subscribe[T any](lv livectx.Ctx, name string, _ T) error {
-	return livectx.Subscribe(lv, topicOf[T](name)) //nolint:wrapcheck // the actor system names the call
+// Subscribe queues the later messages of the topic of type T at name for the process of state.
+// It does nothing in an HTTP render, where no process runs the state.
+func Subscribe[T any](lv livectx.Ctx, name string, state HasActor) error {
+	var self actorsys.PID
+	if state != nil {
+		self = state.PID()
+	}
+	if self.IsZero() {
+		if lv.Connected() {
+			return errors.New("actor: subscribe: no process runs the state; subscribe in the Init method of a view's state")
+		}
+		return nil
+	}
+	return livectx.Subscribe(lv, topicOf[T](name), self) //nolint:wrapcheck // the actor system names the call
 }
 
 // Dispatch runs the method of receiver that the message names, with lv as its first argument.

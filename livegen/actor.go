@@ -17,10 +17,13 @@ func Broadcast[T any](lv livectx.Ctx, name, method string, args ...any) (int, er
 	return actor.Broadcast[T](lv, name, method, args)
 }
 
-// Subscribe queues the later messages of the topic of type T at name for the view or actor of lv, whose state is state.
+// HasActor identifies a type that is an actor, by embedding bennu.Actor.
+type HasActor = actor.HasActor
+
+// Subscribe queues the later messages of the topic of type T at name for the process of state.
 // It does nothing in an HTTP render.
-func Subscribe[T any](lv livectx.Ctx, name string, state T) error {
-	return actor.Subscribe(lv, name, state) //nolint:wrapcheck // the actor system names the call
+func Subscribe[T any](lv livectx.Ctx, name string, state HasActor) error {
+	return actor.Subscribe[T](lv, name, state) //nolint:wrapcheck // the actor system names the call
 }
 
 // Send queues the named handler of the actor of type A at key and returns before it runs.

@@ -34,13 +34,15 @@ func newTally(bennu.Ctx, string) (*Tally, error) {
 
 // tallyPage is the page state of /tally/{key}: the total of that tally.
 type tallyPage struct {
+	bennu.Actor
+
 	Total int
 
 	key string
 }
 
 func mountTally(p bennu.Params) (*tallyPage, error) {
-	return &tallyPage{Total: 0, key: p.PathValue("key")}, nil
+	return &tallyPage{Actor: bennu.Actor{}, Total: 0, key: p.PathValue("key")}, nil
 }
 
 // Init subscribes to the tally's events and then reads its total.

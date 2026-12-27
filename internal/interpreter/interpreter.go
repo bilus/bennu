@@ -11,6 +11,8 @@ import (
 	"log"
 	"net/url"
 
+	"github.com/bilus/bennu/internal/actor"
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/livectx"
@@ -106,7 +108,7 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 			return err
 		}
 		s.lv = s.newCtx(j, u)
-		state, err := start(s.view, s.lv)
+		state, err := start(s.view, s.lv, j.Self)
 		if err != nil {
 			return err
 		}
@@ -230,20 +232,21 @@ func render(v View, lv livectx.Ctx, state any) (*tree.Tree, error) {
 // newCtx returns the context of a joined view, after every hook.
 // NOTE: It is the interpreter's one call of livectx.New, so no context skips the hooks.
 func (s *Interpreter) newCtx(j event.Join, u *url.URL) livectx.Ctx {
-	lv := livectx.WithSelf(livectx.New(s.ctx, j.View, u, j.Session, true), j.Self)
+	lv := livectx.New(s.ctx, j.View, u, j.Session, true)
 	for _, hook := range s.ctxHooks {
 		lv = hook(lv)
 	}
 	return lv
 }
 
-// start mounts the view's state and runs the state's Init method, if it has one.
+// start mounts the view's state, binds it to the process self and runs its Init method, if it has one.
 // A failed Init returns the mounted state too, for the crash report.
-func start(v View, lv livectx.Ctx) (any, error) {
+func start(v View, lv livectx.Ctx, self actorsys.PID) (any, error) {
 	state, err := v.Mount(lv)
 	if err != nil {
 		return nil, err
 	}
+	actor.Bind(state, self)
 	if s, ok := state.(interface{ Init(lv livectx.Ctx) error }); ok {
 		if err := s.Init(lv); err != nil {
 			return state, fmt.Errorf("init: %w", err)

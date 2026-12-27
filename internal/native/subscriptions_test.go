@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/interpreter"
@@ -24,22 +25,26 @@ var scores = actorsys.TopicAddress{Type: "native_test.Scores", Name: "final"}
 
 var errBoardBroke = errors.New("the board broke")
 
-// board is a view that subscribes to scores in its mount.
+// board is a view that subscribes to scores in its Init.
 type board struct {
+	actor.Actor //exhaustruct:optional
+
 	calls   chan actorsys.Message // the calls that the view applied
 	breaks  bool                  // a client event fails
 	entered chan struct{}         // a client event sends here when it starts
 	hold    chan struct{}         // non-nil: a client event waits for its close
-	lv      livectx.Ctx           //exhaustruct:optional // the context of the mount
+	lv      livectx.Ctx           //exhaustruct:optional // the context of Init
 }
 
 func newBoard() *board {
 	return &board{calls: make(chan actorsys.Message, 100), breaks: false, entered: make(chan struct{}, 1), hold: nil}
 }
 
-func (b *board) Mount(lv livectx.Ctx) (any, error) {
+func (b *board) Mount(livectx.Ctx) (any, error) { return b, nil }
+
+func (b *board) Init(lv livectx.Ctx) error {
 	b.lv = lv
-	return b, livectx.Subscribe(lv, scores) //nolint:wrapcheck // the test reads no mount error
+	return livectx.Subscribe(lv, scores, b.PID()) //nolint:wrapcheck // the test reads no error of Init
 }
 
 func (*board) Render(livectx.Ctx, any) (*tree.Tree, error) {
@@ -180,7 +185,7 @@ func TestAnEndedViewCannotSubscribe(t *testing.T) {
 	a.conn.Deliver(eventOf("lv:1"))
 	waitFor(t, "the crashed view's removal", func() bool { return a.score(t, 1) == 0 })
 
-	err := livectx.Subscribe(b.lv, scores)
+	err := livectx.Subscribe(b.lv, scores, b.PID())
 
 	if err == nil || !strings.HasPrefix(err.Error(), "native: subscribe: no process ") {
 		t.Fatalf("Subscribe of the crashed view returned %v; want the error of a view that is gone", err)

@@ -25,7 +25,7 @@ type Join struct {
 	URL       string
 	ClientURL string
 	Session   map[string]string
-	// Self is the view's own PID, for its context.
+	// Self is the view's own PID, for its state's Actor.
 	Self actorsys.PID //exhaustruct:optional
 }
 

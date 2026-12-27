@@ -18,7 +18,7 @@ func DeadRender(v View, lv livectx.Ctx) (string, *effect.CrashReport) {
 	var html string
 	err := guard(func() error {
 		var err error
-		if state, err = start(v, lv); err != nil {
+		if state, err = start(v, lv, 0); err != nil {
 			return err
 		}
 		t, err := render(v, lv, state)

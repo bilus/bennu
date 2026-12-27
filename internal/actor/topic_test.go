@@ -1,6 +1,7 @@
 package actor_test
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/bilus/bennu/internal/actor"
@@ -15,7 +16,7 @@ type shelfNews interface {
 }
 
 // reader is the state of a view that takes shelfNews.
-type reader struct{}
+type reader struct{ actor.Actor }
 
 func (*reader) Stored(ctx, string) {}
 
@@ -30,17 +31,50 @@ func TestBroadcastQueuesOnTheTopicOfTheType(t *testing.T) {
 	}
 }
 
-func TestSubscribeRegistersTheContextsOwnAddressAndNothingInAnHTTPRender(t *testing.T) {
+func TestSubscribeRegistersTheProcessThatTheStateIsBoundTo(t *testing.T) {
 	d := &desk{reply: nil, asked: nil}
-	if err := actor.Subscribe[shelfNews](ctxAt(d), "n1", new(reader)); err != nil || len(d.asked) != 0 {
-		t.Fatalf("Subscribe in an HTTP render = %v and asked %v; want no request", err, d.asked)
-	}
-	view := livectx.WithSelf(ctxAt(d), 7)
-	if err := actor.Subscribe[shelfNews](view, "n1", new(reader)); err != nil {
+	r := new(reader)
+	actor.Bind(r, 7)
+	if err := actor.Subscribe[shelfNews](ctxAt(d), "n1", r); err != nil {
 		t.Fatal(err)
 	}
 	if len(d.asked) != 1 || d.asked[0] != "subscribe "+pkg+"shelfNews/n1 as 7" {
 		t.Fatalf("the actor system got %v", d.asked)
+	}
+}
+
+func TestSubscribeOfAnUnboundStateDoesNothingInADeadRenderAndFailsAtAJoin(t *testing.T) {
+	d := &desk{reply: nil, asked: nil}
+	for name, state := range map[string]actor.HasActor{"an unbound state": new(reader), "no state": nil} {
+		if err := actor.Subscribe[shelfNews](ctxAt(d), "n1", state); err != nil || len(d.asked) != 0 {
+			t.Fatalf("Subscribe of %s in a dead render = %v and asked %v; want no request", name, err, d.asked)
+		}
+		err := actor.Subscribe[shelfNews](livectx.Connect(ctxAt(d)), "n1", state)
+		const want = "actor: subscribe: no process runs the state; subscribe in the Init method of a view's state"
+		if err == nil || err.Error() != want || len(d.asked) != 0 {
+			t.Fatalf("Subscribe of %s at a join = %v and asked %v; want the error %q", name, err, d.asked, want)
+		}
+	}
+}
+
+// plain is a state without an Actor.
+type plain struct{}
+
+func (*plain) Stored(ctx, string) {}
+
+func TestOnlyAStateWithAnEmbeddedActorCanSubscribe(t *testing.T) {
+	hasActor := reflect.TypeFor[actor.HasActor]()
+	if !reflect.TypeFor[*reader]().Implements(hasActor) || reflect.TypeFor[*plain]().Implements(hasActor) {
+		t.Fatal("HasActor must hold for a state with an embedded Actor and for no other state")
+	}
+}
+
+func TestBindLeavesAStateWithoutAnActorAsItIs(t *testing.T) {
+	r, p := new(reader), new(plain)
+	actor.Bind(p, 7)
+	actor.Bind(r, 7)
+	if got := r.PID(); got != 7 || *p != (plain{}) {
+		t.Fatalf("after Bind the reader's process is %d and the plain state is %v; want 7 and no change", got, *p)
 	}
 }
 

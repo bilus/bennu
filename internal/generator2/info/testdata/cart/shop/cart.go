@@ -11,5 +11,6 @@ type Cart struct {
 func (c *Cart) Add(lv bennu.Ctx, item string, n int) (int, error) { return len(c.items), nil }
 func (c *Cart) Check(bennu.Ctx) error                             { return nil }
 func (c *Cart) Clear(_ bennu.Ctx)                                 { c.items = nil }
+func (c *Cart) Init(bennu.Ctx) error                              { return nil }
 func (c *Cart) Len() int                                          { return len(c.items) }
 func (c *Cart) Rename(name string) error                          { return nil }
