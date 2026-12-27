@@ -13,8 +13,7 @@ package emit
 //	func (ref TallyRef) Add(lv bennu.Ctx, n int) (int, error) {
 //		return livegen.Call[int](lv, ref.PID, "Add", n)
 //	}
-func (w *codeEmitter) emitRef(actor string, methods []proxyMethod) {
-	ref := actor + "Ref"
+func (w *codeEmitter) emitRef(actor, ref string, methods []proxyMethod) {
 	//`
 	//`// ~ref addresses the ~actor that runs as the process PID.
 	//`type ~ref struct {
@@ -59,8 +58,7 @@ func (w *codeEmitter) emitRef(actor string, methods []proxyMethod) {
 //	func (topic TallyEventsTopic) Added(lv bennu.Ctx, total int) (int, error) {
 //		return livegen.Broadcast[TallyEvents](lv, topic.Name, "Added", total)
 //	}
-func (w *codeEmitter) emitTopic(iface, ctx string, methods []proxyMethod) {
-	topic := iface + "Topic"
+func (w *codeEmitter) emitTopic(iface, topic, ctx string, methods []proxyMethod) {
 	//`
 	//`// ~topic addresses the ~iface topic at Name.
 	//`type ~topic struct {

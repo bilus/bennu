@@ -16,47 +16,46 @@ package emit
 //	}
 //
 //line actor_qudy.go:16
-func (w *codeEmitter) emitRef(actor string, methods []proxyMethod) {
-	ref := actor + "Ref"
-//line actor_qudy.go:18
+func (w *codeEmitter) emitRef(actor, ref string, methods []proxyMethod) {
+//line actor_qudy.go:17
 	w.emit(`
 // %v addresses the %v that runs as the process PID.
 type %v struct {
 	PID livegen.PID
 }
-`, /*line actor_qudy.go:19*/ ref, actor /*line actor_qudy.go:20*/, ref)
-//line actor_qudy.go:23
+`, /*line actor_qudy.go:18*/ ref, actor /*line actor_qudy.go:19*/, ref)
+//line actor_qudy.go:22
 	for _, m := range methods {
-//line actor_qudy.go:23
+//line actor_qudy.go:22
 		w.emit(`
 `)
-//line actor_qudy.go:25
+//line actor_qudy.go:24
 		switch {
 		case m.queued:
-//line actor_qudy.go:27
+//line actor_qudy.go:26
 			w.emit(`// %v queues the handler %v and returns before it runs.
 func (ref %v) %v(%v) error {
 	return livegen.Send(%v)
 }
-`, /*line actor_qudy.go:27*/ m.name, m.name /*line actor_qudy.go:28*/, ref, m.name, m.params /*line actor_qudy.go:29*/, m.args)
-//line actor_qudy.go:31
+`, /*line actor_qudy.go:26*/ m.name, m.name /*line actor_qudy.go:27*/, ref, m.name, m.params /*line actor_qudy.go:28*/, m.args)
+//line actor_qudy.go:30
 		case m.reply != "":
-//line actor_qudy.go:32
+//line actor_qudy.go:31
 			w.emit(`// %v runs the handler %v and returns its reply.
 func (ref %v) %v(%v) (%v, error) {
 	return livegen.Call[%v](%v)
 }
-`, /*line actor_qudy.go:32*/ m.name, m.name /*line actor_qudy.go:33*/, ref, m.name, m.params, m.reply /*line actor_qudy.go:34*/, m.reply, m.args)
-//line actor_qudy.go:36
+`, /*line actor_qudy.go:31*/ m.name, m.name /*line actor_qudy.go:32*/, ref, m.name, m.params, m.reply /*line actor_qudy.go:33*/, m.reply, m.args)
+//line actor_qudy.go:35
 		default:
-//line actor_qudy.go:37
+//line actor_qudy.go:36
 			w.emit(`// %v runs the handler %v and returns its error.
 func (ref %v) %v(%v) error {
 	_, err := livegen.Call[any](%v)
 	return err
 }
-`, /*line actor_qudy.go:37*/ m.name, m.name /*line actor_qudy.go:38*/, ref, m.name, m.params /*line actor_qudy.go:39*/, m.args)
-//line actor_qudy.go:42
+`, /*line actor_qudy.go:36*/ m.name, m.name /*line actor_qudy.go:37*/, ref, m.name, m.params /*line actor_qudy.go:38*/, m.args)
+//line actor_qudy.go:41
 		}
 	}
 }
@@ -77,9 +76,8 @@ func (ref %v) %v(%v) error {
 //	func (topic TallyEventsTopic) Added(lv bennu.Ctx, total int) (int, error) {
 //		return livegen.Broadcast[TallyEvents](lv, topic.Name, "Added", total)
 //	}
-func (w *codeEmitter) emitTopic(iface, ctx string, methods []proxyMethod) {
-	topic := iface + "Topic"
-//line actor_qudy.go:64
+func (w *codeEmitter) emitTopic(iface, topic, ctx string, methods []proxyMethod) {
+//line actor_qudy.go:62
 	w.emit(`
 // %v addresses the %v topic at Name.
 type %v struct {
@@ -93,16 +91,16 @@ func (topic %v) Subscribe(lv %v, state interface {
 }) error {
 	return livegen.Subscribe[%v](lv, topic.Name, state)
 }
-`, /*line actor_qudy.go:65*/ topic, iface /*line actor_qudy.go:66*/, topic /*line actor_qudy.go:71*/, topic, ctx /*line actor_qudy.go:72*/, iface /*line actor_qudy.go:75*/, iface)
-//line actor_qudy.go:77
+`, /*line actor_qudy.go:63*/ topic, iface /*line actor_qudy.go:64*/, topic /*line actor_qudy.go:69*/, topic, ctx /*line actor_qudy.go:70*/, iface /*line actor_qudy.go:73*/, iface)
+//line actor_qudy.go:75
 	for _, m := range methods {
-//line actor_qudy.go:78
+//line actor_qudy.go:76
 		w.emit(`
 // %v queues the method %v for each subscriber and returns how many took it.
 func (topic %v) %v(%v) (int, error) {
 	return livegen.Broadcast[%v](%v)
 }
-`, /*line actor_qudy.go:79*/ m.name, m.name /*line actor_qudy.go:80*/, topic, m.name, m.params /*line actor_qudy.go:81*/, iface, m.args)
-//line actor_qudy.go:83
+`, /*line actor_qudy.go:77*/ m.name, m.name /*line actor_qudy.go:78*/, topic, m.name, m.params /*line actor_qudy.go:79*/, iface, m.args)
+//line actor_qudy.go:81
 	}
 }

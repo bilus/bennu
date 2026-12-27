@@ -44,7 +44,7 @@ func Proxies(actors []info.Actor, topics []info.Topic) ([]Output, error) {
 		var handlers []info.ActorHandler
 		for _, a := range actors {
 			if a.Path() == path {
-				w.emitRef(a.Name(), xslices.Map(a.Handlers(), func(h info.ActorHandler) proxyMethod { return newProxyMethod(h, "ref", "PID") }))
+				w.emitRef(a.Name(), a.RefName(), xslices.Map(a.Handlers(), func(h info.ActorHandler) proxyMethod { return newProxyMethod(h, "ref", "PID") }))
 				handlers = append(handlers, a.Handlers()...)
 			}
 		}
@@ -56,7 +56,7 @@ func Proxies(actors []info.Actor, topics []info.Topic) ([]Output, error) {
 				return nil, fmt.Errorf("internal error: the topic %s has no handler", t.Name())
 			}
 			ctx := t.Handlers()[0].Ctx().Type().String()
-			w.emitTopic(t.Name(), ctx, xslices.Map(t.Handlers(), func(h info.ActorHandler) proxyMethod { return newProxyMethod(h, "topic", "Name") }))
+			w.emitTopic(t.Name(), t.ProxyName(), ctx, xslices.Map(t.Handlers(), func(h info.ActorHandler) proxyMethod { return newProxyMethod(h, "topic", "Name") }))
 			handlers = append(handlers, t.Handlers()...)
 		}
 		names := map[string]string{} // the path of each import by the name that the file gives it

@@ -48,6 +48,11 @@ func (a Actor) Name() string {
 	return a.decl.Type.Name()
 }
 
+// RefName returns the name of the generated type that addresses the actor.
+func (a Actor) RefName() string {
+	return a.Name() + "Ref"
+}
+
 // PackageName returns the name of the package that declares the actor.
 func (a Actor) PackageName() string {
 	if a.decl.Type == nil {
@@ -72,6 +77,11 @@ func (t Topic) Name() string {
 		return ""
 	}
 	return t.decl.Type.Name()
+}
+
+// ProxyName returns the name of the generated type that addresses the topic.
+func (t Topic) ProxyName() string {
+	return t.Name() + "Topic"
 }
 
 // PackageName returns the name of the package that declares the topic.
@@ -147,7 +157,7 @@ func (a Actor) check() error {
 		errs = append(errs, generr.NewGoError(a.decl.Pos, "the actor %s has type parameters, which is not supported", name))
 	}
 	for _, h := range a.Handlers() {
-		errs = append(errs, h.check(name))
+		errs = append(errs, h.check(name, a.RefName()))
 	}
 	declared := map[string]bool{}
 	for _, m := range a.decl.Methods {
@@ -167,14 +177,14 @@ func (a Actor) check() error {
 }
 
 // check returns an error for a signature that the runtime refuses at registration.
-func (h ActorHandler) check(actor string) error {
+func (h ActorHandler) check(actor, ref string) error {
 	results := h.decl.Results
 	switch {
 	case h.decl.Func.Signature().TypeParams().Len() > 0:
 		// TODO(bilus): Write a Ref method with the handler's type parameters.
 		return generr.NewGoError(h.decl.Pos, "the handler %s of %s has type parameters, which is not supported", h.Name(), actor)
 	case h.Name() == "PID":
-		return generr.NewGoError(h.decl.Pos, "rename the handler PID of %s: the generated %sRef has a field named PID", actor, actor)
+		return generr.NewGoError(h.decl.Pos, "the PID method of %s conflicts with the generated field of %s", actor, ref)
 	case h.decl.Func.Signature().Variadic():
 		return generr.NewGoError(h.decl.Pos, "the handler %s of %s has a variadic parameter", h.Name(), actor)
 	case len(results) > 2, len(results) > 0 && !isError(results[len(results)-1].Type.Type):
@@ -206,7 +216,7 @@ func (t Topic) check() error {
 		case h.decl.Func.Signature().Variadic():
 			errs = append(errs, generr.NewGoError(h.decl.Pos, "topic method %s has a variadic parameter", h.Name()))
 		case h.Name() == "Name", h.Name() == "Subscribe":
-			errs = append(errs, generr.NewGoError(h.decl.Pos, "topic method %s has the name of a member of %sTopic", h.Name(), name))
+			errs = append(errs, generr.NewGoError(h.decl.Pos, "topic method %s has the name of a member of %s", h.Name(), t.ProxyName()))
 		}
 	}
 	return errors.Join(errs...)
