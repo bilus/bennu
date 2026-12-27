@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `<Interface>Topic{Name: name}.Method(lv, args)` broadcasts to the topic's subscribers.
 - `<Interface>Topic{Name: name}.Subscribe(lv, state)` in `Init` subscribes a view or actor whose state embeds `bennu.Actor`.
 - `PID()` of a struct that embeds `bennu.Actor` returns its running process, zero before it runs.
+- `bennu.Spawn(lv, factory)` starts an actor from `func() (*T, error)` and returns its `bennu.PID` after `Init`.
 - A view redraws after a topic's message runs a method of its state.
 - `App.Ctx(ctx)` returns a context for calls and broadcasts from code outside a view.
 - A view's state may define `Init(lv bennu.Ctx) error`, which runs after each mount.

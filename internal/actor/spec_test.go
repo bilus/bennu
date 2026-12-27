@@ -297,7 +297,7 @@ func TestNewRunsInitAfterTheFactoryWithTheKeyAndTheProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := dispatch(ctx{}, actorsys.Message{Name: "Started", Args: nil}); err != nil || got != "key c1 process 7 user ann" {
+	if got, err := dispatch(ctx{}, actorsys.Message{Name: "Started", Args: nil}); err != nil || got != "key c1 process <7> user ann" {
 		t.Errorf("Init recorded %v, %v; want the key c1, the process 7 and the user ann", got, err)
 	}
 	if _, err := s.New(ctx{}, "late", 8); !errors.Is(err, errNoShelf) {

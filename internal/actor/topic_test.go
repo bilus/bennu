@@ -38,7 +38,7 @@ func TestSubscribeRegistersTheProcessThatTheStateIsBoundTo(t *testing.T) {
 	if err := actor.Subscribe[shelfNews](ctxAt(d), "n1", r); err != nil {
 		t.Fatal(err)
 	}
-	if len(d.asked) != 1 || d.asked[0] != "subscribe "+pkg+"shelfNews/n1 as 7" {
+	if len(d.asked) != 1 || d.asked[0] != "subscribe "+pkg+"shelfNews/n1 as <7>" {
 		t.Fatalf("the actor system got %v", d.asked)
 	}
 }

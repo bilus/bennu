@@ -1,8 +1,13 @@
 // Package actorsys holds the types shared by actor code and the engines that run it.
 package actorsys
 
+import "fmt"
+
 // PID identifies one running process, such as a view, so an actor system can reach it.
 type PID uint64
+
+// String returns the PID in angle brackets, such as <7>.
+func (p PID) String() string { return fmt.Sprintf("<%d>", uint64(p)) }
 
 // IsZero reports whether p identifies no process.
 func (p PID) IsZero() bool { return p == 0 }
