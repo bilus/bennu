@@ -17,7 +17,7 @@ func Broadcast[T any](lv livectx.Ctx, name, method string, args ...any) (int, er
 	return actor.Broadcast[T](lv, name, method, args)
 }
 
-// Subscribe queues the later messages of the topic of type T at name for the page of lv, whose state is state.
+// Subscribe queues the later messages of the topic of type T at name for the view or actor of lv, whose state is state.
 // It does nothing in an HTTP render.
 func Subscribe[T any](lv livectx.Ctx, name string, state T) error {
 	return actor.Subscribe(lv, name, state) //nolint:wrapcheck // the actor system names the call

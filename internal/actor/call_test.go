@@ -3,6 +3,7 @@ package actor_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"testing"
 
@@ -33,8 +34,8 @@ func (d *desk) Broadcast(topic actorsys.TopicAddress, m actorsys.Message) (int, 
 	return 3, d.err
 }
 
-func (d *desk) Subscribe(topic actorsys.TopicAddress, _ actorsys.Subscriber) error {
-	d.asked = append(d.asked, "subscribe "+topic.Type+"/"+topic.Name)
+func (d *desk) Subscribe(topic actorsys.TopicAddress, sub actorsys.PID) error {
+	d.asked = append(d.asked, fmt.Sprint("subscribe ", topic.Type, "/", topic.Name, " as ", sub))
 	return d.err
 }
 

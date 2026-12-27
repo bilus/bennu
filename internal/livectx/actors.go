@@ -37,22 +37,25 @@ func Broadcast(lv Ctx, topic actorsys.TopicAddress, m actorsys.Message) (int, er
 	return lv.actors.Broadcast(topic, m) //nolint:wrapcheck // the actor system names the call
 }
 
-// WithSubscriber returns lv with the page that Subscribe registers.
-func WithSubscriber(lv Ctx, page actorsys.Subscriber) Ctx {
-	lv.subscriber = page
+// WithSelf returns lv as the context of the view or actor with the PID self.
+func WithSelf(lv Ctx, self actorsys.PID) Ctx {
+	lv.self = self
 	return lv
 }
 
-// Subscribe queues the topic's later calls for the page of lv.
-// It does nothing in an HTTP render, which has no page to call.
+// Subscribe queues the topic's later messages for the view or actor of lv.
+// It does nothing in an HTTP render, which has no view to take a message.
 func Subscribe(lv Ctx, topic actorsys.TopicAddress) error {
-	if lv.subscriber == nil {
+	if lv.self.IsZero() {
+		if lv.connected {
+			return errors.New("livectx: subscribe: the context belongs to no view and no actor")
+		}
 		return nil
 	}
 	if lv.actors == nil {
 		return errNoActors
 	}
-	return lv.actors.Subscribe(topic, lv.subscriber) //nolint:wrapcheck // the actor system names the call
+	return lv.actors.Subscribe(topic, lv.self) //nolint:wrapcheck // the actor system names the call
 }
 
 // actorSystem is what a context needs from the engine that runs actors.
@@ -60,7 +63,7 @@ type actorSystem interface {
 	Call(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) (any, error)
 	Send(ctx context.Context, to actorsys.ActorAddress, m actorsys.Message) error
 	Broadcast(topic actorsys.TopicAddress, m actorsys.Message) (int, error)
-	Subscribe(topic actorsys.TopicAddress, sub actorsys.Subscriber) error
+	Subscribe(topic actorsys.TopicAddress, sub actorsys.PID) error
 }
 
 var errNoActors = errors.New("livectx: the context has no actor system")

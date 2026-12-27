@@ -25,8 +25,8 @@ type Join struct {
 	URL       string
 	ClientURL string
 	Session   map[string]string
-	// Subscriber takes the calls of the topics that the page subscribes to.
-	Subscriber actorsys.Subscriber //exhaustruct:optional
+	// Self is the view's own PID, for its context.
+	Self actorsys.PID //exhaustruct:optional
 }
 
 // ClientEvent delivers a client's event, with the method it named and its values.

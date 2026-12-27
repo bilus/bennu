@@ -6,6 +6,28 @@ import (
 	"github.com/bilus/bennu/internal/actorsys"
 )
 
+// AttachView makes p the process of a new view and returns the view's PID.
+func (s *ActorSystem) AttachView(p actorsys.Process) actorsys.PID {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lastPID++
+	s.processes[s.lastPID] = p
+	return s.lastPID
+}
+
+// DetachView removes the view with its subscriptions, so no later message reaches it.
+func (s *ActorSystem) DetachView(view actorsys.PID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.processes, view)
+	for topic, subscribers := range s.topics {
+		delete(subscribers, view)
+		if len(subscribers) == 0 {
+			delete(s.topics, topic)
+		}
+	}
+}
+
 // Broadcast delivers the message to every subscriber of the topic and returns how many took it.
 // A subscriber that joins during the call may miss it.
 func (s *ActorSystem) Broadcast(topic actorsys.TopicAddress, m actorsys.Message) (int, error) {
@@ -13,63 +35,35 @@ func (s *ActorSystem) Broadcast(topic actorsys.TopicAddress, m actorsys.Message)
 		return 0, fmt.Errorf("native: broadcast %s: the topic has no type", m.Name)
 	}
 	s.mu.Lock()
-	subscribers := make([]actorsys.Subscriber, 0, len(s.topics[topic]))
+	subscribers := make([]actorsys.Process, 0, len(s.topics[topic]))
 	for sub := range s.topics[topic] {
-		subscribers = append(subscribers, sub)
+		subscribers = append(subscribers, s.processes[sub])
 	}
 	s.mu.Unlock()
 	// Deliver runs outside the system's lock, so a subscriber may call the system.
 	reached := 0
-	for _, sub := range subscribers {
-		if sub.Deliver(m) {
+	for _, p := range subscribers {
+		if p.Deliver(m) {
 			reached++
 		}
 	}
 	return reached, nil
 }
 
-// Subscribe makes sub a subscriber of the topic; a second call for the same pair changes nothing.
-func (s *ActorSystem) Subscribe(topic actorsys.TopicAddress, sub actorsys.Subscriber) error {
+// Subscribe makes the process sub a subscriber of the topic; a second call for the same pair changes nothing.
+// It refuses a PID without a process, such as a view that has ended.
+func (s *ActorSystem) Subscribe(topic actorsys.TopicAddress, sub actorsys.PID) error {
 	if topic.Type == "" {
 		return fmt.Errorf("native: subscribe: the topic has no type")
 	}
-	if err := checkSubscriber(sub); err != nil {
-		return err
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, ok := s.processes[sub]; !ok {
+		return fmt.Errorf("native: subscribe: no process %d", sub)
+	}
 	if s.topics[topic] == nil {
-		s.topics[topic] = map[actorsys.Subscriber]struct{}{}
+		s.topics[topic] = map[actorsys.PID]struct{}{}
 	}
 	s.topics[topic][sub] = struct{}{}
-	return nil
-}
-
-// Unsubscribe removes sub from every topic.
-func (s *ActorSystem) Unsubscribe(sub actorsys.Subscriber) {
-	if checkSubscriber(sub) != nil {
-		return // Subscribe refuses such a subscriber, so no topic holds it.
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for topic, subscribers := range s.topics {
-		delete(subscribers, sub)
-		if len(subscribers) == 0 {
-			delete(s.topics, topic)
-		}
-	}
-}
-
-// checkSubscriber refuses a subscriber that the table of topics cannot hold as a key.
-func checkSubscriber(sub actorsys.Subscriber) (err error) {
-	if sub == nil {
-		return fmt.Errorf("native: subscribe: the subscriber is nil")
-	}
-	defer func() {
-		if recover() != nil {
-			err = fmt.Errorf("native: subscribe: a subscriber of type %T cannot be compared", sub)
-		}
-	}()
-	_ = map[actorsys.Subscriber]struct{}{sub: {}}
 	return nil
 }

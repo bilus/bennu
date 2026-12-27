@@ -17,9 +17,9 @@ func Broadcast[T any](lv livectx.Ctx, name, method string, args []any) (int, err
 	return livectx.Broadcast(lv, topicOf[T](name), actorsys.Message{Name: method, Args: args}) //nolint:wrapcheck // the actor system names the call
 }
 
-// Subscribe queues the later messages of the topic of type T at name for the page of lv.
-// The page's state takes them, so state is what the page's mount returns.
-// It does nothing in an HTTP render, which has no page to call.
+// Subscribe queues the later messages of the topic of type T at name for the view or actor of lv.
+// State is that view's or actor's own state, which takes the messages.
+// It does nothing in an HTTP render, which has no view to take a message.
 func Subscribe[T any](lv livectx.Ctx, name string, _ T) error {
 	return livectx.Subscribe(lv, topicOf[T](name)) //nolint:wrapcheck // the actor system names the call
 }

@@ -59,7 +59,7 @@ func (c *Conn[T]) Replies() <-chan T { return c.replies }
 // first message. The monitor topics receive a Down event when the process ends.
 func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessage, monitors ...string) {
 	w := c.startTopic(interp, join, monitors)
-	join.Event.Subscriber = w
+	join.Event.Self = w.self
 	c.mu.Lock()
 	// rejoin replaces the crashed or stale process
 	c.deleteTopic(join.Topic)
@@ -110,6 +110,8 @@ type topicWorker struct {
 	done    <-chan error  // safe.Go sends run's result here, then closes the channel
 	// monitors lists the topics to notify when this process ends.
 	monitors []string
+	// self is the view's PID in the actor system; zero without one.
+	self actorsys.PID //exhaustruct:optional
 }
 
 // startTopic starts the join's worker through safe.Go.
@@ -121,6 +123,9 @@ func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinM
 		mbox:     make(chan message.AnyMessage, mailboxSize),
 		stop:     make(chan struct{}),
 		monitors: monitors,
+	}
+	if c.actors != nil {
+		w.self = c.actors.AttachView(w)
 	}
 	c.workers.Add(1)
 	w.done = safe.Go(func() error { return c.run(w) })
@@ -139,9 +144,9 @@ func (c *Conn[T]) run(w *topicWorker) error {
 		crash, err = c.loop(w)
 		return err
 	})
-	// NOTE: The topics drop w before crashed and down, which can wait for other processes.
+	// NOTE: The actor system drops the view before crashed and down, which can wait for other processes.
 	if c.actors != nil {
-		c.actors.Unsubscribe(w)
+		c.actors.DetachView(w.self)
 	}
 	if err != nil {
 		crash = c.crashed(w, err)

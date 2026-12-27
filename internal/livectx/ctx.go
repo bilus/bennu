@@ -47,8 +47,8 @@ type Ctx struct {
 	// actors runs the actors that Call and Send reach; nil outside an engine.
 	actors actorSystem //exhaustruct:optional
 
-	// subscriber is the page that Subscribe registers; nil in an HTTP render.
-	subscriber actorsys.Subscriber //exhaustruct:optional
+	// self is the PID of the view or actor that the context belongs to; zero outside both.
+	self actorsys.PID //exhaustruct:optional
 }
 
 // Connected reports whether a socket is open: false on the dead render, true on

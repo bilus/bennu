@@ -30,6 +30,7 @@ type board struct {
 	breaks  bool                  // a client event fails
 	entered chan struct{}         // a client event sends here when it starts
 	hold    chan struct{}         // non-nil: a client event waits for its close
+	lv      livectx.Ctx           //exhaustruct:optional // the context of the mount
 }
 
 func newBoard() *board {
@@ -37,6 +38,7 @@ func newBoard() *board {
 }
 
 func (b *board) Mount(lv livectx.Ctx) (any, error) {
+	b.lv = lv
 	return b, livectx.Subscribe(lv, scores) //nolint:wrapcheck // the test reads no mount error
 }
 
@@ -167,6 +169,24 @@ func TestProcessEndRemovesItsSubscriptions(t *testing.T) {
 			case <-time.After(20 * time.Millisecond):
 			}
 		})
+	}
+}
+
+func TestAnEndedViewCannotSubscribe(t *testing.T) {
+	a := newArena(t)
+	b := newBoard()
+	a.open(t, "lv:1", b)
+	b.breaks = true
+	a.conn.Deliver(eventOf("lv:1"))
+	waitFor(t, "the crashed view's removal", func() bool { return a.score(t, 1) == 0 })
+
+	err := livectx.Subscribe(b.lv, scores)
+
+	if err == nil || !strings.HasPrefix(err.Error(), "native: subscribe: no process ") {
+		t.Fatalf("Subscribe of the crashed view returned %v; want the error of a view that is gone", err)
+	}
+	if reached := a.score(t, 2); reached != 0 {
+		t.Fatalf("a broadcast reached %d views; want 0, since the one view crashed", reached)
 	}
 }
 
