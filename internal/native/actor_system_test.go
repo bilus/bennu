@@ -137,24 +137,26 @@ func start(t *testing.T) (*native.ActorSystem, *bank) {
 
 func TestCallReturnsTheHandlersReplyAndKeepsTheActorsState(t *testing.T) {
 	sys, _ := start(t)
+	a1 := at("a1")
 	for _, want := range []int{2, 4, 6} {
-		if got, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{2}}); got != want || err != nil {
+		if got, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{2}}); got != want || err != nil {
 			t.Fatalf("Deposit = %v, %v; want %d", got, err, want)
 		}
 	}
-	if got, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Withdraw", Args: []any{5}}); got != nil || err != nil {
+	if got, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Withdraw", Args: []any{5}}); got != nil || err != nil {
 		t.Fatalf("Withdraw = %v, %v; want no reply and no error", got, err)
 	}
 }
 
 func TestEachAddressHasOneActor(t *testing.T) {
 	sys, b := start(t)
+	a2 := at("a2")
 	for _, key := range []string{"a1", "a2", "a1", "a2"} {
 		if _, err := sys.Call(t.Context(), at(key), actorsys.Message{Name: "Deposit", Args: []any{1}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got, _ := sys.Call(t.Context(), at("a2"), actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 2 {
+	if got, _ := sys.Call(t.Context(), a2, actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 2 {
 		t.Errorf("the balance of a2 = %v; want 2, its own deposits", got)
 	}
 	if n := b.opened.Load(); n != 2 {
@@ -164,16 +166,17 @@ func TestEachAddressHasOneActor(t *testing.T) {
 
 func TestHandlersOfOneActorRunOneAtATime(t *testing.T) {
 	sys, b := start(t)
+	a1 := at("a1")
 	var calls sync.WaitGroup
 	for range 20 {
 		calls.Go(func() {
-			if _, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{1}}); err != nil {
+			if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{1}}); err != nil {
 				t.Error(err)
 			}
 		})
 	}
 	calls.Wait()
-	if got, _ := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 20 {
+	if got, _ := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 20 {
 		t.Errorf("the balance = %v; want 20", got)
 	}
 	if most := b.most.Load(); most != 1 {
@@ -186,7 +189,8 @@ func TestHandlersOfOneActorRunOneAtATime(t *testing.T) {
 
 func TestCallReturnsTheHandlersError(t *testing.T) {
 	sys, _ := start(t)
-	_, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Withdraw", Args: []any{1}})
+	a1 := at("a1")
+	_, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Withdraw", Args: []any{1}})
 	if !errors.Is(err, errOverdrawn) || err.Error() != "native: call Withdraw on "+accounts+"/a1: overdrawn" {
 		t.Fatalf("err = %v", err)
 	}
@@ -194,13 +198,14 @@ func TestCallReturnsTheHandlersError(t *testing.T) {
 
 func TestAFailedFactoryReachesTheCallerAndTheNextCallStartsAgain(t *testing.T) {
 	sys, b := start(t)
+	a1 := at("a1")
 	b.closed.Store(true)
-	_, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{1}})
+	_, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{1}})
 	if !errors.Is(err, errNoAccount) || err.Error() != "native: start actor "+accounts+"/a1: no account" {
 		t.Fatalf("err = %v", err)
 	}
 	b.closed.Store(false)
-	if got, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{1}}); got != 1 || err != nil {
+	if got, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{1}}); got != 1 || err != nil {
 		t.Fatalf("the next Deposit = %v, %v; want 1 from a new actor", got, err)
 	}
 	if n := b.opened.Load(); n != 2 {
@@ -210,32 +215,34 @@ func TestAFailedFactoryReachesTheCallerAndTheNextCallStartsAgain(t *testing.T) {
 
 func TestAPanicReachesItsCallerAndTheActorSystemGoesOn(t *testing.T) {
 	sys, _ := start(t)
-	if _, err := sys.Call(t.Context(), at("panic"), actorsys.Message{Name: "Deposit", Args: []any{1}}); err == nil || !strings.Contains(err.Error(), "the factory panicked") {
+	panic, a1 := at("panic"), at("a1")
+	if _, err := sys.Call(t.Context(), panic, actorsys.Message{Name: "Deposit", Args: []any{1}}); err == nil || !strings.Contains(err.Error(), "the factory panicked") {
 		t.Fatalf("a panic in the factory gave %v", err)
 	}
-	if _, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{3}}); err != nil {
+	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{3}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Crash", Args: nil}); err == nil || !strings.Contains(err.Error(), "the handler panicked") {
+	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Crash", Args: nil}); err == nil || !strings.Contains(err.Error(), "the handler panicked") {
 		t.Fatalf("a panic in a handler gave %v", err)
 	}
-	if got, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 3 || err != nil {
+	if got, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 3 || err != nil {
 		t.Fatalf("Deposit after the panic = %v, %v; want the kept balance 3", got, err)
 	}
 }
 
 func TestCallEndsWithItsContext(t *testing.T) {
 	sys, b := start(t)
+	a1 := at("a1")
 	defer close(b.vault)
 	first := make(chan error, 1)
 	go func() {
-		_, err := sys.Call(context.Background(), at("a1"), actorsys.Message{Name: "Wait", Args: nil})
+		_, err := sys.Call(context.Background(), a1, actorsys.Message{Name: "Wait", Args: nil})
 		first <- err
 	}()
 	<-b.waiting // the actor is now inside Wait
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
-	_, err := sys.Call(ctx, at("a1"), actorsys.Message{Name: "Deposit", Args: []any{1}}) // waits behind Wait
+	_, err := sys.Call(ctx, a1, actorsys.Message{Name: "Deposit", Args: []any{1}}) // waits behind Wait
 	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: call Deposit on "+accounts+"/a1: context deadline exceeded" {
 		t.Fatalf("err = %v", err)
 	}
@@ -248,6 +255,7 @@ func TestCallEndsWithItsContext(t *testing.T) {
 
 func TestCallRefusesAnUnknownSpecHandlerOrArgument(t *testing.T) {
 	sys, b := start(t)
+	a1 := at("a1")
 	cases := []struct {
 		to     actorsys.ActorAddress
 		method string
@@ -255,8 +263,8 @@ func TestCallRefusesAnUnknownSpecHandlerOrArgument(t *testing.T) {
 		want   string
 	}{
 		{actorsys.ActorAddress{Spec: "ledger", Key: "l1"}, "Deposit", []any{1}, "native: no actor spec ledger"},
-		{at("a1"), "Close", nil, "native: actor spec " + accounts + " has no handler Close"},
-		{at("a1"), "Deposit", []any{"one"}, "native: call Deposit on " + accounts + "/a1: actor spec " + accounts + ": handler Deposit takes a int as argument 1, not a string"},
+		{a1, "Close", nil, "native: actor spec " + accounts + " has no handler Close"},
+		{a1, "Deposit", []any{"one"}, "native: call Deposit on " + accounts + "/a1: actor spec " + accounts + ": handler Deposit takes a int as argument 1, not a string"},
 	}
 	for _, c := range cases {
 		if _, err := sys.Call(t.Context(), c.to, actorsys.Message{Name: c.method, Args: c.args}); err == nil || err.Error() != c.want {
@@ -286,8 +294,9 @@ func TestRegisterRefusesARegisteredSpecAndAnEmptySpec(t *testing.T) {
 
 func TestSendReturnsBeforeItsHandlerEnds(t *testing.T) {
 	sys, b := start(t)
+	a1 := at("a1")
 	defer close(b.vault)
-	if err := sys.Send(t.Context(), at("a1"), actorsys.Message{Name: "Park", Args: nil}); err != nil {
+	if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Park", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
 	<-b.waiting // Send has returned, and the actor is inside Park
@@ -295,32 +304,34 @@ func TestSendReturnsBeforeItsHandlerEnds(t *testing.T) {
 
 func TestSentAndWaitingCallsRunInTheOrderOfTheirArrival(t *testing.T) {
 	sys, _ := start(t)
-	if _, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{5}}); err != nil {
+	a1 := at("a1")
+	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{5}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := sys.Send(t.Context(), at("a1"), actorsys.Message{Name: "Reset", Args: nil}); err != nil {
+	if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Reset", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{2}}); got != 2 || err != nil {
+	if got, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{2}}); got != 2 || err != nil {
 		t.Fatalf("Deposit after a sent Reset = %v, %v; want 2", got, err)
 	}
 }
 
 func TestSendsAndCallsFromManyGoroutinesReachOneActor(t *testing.T) {
 	sys, b := start(t)
+	a1 := at("a1")
 	var callers sync.WaitGroup
 	for range 20 {
 		callers.Go(func() {
-			if err := sys.Send(t.Context(), at("a1"), actorsys.Message{Name: "Bump", Args: nil}); err != nil {
+			if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Bump", Args: nil}); err != nil {
 				t.Error(err)
 			}
-			if _, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{1}}); err != nil {
+			if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{1}}); err != nil {
 				t.Error(err)
 			}
 		})
 	}
 	callers.Wait()
-	if got, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 40 || err != nil {
+	if got, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 40 || err != nil {
 		t.Errorf("the balance after 20 sent Bumps and 20 Deposits of 1 = %v, %v; want 40", got, err)
 	}
 	if n := b.opened.Load(); n != 1 {
@@ -330,14 +341,15 @@ func TestSendsAndCallsFromManyGoroutinesReachOneActor(t *testing.T) {
 
 func TestSendRefusesAHandlerItCannotQueue(t *testing.T) {
 	sys, b := start(t)
+	a1 := at("a1")
 	cases := []struct {
 		to     actorsys.ActorAddress
 		method string
 		want   string
 	}{
-		{at("a1"), "Deposit", "native: send Deposit to " + accounts + "/a1: the handler returns a result, so its caller must use Call"},
-		{at("a1"), "Withdraw", "native: send Withdraw to " + accounts + "/a1: the handler returns a result, so its caller must use Call"},
-		{at("a1"), "Close", "native: actor spec " + accounts + " has no handler Close"},
+		{a1, "Deposit", "native: send Deposit to " + accounts + "/a1: the handler returns a result, so its caller must use Call"},
+		{a1, "Withdraw", "native: send Withdraw to " + accounts + "/a1: the handler returns a result, so its caller must use Call"},
+		{a1, "Close", "native: actor spec " + accounts + " has no handler Close"},
 		{actorsys.ActorAddress{Spec: "ledger", Key: "l1"}, "Reset", "native: no actor spec ledger"},
 	}
 	for _, c := range cases {
@@ -352,19 +364,20 @@ func TestSendRefusesAHandlerItCannotQueue(t *testing.T) {
 
 func TestSendToAFullInboxEndsWithItsContext(t *testing.T) {
 	sys, b := start(t)
+	a1 := at("a1")
 	defer close(b.vault)
-	if err := sys.Send(t.Context(), at("a1"), actorsys.Message{Name: "Park", Args: nil}); err != nil {
+	if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Park", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
 	<-b.waiting // the actor reads no further call
 	for range 64 {
-		if err := sys.Send(t.Context(), at("a1"), actorsys.Message{Name: "Reset", Args: nil}); err != nil {
+		if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Reset", Args: nil}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
-	err := sys.Send(ctx, at("a1"), actorsys.Message{Name: "Reset", Args: nil})
+	err := sys.Send(ctx, a1, actorsys.Message{Name: "Reset", Args: nil})
 	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: send Reset to "+accounts+"/a1: context deadline exceeded" {
 		t.Fatalf("err = %v", err)
 	}
@@ -372,27 +385,29 @@ func TestSendToAFullInboxEndsWithItsContext(t *testing.T) {
 
 func TestAPanicInASentHandlerLeavesTheActorRunning(t *testing.T) {
 	sys, _ := start(t)
-	if _, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{3}}); err != nil {
+	a1 := at("a1")
+	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{3}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := sys.Send(t.Context(), at("a1"), actorsys.Message{Name: "Trip", Args: nil}); err != nil {
+	if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Trip", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 4 || err != nil {
+	if got, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 4 || err != nil {
 		t.Fatalf("Deposit after the panic = %v, %v; want 4, the balance that Trip left", got, err)
 	}
 }
 
 func TestACallToAStartingActorEndsWithItsContext(t *testing.T) {
 	sys, b := start(t)
+	slow := at("slow")
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
-	_, err := sys.Call(ctx, at("slow"), actorsys.Message{Name: "Deposit", Args: []any{1}})
+	_, err := sys.Call(ctx, slow, actorsys.Message{Name: "Deposit", Args: []any{1}})
 	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: start actor "+accounts+"/slow: context deadline exceeded" {
 		t.Fatalf("err = %v", err)
 	}
 	close(b.vault) // the factory returns
-	if got, err := sys.Call(t.Context(), at("slow"), actorsys.Message{Name: "Deposit", Args: []any{1}}); got != 1 || err != nil {
+	if got, err := sys.Call(t.Context(), slow, actorsys.Message{Name: "Deposit", Args: []any{1}}); got != 1 || err != nil {
 		t.Fatalf("Deposit after the factory's end = %v, %v; want 1", got, err)
 	}
 	if n := b.opened.Load(); n != 1 {
@@ -402,18 +417,20 @@ func TestACallToAStartingActorEndsWithItsContext(t *testing.T) {
 
 func TestAnActorCallsAnotherActorThroughItsContext(t *testing.T) {
 	sys, _ := start(t)
-	if _, err := sys.Call(t.Context(), at("a1"), actorsys.Message{Name: "Deposit", Args: []any{5}}); err != nil {
+	a1, a2 := at("a1"), at("a2")
+	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{5}}); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := sys.Call(t.Context(), at("a2"), actorsys.Message{Name: "Pull", Args: []any{"a1"}}); got != 5 || err != nil {
+	if got, err := sys.Call(t.Context(), a2, actorsys.Message{Name: "Pull", Args: []any{"a1"}}); got != 5 || err != nil {
 		t.Fatalf("Pull = %v, %v; want 5, the balance of a1", got, err)
 	}
 }
 
 func TestABroadcastToAnActorWithAFullInboxIsRefused(t *testing.T) {
 	sys, b := start(t)
+	listener := at("listener")
 	defer close(b.vault)
-	if err := sys.Send(t.Context(), at("listener"), actorsys.Message{Name: "Park", Args: nil}); err != nil {
+	if err := sys.Send(t.Context(), listener, actorsys.Message{Name: "Park", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
 	<-b.waiting // the actor reads no further message
