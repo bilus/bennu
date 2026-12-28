@@ -159,7 +159,10 @@ func TestProcessEndRemovesItsSubscriptions(t *testing.T) {
 				t.Fatalf("before the end, the broadcast reached %d views; want 1", reached)
 			}
 			b.applied(t)
+			old := b.PID()
 			c.end(t, a, b)
+			// NOTE: An ended view refuses every message, so the broadcasts below cannot show that the system removed it.
+			waitFor(t, "the ended view's removal", func() bool { return a.sys.Subscribe(scores, old) != nil })
 			// NOTE: Fewer broadcasts than a mailbox holds, so a full mailbox of the ended view cannot pass for its removal.
 			reached := -1
 			for range 30 {
