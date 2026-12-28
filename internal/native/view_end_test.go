@@ -78,7 +78,7 @@ func TestConn_Spawn_noopAfterClose(t *testing.T) {
 	a.conn.Close()
 	late := &page{} //nolint:exhaustruct_v5 // a page without a script
 	a.conn.Spawn(interpreter.New(late), joinOf("lv:late", "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}))
-	if next := a.sys.AttachView(new(listener)); next != 1 {
+	if next := a.sys.RegisterView(new(listener)); next != 1 {
 		t.Fatalf("the next view got the PID %v; want <1>, since the closed connection started none", next)
 	}
 	if late.joins() != 0 {

@@ -6,8 +6,8 @@ import (
 	"github.com/bilus/bennu/internal/actorsys"
 )
 
-// AttachView makes p the process of a new view and returns the view's PID.
-func (s *ActorSystem) AttachView(p actorsys.Process) actorsys.PID {
+// RegisterView registers p as the process of a new view and returns the view's PID.
+func (s *ActorSystem) RegisterView(p actorsys.Process) actorsys.PID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.lastPID++
@@ -15,11 +15,11 @@ func (s *ActorSystem) AttachView(p actorsys.Process) actorsys.PID {
 	return s.lastPID
 }
 
-// DetachView removes the view with its subscriptions, so no later message reaches it.
-func (s *ActorSystem) DetachView(view actorsys.PID) {
+// UnregisterView removes the view with its subscriptions, so no later message reaches it.
+func (s *ActorSystem) UnregisterView(view actorsys.PID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.detach(view)
+	s.unregister(view)
 }
 
 // Broadcast delivers the message to every subscriber of the topic and returns how many took it.
@@ -62,8 +62,8 @@ func (s *ActorSystem) Subscribe(topic actorsys.TopicAddress, sub actorsys.PID) e
 	return nil
 }
 
-// detach removes the process with its subscriptions; the caller holds s.mu.
-func (s *ActorSystem) detach(self actorsys.PID) {
+// unregister removes the process with its subscriptions; the caller holds s.mu.
+func (s *ActorSystem) unregister(self actorsys.PID) {
 	delete(s.processes, self)
 	for topic, subscribers := range s.topics {
 		delete(subscribers, self)

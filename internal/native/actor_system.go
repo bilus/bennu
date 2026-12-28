@@ -202,7 +202,7 @@ func (s *ActorSystem) run(p *actorProcess) {
 	started := false
 	defer func() {
 		s.mu.Lock()
-		s.detach(p.self)
+		s.unregister(p.self)
 		s.mu.Unlock()
 		if !started {
 			p.err = fmt.Errorf("native: start actor %s: %w", p, cmp.Or(p.err, errGoroutineEnded))
