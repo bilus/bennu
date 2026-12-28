@@ -19,7 +19,7 @@ func texts(params []typecheck.Param) string {
 	return strings.Join(parts, ", ")
 }
 
-func TestFindActorsAndTopicsReturnsTheMarkedStructsBesideAnUndefinedRef(t *testing.T) {
+func TestFindActorsAndTopics_actorsBesideUndefinedRef(t *testing.T) {
 	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/marked"))
 	actors, _, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	if err != nil {
@@ -49,7 +49,7 @@ func TestFindActorsAndTopicsReturnsTheMarkedStructsBesideAnUndefinedRef(t *testi
 	}
 }
 
-func TestFindActorsAndTopicsNamesTheRealFileAndFindsAHandlerOnAnAliasOfTheActor(t *testing.T) {
+func TestFindActorsAndTopics_handlerOnAlias(t *testing.T) {
 	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/aliased"))
 	actors, _, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	if err != nil {
@@ -63,7 +63,7 @@ func TestFindActorsAndTopicsNamesTheRealFileAndFindsAHandlerOnAnAliasOfTheActor(
 	}
 }
 
-func TestFindActorsAndTopicsRefusesAnEmbeddedActorWithoutAKnownType(t *testing.T) {
+func TestFindActorsAndTopics_errorOnUnknownActorType(t *testing.T) {
 	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/unresolved"))
 	_, _, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	const want = "bank/account.go:10:2: the embedded Actor of Account has no known type"
@@ -72,7 +72,7 @@ func TestFindActorsAndTopicsRefusesAnEmbeddedActorWithoutAKnownType(t *testing.T
 	}
 }
 
-func TestFindActorsAndTopicsReportsASyntaxError(t *testing.T) {
+func TestFindActorsAndTopics_errorOnSyntax(t *testing.T) {
 	files := gentest.LoadFixtureFiles(t, "testdata/marked")
 	files["bank/broken.go"] = "package bank\n\nfunc {\n"
 	dir := gentest.WriteModule(t, "typecheck.test", files)
@@ -83,7 +83,7 @@ func TestFindActorsAndTopicsReportsASyntaxError(t *testing.T) {
 	}
 }
 
-func TestFindActorsAndTopicsReturnsTheInterfacesThatEmbedTopic(t *testing.T) {
+func TestFindActorsAndTopics_topics(t *testing.T) {
 	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/news"))
 	_, topics, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	if err != nil {

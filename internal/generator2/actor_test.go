@@ -7,7 +7,7 @@ import (
 	"github.com/bilus/bennu/internal/generator2"
 )
 
-func TestTheProxiesOfTheTestActorAreCurrent(t *testing.T) {
+func TestActorSources_actortestProxiesCurrent(t *testing.T) {
 	sources, err := generator2.ActorSources("../actortest")
 	if err != nil {
 		t.Fatal(err)
@@ -23,7 +23,7 @@ func TestTheProxiesOfTheTestActorAreCurrent(t *testing.T) {
 	}
 }
 
-func TestATopicMethodWithAResultIsRefused(t *testing.T) {
+func TestActorSources_errorOnTopicMethodWithResult(t *testing.T) {
 	_, err := generator2.ActorSources("testdata/actors/resulttopic")
 	const want = "testdata/actors/resulttopic/events.go:10:2: topic method Total has a result"
 	if err == nil || err.Error() != want {

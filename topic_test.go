@@ -38,7 +38,7 @@ func renderNewsPage(_ bennu.Ctx, p *newsPage) (*tree.Tree, error) {
 	return tree.New([]string{"<p>label " + p.label + "</p>"}), nil
 }
 
-func TestABroadcastRunsTheMethodOnAJoinedPagesStateAndRendersThePage(t *testing.T) {
+func TestBroadcast_rendersSubscribedPage(t *testing.T) {
 	app := bennu.NewApp()
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/news", renderNewsPage, mountNewsPage))

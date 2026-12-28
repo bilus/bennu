@@ -11,7 +11,7 @@ import (
 	"github.com/bilus/bennu/internal/gentest"
 )
 
-func TestAnActorsHandlersAreItsExportedMethodsWithACtxFirst(t *testing.T) {
+func TestLoadActorsAndTopics_actorHandlers(t *testing.T) {
 	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/cart"))
 	actors, _, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	if err != nil {
@@ -41,7 +41,7 @@ func TestAnActorsHandlersAreItsExportedMethodsWithACtxFirst(t *testing.T) {
 	}
 }
 
-func TestLoadActorsAndTopicsRefusesWhatTheRuntimeRefuses(t *testing.T) {
+func TestLoadActorsAndTopics_errorOnInvalidHandler(t *testing.T) {
 	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/refused"))
 	_, _, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	want := strings.Join([]string{
@@ -55,7 +55,7 @@ func TestLoadActorsAndTopicsRefusesWhatTheRuntimeRefuses(t *testing.T) {
 	}
 }
 
-func TestATopicsHandlersAreItsExportedMethodsWithACtxFirst(t *testing.T) {
+func TestLoadActorsAndTopics_topicHandlers(t *testing.T) {
 	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/news"))
 	_, topics, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	if err != nil {
@@ -70,7 +70,7 @@ func TestATopicsHandlersAreItsExportedMethodsWithACtxFirst(t *testing.T) {
 	}
 }
 
-func TestLoadActorsAndTopicsRefusesATopicThatHasNoTopicType(t *testing.T) {
+func TestLoadActorsAndTopics_errorOnTopicWithoutType(t *testing.T) {
 	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/refusedtopic"))
 	_, _, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	want := strings.Join([]string{

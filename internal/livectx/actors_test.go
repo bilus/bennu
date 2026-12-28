@@ -25,7 +25,7 @@ func (*clock) Broadcast(actorsys.TopicAddress, actorsys.Message) (int, error) { 
 
 func (*clock) Subscribe(actorsys.TopicAddress, actorsys.PID) error { return nil }
 
-func TestACallWaitsFiveSecondsUnlessTheContextSetsAnotherTimeoutOrEndsEarlier(t *testing.T) {
+func TestCall_defaultTimeout(t *testing.T) {
 	t.Parallel()
 	soon, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()

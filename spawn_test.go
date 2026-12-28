@@ -8,7 +8,7 @@ import (
 	"github.com/bilus/bennu/internal/actortest"
 )
 
-func TestSpawnStartsAnActorThatHearsItsTopic(t *testing.T) {
+func TestSpawn_actorHearsTopic(t *testing.T) {
 	app := bennu.NewApp()
 	lv := app.Ctx(t.Context())
 	heard := make(chan int, 1)
@@ -24,7 +24,7 @@ func TestSpawnStartsAnActorThatHearsItsTopic(t *testing.T) {
 	}
 }
 
-func TestSpawnReturnsTheFactorysError(t *testing.T) {
+func TestSpawn_factoryError(t *testing.T) {
 	app := bennu.NewApp()
 	errNone := errors.New("no listener")
 	pid, err := bennu.Spawn(app.Ctx(t.Context()), func() (*actortest.Listener, error) { return nil, errNone })

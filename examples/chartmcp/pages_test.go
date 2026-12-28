@@ -23,7 +23,7 @@ func get(t *testing.T, server *httptest.Server, path string) (int, string) {
 	return resp.StatusCode, string(body)
 }
 
-func TestAShownChartsPageDrawsItsBars(t *testing.T) {
+func TestPages_show_pageDrawsBars(t *testing.T) {
 	p := newPages()
 	server := httptest.NewServer(p)
 	defer server.Close()
@@ -39,7 +39,7 @@ func TestAShownChartsPageDrawsItsBars(t *testing.T) {
 	}
 }
 
-func TestAnUnknownChartHasNoPage(t *testing.T) {
+func TestPages_mount_unknownChart(t *testing.T) {
 	p := newPages()
 	server := httptest.NewServer(p)
 	defer server.Close()

@@ -108,7 +108,7 @@ func (v *badgeView) Render(_ livectx.Ctx, state any) (*tree.Tree, error) {
 	return tree.New([]string{"<p>x</p>"}), nil
 }
 
-func TestAViewsActorIsBoundInInitAtTheJoinAndUnboundInTheDeadRender(t *testing.T) {
+func TestInterpreter_Handle_actorBoundAtJoinAlone(t *testing.T) {
 	var seen []actorsys.PID
 	v := &badgeView{lifetimePage: lifetimePage{}, seen: &seen}
 	u, _ := url.Parse("http://bennu.test/")

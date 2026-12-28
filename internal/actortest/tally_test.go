@@ -30,7 +30,7 @@ func (f fixture) spawnTally(t *testing.T, name string) actortest.TallyRef {
 	return actortest.TallyRef{PID: pid}
 }
 
-func TestARefCallReturnsTheHandlersResult(t *testing.T) {
+func TestTallyRef_Add_returnsResult(t *testing.T) {
 	f := startApp(t)
 	a, b := f.spawnTally(t, "a"), f.spawnTally(t, "b")
 	if _, err := a.Add(f.lv, 2); err != nil {
@@ -45,7 +45,7 @@ func TestARefCallReturnsTheHandlersResult(t *testing.T) {
 	}
 }
 
-func TestARefCallWithoutAResultIsQueued(t *testing.T) {
+func TestTallyRef_Reset_queued(t *testing.T) {
 	f := startApp(t)
 	ref := f.spawnTally(t, "a")
 	if _, err := ref.Add(f.lv, 4); err != nil {
@@ -68,7 +68,7 @@ func TestARefCallWithoutAResultIsQueued(t *testing.T) {
 	}
 }
 
-func TestARefOfAPIDWithoutAProcessReturnsErrNoProcess(t *testing.T) {
+func TestTallyRef_Total_errNoProcess(t *testing.T) {
 	f := startApp(t)
 	ref := actortest.TallyRef{PID: 99}
 	if _, err := ref.Total(f.lv); !errors.Is(err, bennu.ErrNoProcess) {

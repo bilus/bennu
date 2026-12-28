@@ -11,7 +11,7 @@ import (
 	"github.com/bilus/bennu/internal/gentest"
 )
 
-func TestAProgramReachesEachKindOfHandlerThroughTheEmittedRef(t *testing.T) {
+func TestProxies_refReachesEachHandlerKind(t *testing.T) {
 	dir := gentest.WriteModule(t, "emit.test", gentest.LoadFixtureFiles(t, "testdata/shop"))
 	actors, topics, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	if err != nil {

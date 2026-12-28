@@ -34,7 +34,7 @@ func exists(t *testing.T, dir, name string) bool {
 	return err == nil
 }
 
-func TestActorSourcesReturnsAProxyFilePerActorFileAndWritesNone(t *testing.T) {
+func TestActorSources_proxyPerActorFileNoWrites(t *testing.T) {
 	dir := writeModule(t, "testdata/actors/shop", nil)
 	before := gentest.LoadFixtureFiles(t, dir)
 	sources, err := generator2.ActorSources(dir)
@@ -53,7 +53,7 @@ func TestActorSourcesReturnsAProxyFilePerActorFileAndWritesNone(t *testing.T) {
 	}
 }
 
-func TestGenerateActorsWritesTheProxyFilesBesideTheirActors(t *testing.T) {
+func TestGenerateActors_writesProxiesBesideActors(t *testing.T) {
 	dir := writeModule(t, "testdata/actors/shop", nil)
 	sources, err := generator2.ActorSources("shop", generator2.WithCWD(dir))
 	if err != nil {
@@ -73,7 +73,7 @@ func TestGenerateActorsWritesTheProxyFilesBesideTheirActors(t *testing.T) {
 	}
 }
 
-func TestGenerateActorsRemovesAGeneratedProxyFileWithoutAnActor(t *testing.T) {
+func TestGenerateActors_removesOrphanedProxy(t *testing.T) {
 	dir := writeModule(t, "testdata/actors/shop", map[string]string{
 		"shop/order_proxy.go":          staleProxy,
 		"shop/reverse_proxy.go":        handWritten,
@@ -94,7 +94,7 @@ func TestGenerateActorsRemovesAGeneratedProxyFileWithoutAnActor(t *testing.T) {
 	}
 }
 
-func TestGenerateActorsChangesNoFileForARefusedHandler(t *testing.T) {
+func TestGenerateActors_noChangeOnRefusedHandler(t *testing.T) {
 	dir := writeModule(t, "testdata/actors/variadic", map[string]string{"shop/order_proxy.go": staleProxy})
 	before := gentest.LoadFixtureFiles(t, dir)
 	err := generator2.GenerateActors(".", generator2.WithCWD(dir))
@@ -107,7 +107,7 @@ func TestGenerateActorsChangesNoFileForARefusedHandler(t *testing.T) {
 	}
 }
 
-func TestGenerateActorsKeepsAHandWrittenFileAtAProxysPath(t *testing.T) {
+func TestGenerateActors_keepsHandWrittenFile(t *testing.T) {
 	dir := writeModule(t, "testdata/actors/shop", map[string]string{"shop/cart_proxy.go": handWritten, "shop/order_proxy.go": staleProxy})
 	before := gentest.LoadFixtureFiles(t, dir)
 	err := generator2.GenerateActors(".", generator2.WithCWD(dir))
@@ -120,7 +120,7 @@ func TestGenerateActorsKeepsAHandWrittenFileAtAProxysPath(t *testing.T) {
 	}
 }
 
-func TestGenerateActorsKeepsTheProxyOfAnActorFileRenamedInCaseAlone(t *testing.T) {
+func TestGenerateActors_keepsProxyAfterCaseRename(t *testing.T) {
 	dir := writeModule(t, "testdata/actors/shop", map[string]string{"shop/Cart_proxy.go": staleProxy})
 	if !exists(t, dir, "shop/cart_proxy.go") {
 		t.Skip("the file system keeps cart_proxy.go and Cart_proxy.go apart")
@@ -134,7 +134,7 @@ func TestGenerateActorsKeepsTheProxyOfAnActorFileRenamedInCaseAlone(t *testing.T
 	}
 }
 
-func TestGenerateActorsWritesTheProxiesOfAModuleInsideTheDirectory(t *testing.T) {
+func TestGenerateActors_nestedModule(t *testing.T) {
 	dir := writeModule(t, "testdata/actors/shop", map[string]string{"inner/old/order_proxy.go": staleProxy})
 	for from, to := range map[string]string{"go.mod": "inner/go.mod", "go.sum": "inner/go.sum", "shop/audit/log.go": "inner/audit/log.go"} {
 		text, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(from))) //nolint:gosec // The path is in the test's module.
