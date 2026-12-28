@@ -45,6 +45,19 @@ func TestACallToAViewThatCrashesReturnsWhileAMonitorsMailboxIsFull(t *testing.T)
 	}
 }
 
+func TestSpawnAfterCloseStartsNoView(t *testing.T) {
+	a := newArena(t)
+	a.conn.Close()
+	late := &page{} //nolint:exhaustruct_v5 // a page without a script
+	a.conn.Spawn(interpreter.New(late), joinOf("lv:late", "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}))
+	if next := a.sys.AttachView(new(listener)); next != 1 {
+		t.Fatalf("the next view got the PID %v; want <1>, since the closed connection started none", next)
+	}
+	if late.joins() != 0 {
+		t.Fatal("the closed connection mounted a view")
+	}
+}
+
 func TestACallToAViewThatCrashesReturnsWhileTheOutboxIsFull(t *testing.T) {
 	sys := native.NewActorSystem()
 	conn := native.NewConn(sys, keepReply) // nobody reads its replies

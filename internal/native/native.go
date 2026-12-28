@@ -52,6 +52,7 @@ type Conn[T any] struct {
 
 	mu     sync.Mutex
 	topics map[string]*topicWorker
+	closed bool //exhaustruct:optional // set by Close; Spawn then starts nothing
 }
 
 // Replies returns the shared channel of process replies after encoding.
@@ -59,14 +60,18 @@ func (c *Conn[T]) Replies() <-chan T { return c.replies }
 
 // Spawn starts an interpreter for the join's topic and delivers join as its
 // first message. The monitor topics receive a Down event when the process ends.
+// After Close it starts nothing.
 func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessage, monitors ...string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return
+	}
 	w := c.startTopic(interp, join, monitors)
 	join.Event.Self = w.self
-	c.mu.Lock()
 	// rejoin replaces the crashed or stale process
 	c.deleteTopic(join.Topic)
 	c.topics[join.Topic] = w
-	c.mu.Unlock()
 	w.mbox <- join.Any()
 }
 
@@ -92,6 +97,7 @@ func (c *Conn[T]) CloseSession(topic string) {
 func (c *Conn[T]) Close() {
 	c.closing.Do(func() {
 		c.mu.Lock()
+		c.closed = true
 		for t := range c.topics {
 			c.deleteTopic(t)
 		}
