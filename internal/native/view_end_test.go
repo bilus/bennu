@@ -45,6 +45,33 @@ func TestACallToAViewThatCrashesReturnsWhileAMonitorsMailboxIsFull(t *testing.T)
 	}
 }
 
+func TestACallersDeadlineEndsACallToABusyViewWithRoomInItsMailboxAndWithout(t *testing.T) {
+	a := newArena(t)
+	busy := newBoard()
+	busy.hold = make(chan struct{})
+	defer close(busy.hold)
+	a.open(t, "lv:busy", busy)
+	a.conn.Deliver(eventOf("lv:busy"))
+	<-busy.entered // the view reads no further message
+	call := func() error {
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+		_, err := a.sys.Call(ctx, busy.PID(), actorsys.Message{Name: "Added", Args: []any{0}})
+		return err //nolint:wrapcheck // the test compares the system's own error
+	}
+
+	if err := call(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a call that waits for the busy view's reply returned %v; want the deadline's error", err)
+	}
+	var full error
+	for full == nil {
+		full = a.sys.Send(context.Background(), busy.PID(), actorsys.Message{Name: "Added", Args: []any{0}})
+	}
+	if err := call(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a call that waits for room in the busy view's mailbox returned %v; want the deadline's error", err)
+	}
+}
+
 func TestSpawnAfterCloseStartsNoView(t *testing.T) {
 	a := newArena(t)
 	a.conn.Close()
