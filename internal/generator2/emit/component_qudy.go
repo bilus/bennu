@@ -194,9 +194,9 @@ func (w *codeEmitter) emitDispatchTable(table dispatchTable) {
 	//`// DispatchTable maps the events of ~{table.receiver.Type()} to the calls of its methods.
 	//`func (~{table.receiver.String()}) DispatchTable() livegen.DispatchTable {
 	//`	return livegen.DispatchTable{
-	for _, method := range table.methods {
-		//`		~"method: func(~{table.ctx.String()}, _ livegen.Event) error {
-		//`			~state.~method(~ctx)
+	for _, m := range table.methods {
+		//`		~"{m.Method()}: func(~{table.ctx.String()}, _ livegen.Event) error {
+		//`			~state.~{m.Method()}(~ctx)
 		//`			return nil
 		//`		},
 	}
