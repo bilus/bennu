@@ -34,10 +34,10 @@ func (p *deskPage) Renamed(_ bennu.Ctx, label string) { p.label = label }
 
 var errNoLabel = errors.New("no label")
 
-// Rename sets the label and returns the one before; it refuses an empty label.
+// Rename sets the label and returns the one before; it refuses an empty label and returns the kept one.
 func (p *deskPage) Rename(_ bennu.Ctx, label string) (string, error) {
 	if label == "" {
-		return "", errNoLabel
+		return p.label, errNoLabel
 	}
 	before := p.label
 	p.label = label
@@ -94,8 +94,8 @@ func TestACallToAViewsPIDReturnsTheHandlersResultAndRendersTheView(t *testing.T)
 	if _, update, err := conn.ReadMessage(); err != nil || !strings.Contains(string(update), "label new") {
 		t.Fatalf("the view's update, read with %v, lacks the new label:\n%s", err, update)
 	}
-	if _, err := livegen.Call[string](lv, page, "Rename", ""); !errors.Is(err, errNoLabel) {
-		t.Fatalf("Rename without a label = %v; want the handler's error", err)
+	if kept, err := livegen.Call[string](lv, page, "Rename", ""); kept != "new" || !errors.Is(err, errNoLabel) {
+		t.Fatalf("Rename without a label = %q, %v; want the kept label new beside the handler's error", kept, err)
 	}
 	if before, err := livegen.Call[string](lv, page, "Rename", "last"); before != "new" || err != nil {
 		t.Fatalf("Rename after a refused one = %q, %v; want new, since the view goes on", before, err)

@@ -71,7 +71,7 @@ func (s *ActorSystem) Call(ctx context.Context, to actorsys.PID, m actorsys.Mess
 	}
 	v, err := running.Call(ctx, m)
 	if err != nil {
-		return nil, fmt.Errorf("native: call %s on %s: %w", m.Name, running, err)
+		return v, fmt.Errorf("native: call %s on %s: %w", m.Name, running, err)
 	}
 	return v, nil
 }
