@@ -16,6 +16,8 @@ type listener struct {
 	full  bool
 	calls []string
 	self  actorsys.PID //exhaustruct:optional
+	// onDeliver, when set, runs inside each Deliver.
+	onDeliver func() //exhaustruct:optional
 }
 
 func (l *listener) String() string { return l.self.String() }
@@ -30,6 +32,9 @@ func (l *listener) Send(_ context.Context, m actorsys.Message) error {
 func (l *listener) Deliver(m actorsys.Message) bool {
 	if l.full {
 		return false
+	}
+	if l.onDeliver != nil {
+		l.onDeliver()
 	}
 	l.calls = append(l.calls, fmt.Sprint(m.Name, m.Args))
 	return true
@@ -64,8 +69,14 @@ func subscribe(t *testing.T, s *native.ActorSystem, topic actorsys.TopicAddress,
 func TestActorSystem_Broadcast_countsSubscribersOfTopic(t *testing.T) {
 	s := native.NewActorSystem()
 	first, second, elsewhere := new(listener), new(listener), new(listener)
-	subscribe(t, s, added, first, second)
+	views := subscribe(t, s, added, first, second)
 	subscribe(t, s, other, elsewhere)
+	// NOTE: A subscriber calls the system while it takes a message, as a view does that ends then.
+	first.onDeliver = func() {
+		if err := s.Subscribe(added, views[0]); err != nil {
+			t.Errorf("a subscribe during the delivery: %v", err)
+		}
+	}
 	reached, err := s.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}})
 	if err != nil || reached != 2 {
 		t.Fatalf("Broadcast = %d, %v; want 2", reached, err)
