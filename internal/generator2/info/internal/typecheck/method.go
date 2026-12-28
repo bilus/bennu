@@ -53,6 +53,13 @@ func (m MethodValue) Name() string {
 	return m.method.Name()
 }
 
+// IsVariadic reports whether the method's last parameter is variadic.
+//
+//	func (c *Counter) Add(lv bennu.Ctx, ns ...int)    true
+func (m MethodValue) IsVariadic() bool {
+	return m.method != nil && m.method.Signature().Variadic()
+}
+
 // IsParam reports whether the receiver is the parameter of that name.
 //
 //	c, (c), (*c)    true for c

@@ -162,6 +162,35 @@ func TestDefinitions_LookupExpression_Method(t *testing.T) {
 	}
 }
 
+func TestMethodValue_IsVariadic(t *testing.T) {
+	const state = "type Counter struct{ Count int }\n\nfunc (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }\n\nfunc (c *Counter) Add(lv bennu.Ctx, ns ...int) { c.Count += len(ns) }\n"
+	cases := []struct {
+		name       string
+		handler    string
+		isVariadic bool
+	}{
+		{name: "a method with the Ctx alone", handler: "c.Inc", isVariadic: false},
+		{name: "a method with a variadic parameter", handler: "c.Add", isVariadic: true},
+		{name: "a call of a method with a variadic parameter", handler: "c.Add(lv)", isVariadic: true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			defs, _, attr := handlerPage(t, state, c.handler)
+			checked := lookupExpression(t, defs, attr)
+			method := checked.MethodValue
+			if checked.MethodCall != nil {
+				method = &checked.MethodCall.Method
+			}
+			if method == nil {
+				t.Fatalf("%s is no method", c.handler)
+			}
+			if got := method.IsVariadic(); got != c.isVariadic {
+				t.Errorf("got variadic %t, want %t", got, c.isVariadic)
+			}
+		})
+	}
+}
+
 func TestDefinitions_LookupExpression_MethodCallPlaces(t *testing.T) {
 	const state = "type Counter struct{ Count int }\n\nfunc (c *Counter) Add(lv bennu.Ctx, n int) { c.Count += n }\n"
 	defs, _, attr := handlerPage(t, state, "/* c */ c.Add(lv, c.Count + 5)")

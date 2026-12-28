@@ -117,6 +117,8 @@ func handlerError(method *typecheck.MethodValue, call *typecheck.MethodCall, t T
 		return generr.NewSyntaxError(e.Range.From, "handlers on fields of the state are not supported")
 	case !method.Receiver.IsParam(state.Name()):
 		return generr.NewSyntaxError(e.Range.From, "%s must have the state %s as its receiver", name, state.Name())
+	case method.IsVariadic():
+		return generr.NewSyntaxError(e.Range.From, "%s has a variadic parameter", name)
 	case call != nil && (len(call.Args) == 0 || !call.Args[0].IsParam(ctx.Name())):
 		return generr.NewSyntaxError(e.Range.From, "the first argument of %s must be %s", name, ctx.Name())
 	case call != nil && len(call.Args) > 1:
