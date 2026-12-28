@@ -6,6 +6,7 @@ package native
 
 import (
 	"context"
+	"errors"
 	"log"
 	"sync"
 
@@ -263,6 +264,19 @@ func (w *topicWorker) end() { w.ending.Do(func() { close(w.ended) }) }
 // serverEvent wraps a payload for this worker with the sender's topic.
 func (w *topicWorker) serverEvent(from string, payload any) message.AnyMessage {
 	return message.NewMessage(w.topic, w.joinRef, "", event.NewServerEvent(from, payload))
+}
+
+var errViewTookNone = errors.New("the view took no message, since its mailbox is full or it has ended")
+
+// String returns the view's PID, for errors and the log.
+func (w *topicWorker) String() string { return w.self.String() }
+
+// Send queues the message as Deliver does and returns an error for a view that took none.
+func (w *topicWorker) Send(_ context.Context, m actorsys.Message) error {
+	if !w.Deliver(m) {
+		return errViewTookNone
+	}
+	return nil
 }
 
 // Deliver queues a topic's message as a server event and reports whether the mailbox took it.

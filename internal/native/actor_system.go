@@ -3,6 +3,7 @@ package native //nolint:revive // native.go holds the package comment
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/url"
@@ -39,7 +40,7 @@ func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 	s.mu.Lock()
 	s.lastPID++
 	self := s.lastPID
-	p := &process{
+	p := &actorProcess{
 		spec:  spec,
 		self:  self,
 		ready: make(chan struct{}),
@@ -70,10 +71,7 @@ func (s *ActorSystem) Call(ctx context.Context, to actorsys.PID, m actorsys.Mess
 	}
 	v, err := running.Call(ctx, m)
 	if err != nil {
-		if p, ok := running.(*process); ok {
-			return nil, fmt.Errorf("native: call %s on %s: %w", m.Name, p, err)
-		}
-		return nil, fmt.Errorf("native: call %s on %v: %w", m.Name, to, err)
+		return nil, fmt.Errorf("native: call %s on %s: %w", m.Name, running, err)
 	}
 	return v, nil
 }
@@ -89,34 +87,19 @@ func (s *ActorSystem) Send(ctx context.Context, to actorsys.PID, m actorsys.Mess
 	if !ok {
 		return fmt.Errorf("native: send %s to %v: %w", m.Name, to, actorsys.ErrNoProcess)
 	}
-	p, ok := running.(*process)
-	if !ok {
-		if !running.Deliver(m) {
-			return fmt.Errorf("native: send %s to %v: the view took no message, since its mailbox is full or it has ended", m.Name, to)
-		}
-		return nil
+	if err := running.Send(ctx, m); err != nil {
+		return fmt.Errorf("native: send %s to %s: %w", m.Name, running, err)
 	}
-	// NOTE: No wait for the start: the handler runs after Init, and a failed start drops the message.
-	mode, err := p.mode(m.Name)
-	if err != nil {
-		return fmt.Errorf("native: send %s to %s: %w", m.Name, p, err)
-	}
-	if mode != actor.DispatchSend {
-		return fmt.Errorf("native: send %s to %s: the handler returns a result, so its caller must use Call", m.Name, p)
-	}
-	select {
-	case p.inbox <- m:
-		return nil
-	case <-ctx.Done():
-		return fmt.Errorf("native: send %s to %s: %w", m.Name, p, ctx.Err())
-	}
+	return nil
 }
+
+var errNeedsCall = errors.New("the handler returns a result, so its caller must use Call")
 
 // inboxSize bounds the waiting calls of one actor; callers of a full actor wait for room.
 const inboxSize = 64
 
-// process is one actor: its handlers run in turn on the goroutine that reads inbox.
-type process struct {
+// actorProcess is one actor: its handlers run in turn on the goroutine that reads inbox.
+type actorProcess struct {
 	spec  actor.Spec
 	self  actorsys.PID
 	ready chan struct{} // closed when the factory and Init have ended
@@ -125,11 +108,11 @@ type process struct {
 }
 
 // String returns the spec's name and the PID, for errors and the log.
-func (p *process) String() string { return fmt.Sprintf("%s %v", p.spec.Name(), p.self) }
+func (p *actorProcess) String() string { return fmt.Sprintf("%s %v", p.spec.Name(), p.self) }
 
 // Call waits for the actor's start, queues the named handler and returns its reply.
 // It returns ErrNoProcess for an actor whose start failed.
-func (p *process) Call(ctx context.Context, m actorsys.Message) (any, error) {
+func (p *actorProcess) Call(ctx context.Context, m actorsys.Message) (any, error) {
 	if _, err := p.handler(ctx, m.Name); err != nil {
 		return nil, err
 	}
@@ -147,8 +130,26 @@ func (p *process) Call(ctx context.Context, m actorsys.Message) (any, error) {
 	}
 }
 
+// Send queues the named handler without waiting for the actor's start, and waits for room until ctx ends.
+// NOTE: The handler runs after Init, and a failed start drops the message.
+func (p *actorProcess) Send(ctx context.Context, m actorsys.Message) error {
+	mode, err := p.mode(m.Name)
+	if err != nil {
+		return err
+	}
+	if mode != actor.DispatchSend {
+		return errNeedsCall
+	}
+	select {
+	case p.inbox <- m:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err() //nolint:wrapcheck // the actor system names the send
+	}
+}
+
 // handler waits for the actor's start until ctx ends and returns how a caller reaches the named handler.
-func (p *process) handler(ctx context.Context, method string) (actor.DispatchMode, error) {
+func (p *actorProcess) handler(ctx context.Context, method string) (actor.DispatchMode, error) {
 	select {
 	case <-p.ready:
 	case <-ctx.Done():
@@ -161,7 +162,7 @@ func (p *process) handler(ctx context.Context, method string) (actor.DispatchMod
 }
 
 // mode returns how a caller reaches the named handler, without waiting for the actor's start.
-func (p *process) mode(method string) (actor.DispatchMode, error) {
+func (p *actorProcess) mode(method string) (actor.DispatchMode, error) {
 	mode := p.spec.DispatchMode(method)
 	if mode == actor.DispatchNone {
 		return actor.DispatchNone, fmt.Errorf("actor spec %s has no handler %s", p.spec.Name(), method)
@@ -170,7 +171,7 @@ func (p *process) mode(method string) (actor.DispatchMode, error) {
 }
 
 // Deliver queues a topic's message as a send; a full inbox refuses it.
-func (p *process) Deliver(m actorsys.Message) bool {
+func (p *actorProcess) Deliver(m actorsys.Message) bool {
 	select {
 	case p.inbox <- m:
 		return true
@@ -181,7 +182,7 @@ func (p *process) Deliver(m actorsys.Message) bool {
 
 // run starts the actor by its spec and then runs its handlers in turn, on the actor's own goroutine.
 // After a failed start it removes p with its subscriptions.
-func (s *ActorSystem) run(p *process) {
+func (s *ActorSystem) run(p *actorProcess) {
 	root := new(url.URL)
 	root.Path = "/"
 	lv := livectx.WithActors(livectx.New(context.Background(), "", root, nil, false), s)
