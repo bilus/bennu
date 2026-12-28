@@ -1,0 +1,163 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+	body { margin: 0; font: 14px system-ui, sans-serif; }
+	#root { padding: 8px; }
+	#preview { width: 100%; height: auto; display: block; }
+	body.fullscreen #preview { display: none; }
+	.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+	#live { height: 360px; margin-top: 8px; border: 1px solid #ddd; }
+	#live:empty { display: none; }
+	body.fullscreen #live { height: calc(100vh - 200px); }
+	/* the chart page sizes itself to the window; inside the view it fills #live */
+	#live .page { height: 100%; }
+	#log { margin-top: 8px; max-height: 150px; overflow: auto; color: #666; font-size: 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="root">
+	<img id="preview" alt="chart preview">
+	<div class="buttons">
+		<button id="full" disabled>Full screen</button>
+		<button id="open" disabled>Open in the browser</button>
+	</div>
+	<div id="live"></div>
+	<div id="log"></div>
+</div>
+<script type="module">
+import { App } from "https://unpkg.com/@modelcontextprotocol/ext-apps@1.7.5/dist/src/app-with-deps.js";
+
+const app = new App({ name: "chartmcp view", version: "0.1.0" }, { availableDisplayModes: ["inline", "fullscreen"] });
+let chartURL = ""; // the live page of the shown chart
+let lastWindow = "";
+let liveSocket = null;
+let liveFor = ""; // the page URL of the running live chart, or "" when none runs
+
+// The log keeps every reading, so inline and full-screen sizes stay visible together.
+function report(event) {
+	const ctx = app.getHostContext();
+	const host = ctx ? `mode ${ctx.displayMode}, container ${JSON.stringify(ctx.containerDimensions)}` : "no host context";
+	lastWindow = `${innerWidth}x${innerHeight}`;
+	const log = document.getElementById("log");
+	log.textContent += `${event} | ${host} | window ${lastWindow}\n`;
+	log.scrollTop = log.scrollHeight;
+}
+
+function dataURL(svg) {
+	const bytes = new TextEncoder().encode(svg);
+	return "data:image/svg+xml;base64," + btoa(String.fromCharCode(...bytes));
+}
+
+// Handlers go in before connect(): Claude calls none of them earlier.
+app.ontoolresult = (result) => {
+	const out = result.structuredContent;
+	if (!out) {
+		report("the tool result has no structuredContent");
+		return;
+	}
+	document.getElementById("preview").src = dataURL(out.svg);
+	chartURL = out.url;
+	for (const id of ["full", "open"]) {
+		document.getElementById(id).disabled = false;
+	}
+	report(`chart ${out.id}`);
+	applyMode();
+};
+
+// applyMode shows the SVG preview inline and the live chart in full screen,
+// so a chart in the conversation holds no socket until someone opens it.
+async function applyMode() {
+	const full = app.getHostContext()?.displayMode === "fullscreen";
+	document.body.classList.toggle("fullscreen", full);
+	const url = chartURL;
+	if (full && url && liveFor !== url) {
+		liveFor = url;
+		try {
+			await showLive(url);
+		} catch (err) {
+			liveFor = "";
+			report(`live view failed: ${err.message}`);
+		}
+	} else if (!full && liveFor) {
+		stopLive();
+	}
+}
+
+app.onhostcontextchanged = () => {
+	report("host context changed");
+	applyMode();
+};
+
+document.getElementById("full").onclick = async () => {
+	const mode = app.getHostContext()?.displayMode === "fullscreen" ? "inline" : "fullscreen";
+	try {
+		const result = await app.requestDisplayMode({ mode });
+		report(`asked for ${mode}, got ${result.mode}`);
+		applyMode();
+	} catch (err) {
+		report(`display mode failed: ${err.message}`);
+	}
+};
+document.getElementById("open").onclick = async () => {
+	try {
+		const result = await app.openLink({ url: chartURL });
+		report(result.isError ? `refused ${chartURL}` : `opened ${chartURL}`);
+	} catch (err) {
+		report(`open link failed for ${chartURL}: ${err.message}`);
+	}
+};
+
+// showLive runs the bennu chart page inside the view: the dead render's
+// container, bennu's client scripts and a socket straight to the page server.
+async function showLive(pageURL) {
+	const origin = new URL(pageURL).origin;
+	const html = await (await fetch(pageURL)).text();
+	const container = new DOMParser().parseFromString(html, "text/html").querySelector("[data-phx-main]");
+	if (!container) {
+		report("live view: the page has no live container");
+		return;
+	}
+	document.getElementById("live").replaceChildren(document.importNode(container, true));
+	await loadScript(origin + "/assets/phoenix.min.js", () => window.Phoenix);
+	await loadScript(origin + "/assets/phoenix_live_view.min.js", () => window.LiveView);
+	liveSocket = new LiveView.LiveSocket(origin.replace("http:", "ws:") + "/live", Phoenix.Socket, { params: {} });
+	// bennu checks the join's URL against the one in its token, which is the
+	// chart page's URL, not the sandbox page's.
+	liveSocket.getHref = () => pageURL;
+	liveSocket.connect();
+	report(`live view: connecting to ${origin}`);
+}
+
+// stopLive ends the chart's server process and drops its markup; the next
+// full screen starts a fresh LiveSocket and a fresh process.
+function stopLive() {
+	liveSocket?.destroyAllViews();
+	liveSocket?.disconnect();
+	liveSocket = null;
+	document.getElementById("live").replaceChildren();
+	liveFor = "";
+	report("live view stopped");
+}
+
+function loadScript(url, loaded) {
+	if (loaded()) return Promise.resolve();
+	return new Promise((resolve, reject) => {
+		const s = document.createElement("script");
+		s.src = url;
+		s.onload = resolve;
+		s.onerror = () => reject(new Error(`cannot load ${url}`));
+		document.head.append(s);
+	});
+}
+addEventListener("resize", () => {
+	if (`${innerWidth}x${innerHeight}` !== lastWindow) report("resized");
+});
+
+await app.connect();
+report("connected");
+applyMode();
+</script>
+</body>
+</html>

@@ -39,7 +39,7 @@ func newPages() *pages {
 	mux.Handle(p.app.Handler("/charts/{id}", chartPageTree, p.mount))
 	mux.Handle(p.app.Assets())
 	mux.Handle(p.app.Socket())
-	p.Handler = mux
+	p.Handler = admitSandbox(mux)
 	return p
 }
 
