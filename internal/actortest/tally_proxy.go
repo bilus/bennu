@@ -13,26 +13,26 @@ type TallyRef struct {
 }
 
 // Add runs the handler Add and returns its reply.
-func (ref TallyRef) Add(lv bennu.Ctx, n int) (int, error) {
-	return livegen.Call[int](lv, ref.PID, "Add", n)
+func (ref_qd1 TallyRef) Add(lv_qd2 bennu.Ctx, n_qd3 int) (int, error) {
+	return livegen.Call[int](lv_qd2, ref_qd1.PID, "Add", n_qd3)
 }
 
 // Total runs the handler Total and returns its reply.
-func (ref TallyRef) Total(lv bennu.Ctx) (int, error) {
-	return livegen.Call[int](lv, ref.PID, "Total")
+func (ref_qd1 TallyRef) Total(lv_qd2 bennu.Ctx) (int, error) {
+	return livegen.Call[int](lv_qd2, ref_qd1.PID, "Total")
 }
 
 // Reset queues the handler Reset and returns before it runs.
-func (ref TallyRef) Reset(lv bennu.Ctx) error {
-	return livegen.Send(lv, ref.PID, "Reset")
+func (ref_qd1 TallyRef) Reset(lv_qd2 bennu.Ctx) error {
+	return livegen.Send(lv_qd2, ref_qd1.PID, "Reset")
 }
 
 // Pause queues the handler Pause and returns before it runs.
-func (ref TallyRef) Pause(lv bennu.Ctx) error {
-	return livegen.Send(lv, ref.PID, "Pause")
+func (ref_qd1 TallyRef) Pause(lv_qd2 bennu.Ctx) error {
+	return livegen.Send(lv_qd2, ref_qd1.PID, "Pause")
 }
 
 // Announce runs the handler Announce and returns its reply.
-func (ref TallyRef) Announce(lv bennu.Ctx) (int, error) {
-	return livegen.Call[int](lv, ref.PID, "Announce")
+func (ref_qd1 TallyRef) Announce(lv_qd2 bennu.Ctx) (int, error) {
+	return livegen.Call[int](lv_qd2, ref_qd1.PID, "Announce")
 }

@@ -13,11 +13,11 @@ type AuditorRef struct {
 }
 
 // Added queues the handler Added and returns before it runs.
-func (ref AuditorRef) Added(lv bennu.Ctx, total int) error {
-	return livegen.Send(lv, ref.PID, "Added", total)
+func (ref_qd1 AuditorRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
+	return livegen.Send(lv_qd2, ref_qd1.PID, "Added", total_qd3)
 }
 
 // Seen runs the handler Seen and returns its reply.
-func (ref AuditorRef) Seen(lv bennu.Ctx) ([]int, error) {
-	return livegen.Call[[]int](lv, ref.PID, "Seen")
+func (ref_qd1 AuditorRef) Seen(lv_qd2 bennu.Ctx) ([]int, error) {
+	return livegen.Call[[]int](lv_qd2, ref_qd1.PID, "Seen")
 }

@@ -13,13 +13,13 @@ type ChartActorRef struct {
 }
 
 // Get runs the handler Get and returns its reply.
-func (ref ChartActorRef) Get(lv bennu.Ctx) (Chart, error) {
-	return livegen.Call[Chart](lv, ref.PID, "Get")
+func (ref_qd1 ChartActorRef) Get(lv_qd2 bennu.Ctx) (Chart, error) {
+	return livegen.Call[Chart](lv_qd2, ref_qd1.PID, "Get")
 }
 
 // AddBar runs the handler AddBar and returns its reply.
-func (ref ChartActorRef) AddBar(lv bennu.Ctx, value int) (Chart, error) {
-	return livegen.Call[Chart](lv, ref.PID, "AddBar", value)
+func (ref_qd1 ChartActorRef) AddBar(lv_qd2 bennu.Ctx, value_qd3 int) (Chart, error) {
+	return livegen.Call[Chart](lv_qd2, ref_qd1.PID, "AddBar", value_qd3)
 }
 
 // ChartEventsTopic addresses the ChartEvents topic at Name.
@@ -28,14 +28,14 @@ type ChartEventsTopic struct {
 }
 
 // Subscribe queues the topic's later calls for state, which embeds bennu.Actor.
-func (topic ChartEventsTopic) Subscribe(lv bennu.Ctx, state interface {
+func (topic_qd1 ChartEventsTopic) Subscribe(lv_qd2 bennu.Ctx, state_qd3 interface {
 	ChartEvents
 	livegen.HasActor
 }) error {
-	return livegen.Subscribe[ChartEvents](lv, topic.Name, state)
+	return livegen.Subscribe[ChartEvents](lv_qd2, topic_qd1.Name, state_qd3)
 }
 
 // Changed queues the method Changed for each subscriber and returns how many took it.
-func (topic ChartEventsTopic) Changed(lv bennu.Ctx, c Chart) (int, error) {
-	return livegen.Broadcast[ChartEvents](lv, topic.Name, "Changed", c)
+func (topic_qd1 ChartEventsTopic) Changed(lv_qd2 bennu.Ctx, c_qd3 Chart) (int, error) {
+	return livegen.Broadcast[ChartEvents](lv_qd2, topic_qd1.Name, "Changed", c_qd3)
 }

@@ -35,3 +35,10 @@ func (c *Cart) Tag(lv bennu.Ctx, ref string) (string, error) { return "tag " + r
 func (c *Cart) Wait(lv bennu.Ctx, err string, time int) (time.Duration, error) { return 0, nil }
 
 func (c *Cart) Audit(bennu.Ctx) status.Err { return nil }
+
+// Item is a type that a parameter of Read shares its name with.
+type Item int
+
+func (c *Cart) Read(lv bennu.Ctx, Item int) (Item, error) { return 0, nil }
+
+func (c *Cart) Mark(lv bennu.Ctx, any string) error { return nil }

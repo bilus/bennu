@@ -45,7 +45,7 @@ func TestActorSourcesReturnsAProxyFilePerActorFileAndWritesNone(t *testing.T) {
 	if names := slices.Sorted(maps.Keys(sources)); !slices.Equal(names, want) {
 		t.Fatalf("ActorSources returned %v; want %v", names, want)
 	}
-	if text := sources["shop/cart_proxy.go"]; !strings.Contains(text, "func (ref CartRef) Add(lv bennu.Ctx, n int) (int, error)") {
+	if text := sources["shop/cart_proxy.go"]; !strings.Contains(text, "func (ref_qd1 CartRef) Add(lv_qd2 bennu.Ctx, n_qd3 int) (int, error)") {
 		t.Fatalf("shop/cart_proxy.go has no Add method of CartRef:\n%s", text)
 	}
 	if !maps.Equal(gentest.LoadFixtureFiles(t, dir), before) {
