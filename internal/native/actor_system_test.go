@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -51,6 +52,9 @@ func (b *bank) open(name string) func() (*account, error) {
 		if name == "panic" {
 			panic("the factory panicked")
 		}
+		if name == "goexit" {
+			runtime.Goexit()
+		}
 		return &account{Actor: actor.Actor{}, bank: b, name: name, balance: 0}, nil
 	}
 }
@@ -76,6 +80,12 @@ func (a *account) Withdraw(_ livectx.Ctx, n int) error {
 
 // Audit returns the balance beside an error.
 func (a *account) Audit(livectx.Ctx) (int, error) { return a.balance, errOverdrawn }
+
+// Quit ends the actor's goroutine.
+func (*account) Quit(livectx.Ctx) error {
+	runtime.Goexit()
+	return nil
+}
 
 func (a *account) Wait(livectx.Ctx) error {
 	a.bank.waiting <- struct{}{}
@@ -230,6 +240,35 @@ func TestAFailedSpawnLeavesNoProcessAndTheNextSpawnStartsANewActor(t *testing.T)
 	a1 := opened(t, sys, b, "a1")
 	if got, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{1}}); got != 1 || err != nil {
 		t.Fatalf("Deposit on the next spawn = %v, %v; want 1 from a new actor", got, err)
+	}
+}
+
+func TestAnActorWhoseGoroutineEndsLeavesNoProcessAndNoWaitingCaller(t *testing.T) {
+	sys, b := start(t)
+	spawned := make(chan error, 1)
+	go func() {
+		_, err := b.spawn(sys, "goexit")
+		spawned <- err
+	}()
+	want := "native: start actor " + accounts + " <1>: the actor's goroutine ended"
+	select {
+	case err := <-spawned:
+		if err == nil || err.Error() != want {
+			t.Fatalf("Spawn of a factory that ends its goroutine = %v; want %q", err, want)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Spawn of a factory that ends its goroutine did not return")
+	}
+
+	a2 := opened(t, sys, b, "a2")
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if _, err := sys.Call(ctx, a2, actorsys.Message{Name: "Quit", Args: nil}); !errors.Is(err, actorsys.ErrNoProcess) {
+		t.Fatalf("the call that ended the actor's goroutine = %v; want ErrNoProcess", err)
+	}
+	want = "native: send Bump to <2>: " + actorsys.ErrNoProcess.Error()
+	if err := sys.Send(ctx, a2, actorsys.Message{Name: "Bump", Args: nil}); err == nil || err.Error() != want {
+		t.Fatalf("a send to the ended actor = %v; want %q, since the system removed the actor", err, want)
 	}
 }
 

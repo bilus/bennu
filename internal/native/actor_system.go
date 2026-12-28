@@ -44,6 +44,7 @@ func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 		spec:  spec,
 		self:  self,
 		ready: make(chan struct{}),
+		ended: make(chan struct{}),
 		inbox: make(chan actorsys.Message, inboxSize),
 	}
 	s.processes[self] = p
@@ -93,7 +94,10 @@ func (s *ActorSystem) Send(ctx context.Context, to actorsys.PID, m actorsys.Mess
 	return nil
 }
 
-var errNeedsCall = errors.New("the handler returns a result, so its caller must use Call")
+var (
+	errNeedsCall      = errors.New("the handler returns a result, so its caller must use Call")
+	errGoroutineEnded = errors.New("the actor's goroutine ended")
+)
 
 // inboxSize bounds the waiting calls of one actor; callers of a full actor wait for room.
 const inboxSize = 64
@@ -104,6 +108,7 @@ type actorProcess struct {
 	self  actorsys.PID
 	ready chan struct{} // closed when the factory and Init have ended
 	err   error         //exhaustruct:optional the failure of the start; set before ready closes
+	ended chan struct{} // closed when the actor's goroutine has ended
 	inbox chan actorsys.Message
 }
 
@@ -119,12 +124,16 @@ func (p *actorProcess) Call(ctx context.Context, m actorsys.Message) (any, error
 	call := m.ExpectReply()
 	select {
 	case p.inbox <- call:
+	case <-p.ended:
+		return nil, actorsys.ErrNoProcess
 	case <-ctx.Done():
 		return nil, ctx.Err() //nolint:wrapcheck // the actor system names the call
 	}
 	select {
 	case res := <-call.Result():
 		return res.Value, res.Err
+	case <-p.ended:
+		return nil, actorsys.ErrNoProcess
 	case <-ctx.Done():
 		return nil, ctx.Err() //nolint:wrapcheck // the actor system names the call
 	}
@@ -141,8 +150,15 @@ func (p *actorProcess) Send(ctx context.Context, m actorsys.Message) error {
 		return errNeedsCall
 	}
 	select {
+	case <-p.ended:
+		return actorsys.ErrNoProcess
+	default:
+	}
+	select {
 	case p.inbox <- m:
 		return nil
+	case <-p.ended:
+		return actorsys.ErrNoProcess
 	case <-ctx.Done():
 		return ctx.Err() //nolint:wrapcheck // the actor system names the send
 	}
@@ -181,8 +197,19 @@ func (p *actorProcess) Deliver(m actorsys.Message) bool {
 }
 
 // run starts the actor by its spec and then runs its handlers in turn, on the actor's own goroutine.
-// After a failed start it removes p with its subscriptions.
+// When that goroutine ends, by a failed start or by runtime.Goexit, it removes p with its subscriptions.
 func (s *ActorSystem) run(p *actorProcess) {
+	started := false
+	defer func() {
+		s.mu.Lock()
+		s.detach(p.self)
+		s.mu.Unlock()
+		if !started {
+			p.err = fmt.Errorf("native: start actor %s: %w", p, cmp.Or(p.err, errGoroutineEnded))
+			close(p.ready)
+		}
+		close(p.ended)
+	}()
 	root := new(url.URL)
 	root.Path = "/"
 	lv := livectx.WithActors(livectx.New(context.Background(), "", root, nil, false), s)
@@ -192,14 +219,10 @@ func (s *ActorSystem) run(p *actorProcess) {
 		dispatch, failed = p.spec.New(lv, p.self)
 		return nil
 	})
-	if err := cmp.Or(panicked, failed); err != nil {
-		s.mu.Lock()
-		s.detach(p.self)
-		s.mu.Unlock()
-		p.err = fmt.Errorf("native: start actor %s: %w", p, err)
-		close(p.ready)
+	if p.err = cmp.Or(panicked, failed); p.err != nil {
 		return
 	}
+	started = true
 	close(p.ready)
 	for m := range p.inbox {
 		var value any
