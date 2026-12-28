@@ -78,9 +78,9 @@ func (s *ActorSystem) Call(ctx context.Context, to actorsys.PID, m actorsys.Mess
 	return v, nil
 }
 
-// Send queues the named handler on the process to and returns before the handler runs.
-// It refuses an actor's handler with a result, whose caller must use Call.
-// It waits for room in an actor's full inbox until ctx ends; a view with a full mailbox refuses the message.
+// Send enqueues the message to the actor's handler. The handler method on the actor type
+// must have no return value (use Call for those). The method blocks if the recipient's
+// mailbox is full, until ctx ends; a view with a full mailbox refuses the message.
 func (s *ActorSystem) Send(ctx context.Context, to actorsys.PID, m actorsys.Message) error {
 	s.mu.Lock()
 	running, ok := s.processes[to]
