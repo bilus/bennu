@@ -20,7 +20,7 @@ type reader struct{ actor.Actor }
 
 func (*reader) Stored(ctx, string) {}
 
-func TestBroadcastQueuesOnTheTopicOfTheType(t *testing.T) {
+func TestBroadcast_addressesTopicByType(t *testing.T) {
 	d := &desk{reply: nil, asked: nil}
 	reached, err := actor.Broadcast[shelfNews](ctxAt(d), "n1", "Stored", []any{"dune"})
 	if reached != 3 || err != nil {
@@ -31,7 +31,7 @@ func TestBroadcastQueuesOnTheTopicOfTheType(t *testing.T) {
 	}
 }
 
-func TestSubscribeRegistersTheProcessThatTheStateIsBoundTo(t *testing.T) {
+func TestSubscribe_registersBoundProcess(t *testing.T) {
 	d := &desk{reply: nil, asked: nil}
 	r := new(reader)
 	actor.Bind(r, 7)
@@ -43,7 +43,7 @@ func TestSubscribeRegistersTheProcessThatTheStateIsBoundTo(t *testing.T) {
 	}
 }
 
-func TestSubscribeOfAnUnboundStateDoesNothingInADeadRenderAndFailsAtAJoin(t *testing.T) {
+func TestSubscribe_unboundStateNoopWhenDeadErrorWhenConnected(t *testing.T) {
 	d := &desk{reply: nil, asked: nil}
 	for name, state := range map[string]actor.HasActor{"an unbound state": new(reader), "no state": nil} {
 		if err := actor.Subscribe[shelfNews](ctxAt(d), "n1", state); err != nil || len(d.asked) != 0 {
@@ -62,14 +62,14 @@ type plain struct{}
 
 func (*plain) Stored(ctx, string) {}
 
-func TestOnlyAStateWithAnEmbeddedActorCanSubscribe(t *testing.T) {
+func TestSubscribe_requiresEmbeddedActor(t *testing.T) {
 	hasActor := reflect.TypeFor[actor.HasActor]()
 	if !reflect.TypeFor[*reader]().Implements(hasActor) || reflect.TypeFor[*plain]().Implements(hasActor) {
 		t.Fatal("HasActor must hold for a state with an embedded Actor and for no other state")
 	}
 }
 
-func TestBindLeavesAStateWithoutAnActorAsItIs(t *testing.T) {
+func TestBind_noopWithoutActor(t *testing.T) {
 	r, p := new(reader), new(plain)
 	actor.Bind(p, 7)
 	actor.Bind(r, 7)
@@ -78,7 +78,7 @@ func TestBindLeavesAStateWithoutAnActorAsItIs(t *testing.T) {
 	}
 }
 
-func TestDispatchRunsTheMethodThatTheMessageNames(t *testing.T) {
+func TestDispatch_runsNamedMethod(t *testing.T) {
 	s := &shelf{Actor: actor.Actor{}, books: nil}
 	lv := ctx{user: "ann"}
 	if _, err := actor.Dispatch(lv, s, actorsys.Message{Name: "Store", Args: []any{"dune"}}); err != nil {

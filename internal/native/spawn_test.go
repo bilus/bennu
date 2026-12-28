@@ -45,7 +45,7 @@ func cast(t *testing.T, factory func() (*bell, error)) actor.Spec {
 	return spec
 }
 
-func TestSpawnReturnsAfterInitAndEachSpawnStartsItsOwnActor(t *testing.T) {
+func TestActorSystem_Spawn_returnsAfterInit(t *testing.T) {
 	sys, rings := native.NewActorSystem(), make(chan actorsys.PID, 2)
 	spec := cast(t, func() (*bell, error) {
 		return &bell{Actor: actor.Actor{}, rings: rings, deaf: false}, nil
@@ -69,7 +69,7 @@ func TestSpawnReturnsAfterInitAndEachSpawnStartsItsOwnActor(t *testing.T) {
 	}
 }
 
-func TestAFailedSpawnReturnsItsErrorAndLeavesNoSubscriber(t *testing.T) {
+func TestActorSystem_Spawn_noSubscriberAfterFailedInit(t *testing.T) {
 	sys := native.NewActorSystem()
 	factories := map[string]func() (*bell, error){
 		"a failed factory": func() (*bell, error) { return nil, errNoOre },
@@ -89,7 +89,7 @@ func TestAFailedSpawnReturnsItsErrorAndLeavesNoSubscriber(t *testing.T) {
 	}
 }
 
-func TestAPIDPrintsInAngleBrackets(t *testing.T) {
+func TestPID_String_angleBrackets(t *testing.T) {
 	if got := actorsys.PID(7).String(); got != "<7>" {
 		t.Errorf("PID(7) = %s; want <7>", got)
 	}

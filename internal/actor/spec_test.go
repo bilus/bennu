@@ -74,7 +74,7 @@ func shelfSpecOf(t *testing.T, name string) actor.Spec {
 	return s
 }
 
-func TestASpecKnowsHowACallerReachesEachHandler(t *testing.T) {
+func TestSpec_DispatchMode_perHandler(t *testing.T) {
 	s := shelfSpec(t)
 	if s.Name() != pkg+"shelf" {
 		t.Errorf("Name = %q", s.Name())
@@ -94,7 +94,7 @@ func TestASpecKnowsHowACallerReachesEachHandler(t *testing.T) {
 	}
 }
 
-func TestAStartedActorRunsItsHandlers(t *testing.T) {
+func TestSpec_New_dispatchesHandlers(t *testing.T) {
 	a, err := shelfSpec(t).New(ctx{}, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +119,7 @@ func TestAStartedActorRunsItsHandlers(t *testing.T) {
 	}
 }
 
-func TestActorsOfOneSpecShareNoState(t *testing.T) {
+func TestSpec_New_isolatedStatePerActor(t *testing.T) {
 	s := shelfSpec(t)
 	a, _ := s.New(ctx{}, 0)
 	b, _ := s.New(ctx{}, 0)
@@ -131,7 +131,7 @@ func TestActorsOfOneSpecShareNoState(t *testing.T) {
 	}
 }
 
-func TestDispatchRefusesACallThatDoesNotFitTheHandler(t *testing.T) {
+func TestDispatchFn_errorOnSignatureMismatch(t *testing.T) {
 	a, err := shelfSpec(t).New(ctx{}, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -154,7 +154,7 @@ func TestDispatchRefusesACallThatDoesNotFitTheHandler(t *testing.T) {
 	}
 }
 
-func TestNewReturnsTheFactorysErrorAndRefusesANilActor(t *testing.T) {
+func TestSpec_New_errorOnFactoryFailureOrNilActor(t *testing.T) {
 	if _, err := shelfSpecOf(t, "").New(ctx{}, 0); !errors.Is(err, errNoShelf) {
 		t.Errorf("New without a name = %v; want the factory's error", err)
 	}
@@ -164,7 +164,7 @@ func TestNewReturnsTheFactorysErrorAndRefusesANilActor(t *testing.T) {
 	}
 }
 
-func TestASpecRefusesAnotherContextType(t *testing.T) {
+func TestSpec_New_errorOnContextTypeMismatch(t *testing.T) {
 	s := shelfSpec(t)
 	want := "actor spec " + pkg + "shelf: the context is a string, not a actor_test.ctx"
 	if _, err := s.New("ann", 0); err == nil || err.Error() != want {
@@ -200,7 +200,7 @@ func specError[T actor.HasActor]() string {
 	return err.Error()
 }
 
-func TestNewSpecRefusesInvalidHandlers(t *testing.T) {
+func TestNewSpec_errorOnInvalidHandler(t *testing.T) {
 	cases := []struct {
 		name string
 		err  string
@@ -227,7 +227,7 @@ func (*tagged) Tag(_ ctx, what fmt.Stringer, note any) (string, error) {
 	return fmt.Sprint(what, " ", note), nil
 }
 
-func TestAHandlerTakesWhatItsInterfaceParametersAccept(t *testing.T) {
+func TestDispatchFn_acceptsInterfaceArguments(t *testing.T) {
 	spec, err := actor.NewSpec[ctx](func() (*tagged, error) { return new(tagged), nil })
 	if err != nil {
 		t.Fatal(err)
@@ -277,7 +277,7 @@ func clerkSpec(t *testing.T, late bool) actor.Spec {
 	return s
 }
 
-func TestNewRunsInitAfterTheFactoryWithTheProcess(t *testing.T) {
+func TestSpec_New_runsInitAfterFactory(t *testing.T) {
 	s := clerkSpec(t, false)
 	if s.DispatchMode("Init") != actor.DispatchNone {
 		t.Error("Init is a handler; want none, since the start runs it")

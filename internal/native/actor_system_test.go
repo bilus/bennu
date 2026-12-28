@@ -164,7 +164,7 @@ func opened(t *testing.T, sys *native.ActorSystem, b *bank, name string) actorsy
 	return pid
 }
 
-func TestCallReturnsTheHandlersReplyAndKeepsTheActorsState(t *testing.T) {
+func TestActorSystem_Call_returnsReplyAndKeepsState(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	for _, want := range []int{2, 4, 6} {
@@ -177,7 +177,7 @@ func TestCallReturnsTheHandlersReplyAndKeepsTheActorsState(t *testing.T) {
 	}
 }
 
-func TestEachSpawnedActorKeepsItsOwnState(t *testing.T) {
+func TestActorSystem_Spawn_isolatedStatePerActor(t *testing.T) {
 	sys, b := start(t)
 	a1, a2 := opened(t, sys, b, "a1"), opened(t, sys, b, "a2")
 	for _, to := range []actorsys.PID{a1, a2, a1, a2} {
@@ -190,7 +190,7 @@ func TestEachSpawnedActorKeepsItsOwnState(t *testing.T) {
 	}
 }
 
-func TestHandlersOfOneActorRunOneAtATime(t *testing.T) {
+func TestActorSystem_Call_serializesHandlers(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	var calls sync.WaitGroup
@@ -210,7 +210,7 @@ func TestHandlersOfOneActorRunOneAtATime(t *testing.T) {
 	}
 }
 
-func TestCallReturnsTheHandlersError(t *testing.T) {
+func TestActorSystem_Call_returnsHandlerErrorWithValue(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	_, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Withdraw", Args: []any{1}})
@@ -225,7 +225,7 @@ func TestCallReturnsTheHandlersError(t *testing.T) {
 	}
 }
 
-func TestAFailedSpawnLeavesNoProcessAndTheNextSpawnStartsANewActor(t *testing.T) {
+func TestActorSystem_Spawn_noProcessAfterFailedStart(t *testing.T) {
 	sys, b := start(t)
 	b.closed.Store(true)
 	_, err := b.spawn(sys, "a1")
@@ -243,7 +243,7 @@ func TestAFailedSpawnLeavesNoProcessAndTheNextSpawnStartsANewActor(t *testing.T)
 	}
 }
 
-func TestAnActorWhoseGoroutineEndsLeavesNoProcessAndNoWaitingCaller(t *testing.T) {
+func TestActorSystem_Spawn_goroutineEnds(t *testing.T) {
 	sys, b := start(t)
 	spawned := make(chan error, 1)
 	go func() {
@@ -272,7 +272,7 @@ func TestAnActorWhoseGoroutineEndsLeavesNoProcessAndNoWaitingCaller(t *testing.T
 	}
 }
 
-func TestAPanicReachesItsCallerAndTheActorSystemGoesOn(t *testing.T) {
+func TestActorSystem_Call_panicBecomesError(t *testing.T) {
 	sys, b := start(t)
 	if _, err := b.spawn(sys, "panic"); err == nil || !strings.Contains(err.Error(), "the factory panicked") {
 		t.Fatalf("a panic in the factory gave %v", err)
@@ -289,7 +289,7 @@ func TestAPanicReachesItsCallerAndTheActorSystemGoesOn(t *testing.T) {
 	}
 }
 
-func TestCallEndsWithItsContext(t *testing.T) {
+func TestActorSystem_Call_timeoutWhenHandlerBusy(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	defer close(b.vault)
@@ -312,7 +312,7 @@ func TestCallEndsWithItsContext(t *testing.T) {
 	}
 }
 
-func TestCallRefusesAnUnknownPIDHandlerOrArgument(t *testing.T) {
+func TestActorSystem_Call_errorOnUnknownPIDHandlerOrArgument(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	cases := []struct {
@@ -335,7 +335,7 @@ func TestCallRefusesAnUnknownPIDHandlerOrArgument(t *testing.T) {
 	}
 }
 
-func TestSendReturnsBeforeItsHandlerEnds(t *testing.T) {
+func TestActorSystem_Send_doesNotWaitForHandler(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	defer close(b.vault)
@@ -345,7 +345,7 @@ func TestSendReturnsBeforeItsHandlerEnds(t *testing.T) {
 	<-b.waiting // Send has returned, and the actor is inside Park
 }
 
-func TestSentAndWaitingCallsRunInTheOrderOfTheirArrival(t *testing.T) {
+func TestActorSystem_Send_orderedWithCalls(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{5}}); err != nil {
@@ -359,7 +359,7 @@ func TestSentAndWaitingCallsRunInTheOrderOfTheirArrival(t *testing.T) {
 	}
 }
 
-func TestSendsAndCallsFromManyGoroutinesReachOneActor(t *testing.T) {
+func TestActorSystem_Send_concurrentSenders(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	var callers sync.WaitGroup
@@ -379,7 +379,7 @@ func TestSendsAndCallsFromManyGoroutinesReachOneActor(t *testing.T) {
 	}
 }
 
-func TestSendRefusesAHandlerItCannotQueue(t *testing.T) {
+func TestActorSystem_Send_errorOnHandlerWithResult(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	cases := []struct {
@@ -399,7 +399,7 @@ func TestSendRefusesAHandlerItCannotQueue(t *testing.T) {
 	}
 }
 
-func TestSendToAFullInboxEndsWithItsContext(t *testing.T) {
+func TestActorSystem_Send_timeoutWhenMailboxFull(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	defer close(b.vault)
@@ -420,7 +420,7 @@ func TestSendToAFullInboxEndsWithItsContext(t *testing.T) {
 	}
 }
 
-func TestAPanicInASentHandlerLeavesTheActorRunning(t *testing.T) {
+func TestActorSystem_Send_panicKeepsActorRunning(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{3}}); err != nil {
@@ -434,7 +434,7 @@ func TestAPanicInASentHandlerLeavesTheActorRunning(t *testing.T) {
 	}
 }
 
-func TestACallToAnActorInsideItsInitEndsWithItsContext(t *testing.T) {
+func TestActorSystem_Call_timeoutDuringInit(t *testing.T) {
 	sys, b := start(t)
 	spawned := make(chan error, 1)
 	go func() {
@@ -457,7 +457,7 @@ func TestACallToAnActorInsideItsInitEndsWithItsContext(t *testing.T) {
 	}
 }
 
-func TestASendToAnActorInsideItsInitReturnsAtOnceAndRunsAfterInit(t *testing.T) {
+func TestActorSystem_Send_queuesDuringInit(t *testing.T) {
 	sys, b := start(t)
 	spawned := make(chan error, 1)
 	go func() {
@@ -483,7 +483,7 @@ func TestASendToAnActorInsideItsInitReturnsAtOnceAndRunsAfterInit(t *testing.T) 
 	}
 }
 
-func TestAnActorCallsAnotherActorThroughItsContext(t *testing.T) {
+func TestActorSystem_Call_fromInsideHandler(t *testing.T) {
 	sys, b := start(t)
 	a1, a2 := opened(t, sys, b, "a1"), opened(t, sys, b, "a2")
 	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{5}}); err != nil {
@@ -493,7 +493,7 @@ func TestAnActorCallsAnotherActorThroughItsContext(t *testing.T) {
 		t.Fatalf("Pull = %v, %v; want 5, the balance of a1", got, err)
 	}
 }
-func TestABroadcastToAnActorWithAFullInboxIsRefused(t *testing.T) {
+func TestActorSystem_Broadcast_skipsFullMailbox(t *testing.T) {
 	sys, b := start(t)
 	listener := opened(t, sys, b, "listener")
 	defer close(b.vault)

@@ -61,7 +61,7 @@ func subscribe(t *testing.T, s *native.ActorSystem, topic actorsys.TopicAddress,
 	return views
 }
 
-func TestABroadcastReachesTheSubscribersOfItsTopicAndCountsThem(t *testing.T) {
+func TestActorSystem_Broadcast_countsSubscribersOfTopic(t *testing.T) {
 	s := native.NewActorSystem()
 	first, second, elsewhere := new(listener), new(listener), new(listener)
 	subscribe(t, s, added, first, second)
@@ -76,14 +76,14 @@ func TestABroadcastReachesTheSubscribersOfItsTopicAndCountsThem(t *testing.T) {
 	}
 }
 
-func TestABroadcastWithoutSubscribersReachesNone(t *testing.T) {
+func TestActorSystem_Broadcast_zeroWithoutSubscribers(t *testing.T) {
 	reached, err := native.NewActorSystem().Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}})
 	if err != nil || reached != 0 {
 		t.Fatalf("Broadcast = %d, %v; want 0", reached, err)
 	}
 }
 
-func TestABroadcastLeavesASubscriberThatRefusesTheCallOutOfTheCount(t *testing.T) {
+func TestActorSystem_Broadcast_countExcludesRefusals(t *testing.T) {
 	s := native.NewActorSystem()
 	open, full := new(listener), &listener{full: true, calls: nil}
 	subscribe(t, s, added, open, full)
@@ -93,7 +93,7 @@ func TestABroadcastLeavesASubscriberThatRefusesTheCallOutOfTheCount(t *testing.T
 	}
 }
 
-func TestASecondSubscribeOfTheSamePairDeliversEachCallOnce(t *testing.T) {
+func TestActorSystem_Subscribe_idempotent(t *testing.T) {
 	s := native.NewActorSystem()
 	l := new(listener)
 	if err := s.Subscribe(added, subscribe(t, s, added, l)[0]); err != nil {
@@ -105,7 +105,7 @@ func TestASecondSubscribeOfTheSamePairDeliversEachCallOnce(t *testing.T) {
 	}
 }
 
-func TestDetachViewRemovesTheViewFromEveryTopic(t *testing.T) {
+func TestActorSystem_DetachView_removesAllSubscriptions(t *testing.T) {
 	s := native.NewActorSystem()
 	leaving, staying := new(listener), new(listener)
 	view := subscribe(t, s, added, leaving, staying)[0]
@@ -123,7 +123,7 @@ func TestDetachViewRemovesTheViewFromEveryTopic(t *testing.T) {
 	}
 }
 
-func TestSubscribeRefusesWhatItCannotKeep(t *testing.T) {
+func TestActorSystem_Subscribe_errorOnInvalidTopicOrPID(t *testing.T) {
 	s := native.NewActorSystem()
 	gone := s.AttachView(new(listener))
 	s.DetachView(gone)
@@ -147,14 +147,14 @@ func TestSubscribeRefusesWhatItCannotKeep(t *testing.T) {
 	}
 }
 
-func TestTheZeroPIDIdentifiesNoProcess(t *testing.T) {
+func TestActorSystem_AttachView_nonZeroPID(t *testing.T) {
 	s := native.NewActorSystem()
 	if view := s.AttachView(new(listener)); view.IsZero() || !actorsys.PID(0).IsZero() {
 		t.Fatalf("AttachView returned the PID %d; want a PID that is not zero, and zero alone as no process", view)
 	}
 }
 
-func TestASendAndACallReachAViewAndTheSystemNamesAViewsRefusal(t *testing.T) {
+func TestActorSystem_Send_toView(t *testing.T) {
 	s := native.NewActorSystem()
 	open, full := &listener{full: false, calls: nil}, &listener{full: true, calls: nil}
 	view, busy := s.AttachView(open), s.AttachView(full)

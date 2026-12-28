@@ -24,7 +24,7 @@ func crash(t *testing.T, sys *native.ActorSystem, b *board) error {
 	return err //nolint:wrapcheck // the tests compare the system's own error
 }
 
-func TestACallToAViewThatCrashesReturnsWhileAMonitorsMailboxIsFull(t *testing.T) {
+func TestActorSystem_Call_errNoProcessWhenViewCrashesWithFullMonitor(t *testing.T) {
 	a := newArena(t)
 	monitor, child := newBoard(), newBoard()
 	monitor.hold = make(chan struct{})
@@ -46,7 +46,7 @@ func TestACallToAViewThatCrashesReturnsWhileAMonitorsMailboxIsFull(t *testing.T)
 	}
 }
 
-func TestACallersDeadlineEndsACallToABusyViewWithRoomInItsMailboxAndWithout(t *testing.T) {
+func TestActorSystem_Call_timeoutWhenViewBusyOrMailboxFull(t *testing.T) {
 	a := newArena(t)
 	busy := newBoard()
 	busy.hold = make(chan struct{})
@@ -73,7 +73,7 @@ func TestACallersDeadlineEndsACallToABusyViewWithRoomInItsMailboxAndWithout(t *t
 	}
 }
 
-func TestSpawnAfterCloseStartsNoView(t *testing.T) {
+func TestConn_Spawn_noopAfterClose(t *testing.T) {
 	a := newArena(t)
 	a.conn.Close()
 	late := &page{} //nolint:exhaustruct_v5 // a page without a script
@@ -86,7 +86,7 @@ func TestSpawnAfterCloseStartsNoView(t *testing.T) {
 	}
 }
 
-func TestACallToAViewThatCrashesReturnsWhileTheOutboxIsFull(t *testing.T) {
+func TestActorSystem_Call_errNoProcessWhenViewCrashesWithFullOutbox(t *testing.T) {
 	sys := native.NewActorSystem()
 	conn := native.NewConn(sys, keepReply) // nobody reads its replies
 	t.Cleanup(func() {

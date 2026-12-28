@@ -119,7 +119,7 @@ func (a arena) score(t *testing.T, points int) int {
 	return reached
 }
 
-func TestABroadcastReachesEachSubscribedPageOfAnyConnection(t *testing.T) {
+func TestActorSystem_Broadcast_reachesViewsOfAllConnections(t *testing.T) {
 	a := newArena(t)
 	other := native.NewConn(a.sys, keepReply)
 	defer other.Close()
@@ -138,7 +138,7 @@ func TestABroadcastReachesEachSubscribedPageOfAnyConnection(t *testing.T) {
 	}
 }
 
-func TestProcessEndRemovesItsSubscriptions(t *testing.T) {
+func TestActorSystem_Broadcast_afterViewEnd(t *testing.T) {
 	cases := map[string]struct {
 		end  func(t *testing.T, a arena, b *board)
 		want int // the views that a later broadcast reaches
@@ -184,7 +184,7 @@ func TestProcessEndRemovesItsSubscriptions(t *testing.T) {
 	}
 }
 
-func TestAnEndedViewCannotSubscribe(t *testing.T) {
+func TestActorSystem_Subscribe_errorForEndedView(t *testing.T) {
 	a := newArena(t)
 	b := newBoard()
 	a.open(t, "lv:1", b)
@@ -202,7 +202,7 @@ func TestAnEndedViewCannotSubscribe(t *testing.T) {
 	}
 }
 
-func TestAFullMailboxDropsTheCallForThatPageAlone(t *testing.T) {
+func TestActorSystem_Broadcast_dropsForFullViewAlone(t *testing.T) {
 	var logged bytes.Buffer
 	log.SetOutput(&logged)
 	defer log.SetOutput(os.Stderr)
