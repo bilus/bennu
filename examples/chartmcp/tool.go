@@ -41,7 +41,11 @@ func newMCPServer(p *pages, pageOrigin string) *mcp.Server {
 		text := fmt.Sprintf("Chart %s %q has the values %v. Live page: %s", id, c.Title, c.Values, out.URL)
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, out, nil
 	}
-	show := &mcp.Tool{Name: "show_chart", Description: "Show a bar chart. The result holds the URL of its live page."}
+	show := &mcp.Tool{
+		Name:        "show_chart",
+		Description: "Show a bar chart in the conversation. The view offers full screen and a live page in the browser.",
+		Meta:        viewMeta(),
+	}
 	mcp.AddTool(server, show, func(ctx context.Context, _ *mcp.CallToolRequest, in chartInput) (*mcp.CallToolResult, chartState, error) {
 		c := Chart{Title: in.Title, Values: in.Values}
 		for _, v := range c.Values {
@@ -82,6 +86,7 @@ func newMCPServer(p *pages, pageOrigin string) *mcp.Server {
 		}
 		return state(in.ID, c)
 	})
+	addChartView(server, pageOrigin)
 	return server
 }
 
