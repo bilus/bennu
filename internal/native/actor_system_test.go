@@ -409,6 +409,32 @@ func TestACallToAnActorInsideItsInitEndsWithItsContext(t *testing.T) {
 	}
 }
 
+func TestASendToAnActorInsideItsInitReturnsAtOnceAndRunsAfterInit(t *testing.T) {
+	sys, b := start(t)
+	spawned := make(chan error, 1)
+	go func() {
+		_, err := b.spawn(sys, "slow")
+		spawned <- err
+	}()
+	slow := <-b.early // the actor is inside its Init
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if err := sys.Send(ctx, slow, actorsys.Message{Name: "Bump", Args: nil}); err != nil {
+		t.Fatalf("a send to an actor inside its Init = %v; want nil, before Init ends", err)
+	}
+	want := "native: send Deposit to " + accounts + " <1>: the handler returns a result, so its caller must use Call"
+	if err := sys.Send(ctx, slow, actorsys.Message{Name: "Deposit", Args: nil}); err == nil || err.Error() != want {
+		t.Fatalf("a send of a handler with a result = %v; want %q", err, want)
+	}
+	close(b.vault) // Init returns
+	if err := <-spawned; err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sys.Call(t.Context(), slow, actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 1 || err != nil {
+		t.Fatalf("the balance after Init = %v, %v; want 1, from the send that waited", got, err)
+	}
+}
+
 func TestAnActorCallsAnotherActorThroughItsContext(t *testing.T) {
 	sys, b := start(t)
 	a1, a2 := opened(t, sys, b, "a1"), opened(t, sys, b, "a2")

@@ -81,6 +81,7 @@ func (s *ActorSystem) Call(ctx context.Context, to actorsys.PID, m actorsys.Mess
 // Send enqueues the message to the actor's handler. The handler method on the actor type
 // must have no return value (use Call for those). The method blocks if the recipient's
 // mailbox is full, until ctx ends; a view with a full mailbox refuses the message.
+// An actor inside its start takes the message and handles it after Init.
 func (s *ActorSystem) Send(ctx context.Context, to actorsys.PID, m actorsys.Message) error {
 	s.mu.Lock()
 	running, ok := s.processes[to]
@@ -95,7 +96,8 @@ func (s *ActorSystem) Send(ctx context.Context, to actorsys.PID, m actorsys.Mess
 		}
 		return nil
 	}
-	mode, err := p.handler(ctx, m.Name)
+	// NOTE: No wait for the start: the handler runs after Init, and a failed start drops the message.
+	mode, err := p.mode(m.Name)
 	if err != nil {
 		return fmt.Errorf("native: send %s to %s: %w", m.Name, p, err)
 	}
@@ -155,6 +157,11 @@ func (p *process) handler(ctx context.Context, method string) (actor.DispatchMod
 	if p.err != nil {
 		return actor.DispatchNone, actorsys.ErrNoProcess
 	}
+	return p.mode(method)
+}
+
+// mode returns how a caller reaches the named handler, without waiting for the actor's start.
+func (p *process) mode(method string) (actor.DispatchMode, error) {
 	mode := p.spec.DispatchMode(method)
 	if mode == actor.DispatchNone {
 		return actor.DispatchNone, fmt.Errorf("actor spec %s has no handler %s", p.spec.Name(), method)
