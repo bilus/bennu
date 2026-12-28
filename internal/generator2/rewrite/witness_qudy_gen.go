@@ -12,13 +12,28 @@ import "github.com/bilus/bennu/internal/generator2/info"
 // of another signature.
 //
 //	livegen.Method[func(bennu.Ctx)](c.Inc)
+//	livegen.Method[func(bennu.Ctx, int)](c.Add)
 //
-//line witness_qudy.go:14
+//line witness_qudy.go:15
 func emitHandlerWitness(h info.HandlerAttribute, method string) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line witness_qudy.go:15
-	qudyOut(`livegen.Method[func(%v)](%v)`, h.Ctx().Type(), method)
 //line witness_qudy.go:16
+	types := []string{h.Ctx().Type().String()}
+	for _, p := range h.ValueParams() {
+		types = append(types, p.Type().String())
+	}
+//line witness_qudy.go:20
+	qudyOut(`livegen.Method[func(`)
+//line witness_qudy.go:20
+	for qudyI, qudyX := range types {
+		if qudyI > 0 {
+			qudyOut(", ")
+		}
+		qudyOut("%v", qudyX)
+	}
+//line witness_qudy.go:20
+	qudyOut(`)](%v)`, method)
+//line witness_qudy.go:21
 }
 
 // emitStringCall writes the runtime's call of a value's String method,
@@ -27,7 +42,7 @@ func emitHandlerWitness(h info.HandlerAttribute, method string) {
 //	livegen.String(s.At)
 func emitStringCall(value string) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line witness_qudy.go:23
+//line witness_qudy.go:28
 	qudyOut(`livegen.String(%v)`, value)
-//line witness_qudy.go:24
+//line witness_qudy.go:29
 }

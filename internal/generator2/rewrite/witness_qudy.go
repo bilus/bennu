@@ -11,8 +11,13 @@ import "github.com/bilus/bennu/internal/generator2/info"
 // of another signature.
 //
 //	livegen.Method[func(bennu.Ctx)](c.Inc)
+//	livegen.Method[func(bennu.Ctx, int)](c.Add)
 func emitHandlerWitness(h info.HandlerAttribute, method string) {
-	//`livegen.Method[func(~{h.Ctx().Type()})](~method)\
+	types := []string{h.Ctx().Type().String()}
+	for _, p := range h.ValueParams() {
+		types = append(types, p.Type().String())
+	}
+	//`livegen.Method[func(~@types)](~method)\
 }
 
 // emitStringCall writes the runtime's call of a value's String method,

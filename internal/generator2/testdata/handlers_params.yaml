@@ -1,7 +1,6 @@
 # A handler's parameters after the Ctx
 
 - name: a click passes the element's phx-value to the method's parameter
-  skip: generator2 passes no value to a handler's parameter
   state: |
     import "github.com/bilus/bennu"
 
@@ -25,7 +24,6 @@
       in: "#count"
 
 - name: two buttons with one method pass their own values
-  skip: generator2 passes no value to a handler's parameter
   state: |
     import "github.com/bilus/bennu"
 
@@ -50,7 +48,6 @@
       in: "#count"
 
 - name: values fill two parameters by their names
-  skip: generator2 passes no value to a handler's parameter
   state: |
     import "github.com/bilus/bennu"
 
@@ -77,7 +74,6 @@
       in: "#label"
 
 - name: values fill a string, an int, an int64, a float64 and a bool parameter
-  skip: generator2 passes no value to a handler's parameter
   state: |
     import (
     	"fmt"
@@ -104,7 +100,6 @@
       in: "#text"
 
 - name: a handler with a value parameter beside a handler with the Ctx alone
-  skip: generator2 passes no value to a handler's parameter
   state: |
     import "github.com/bilus/bennu"
 
