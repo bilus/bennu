@@ -21,7 +21,6 @@
 	<img id="preview" alt="chart preview">
 	<div class="buttons">
 		<button id="full" disabled>Full screen</button>
-		<button id="open" disabled>Open in the browser</button>
 	</div>
 	<div id="live"></div>
 	<div id="log"></div>
@@ -59,9 +58,7 @@ app.ontoolresult = (result) => {
 	}
 	document.getElementById("preview").src = dataURL(out.svg);
 	chartURL = out.url;
-	for (const id of ["full", "open"]) {
-		document.getElementById(id).disabled = false;
-	}
+	document.getElementById("full").disabled = false;
 	report(`chart ${out.id}`);
 	applyMode();
 };
@@ -100,15 +97,6 @@ document.getElementById("full").onclick = async () => {
 		report(`display mode failed: ${err.message}`);
 	}
 };
-document.getElementById("open").onclick = async () => {
-	try {
-		const result = await app.openLink({ url: chartURL });
-		report(result.isError ? `refused ${chartURL}` : `opened ${chartURL}`);
-	} catch (err) {
-		report(`open link failed for ${chartURL}: ${err.message}`);
-	}
-};
-
 // showLive runs the bennu chart page inside the view: the dead render's
 // container, bennu's client scripts and a socket straight to the page server.
 async function showLive(pageURL) {

@@ -43,7 +43,7 @@ func newMCPServer(p *pages, pageOrigin string) *mcp.Server {
 	}
 	show := &mcp.Tool{
 		Name:        "show_chart",
-		Description: "Show a bar chart in the conversation. The view offers full screen and a live page in the browser.",
+		Description: "Show a bar chart in the conversation. The view offers full screen, where the chart is a live page.",
 		Meta:        viewMeta(),
 	}
 	mcp.AddTool(server, show, func(ctx context.Context, _ *mcp.CallToolRequest, in chartInput) (*mcp.CallToolResult, chartState, error) {
