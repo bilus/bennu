@@ -74,6 +74,9 @@ func (a *account) Withdraw(_ livectx.Ctx, n int) error {
 	return nil
 }
 
+// Audit returns the balance beside an error.
+func (a *account) Audit(livectx.Ctx) (int, error) { return a.balance, errOverdrawn }
+
 func (a *account) Wait(livectx.Ctx) error {
 	a.bank.waiting <- struct{}{}
 	<-a.bank.vault
@@ -203,6 +206,12 @@ func TestCallReturnsTheHandlersError(t *testing.T) {
 	_, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Withdraw", Args: []any{1}})
 	if !errors.Is(err, errOverdrawn) || err.Error() != "native: call Withdraw on "+accounts+" <1>: overdrawn" {
 		t.Fatalf("err = %v", err)
+	}
+	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{3}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Audit", Args: nil}); got != 3 || !errors.Is(err, errOverdrawn) {
+		t.Fatalf("Audit = %v, %v; want the balance 3 beside the handler's error", got, err)
 	}
 }
 

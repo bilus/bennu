@@ -11,16 +11,16 @@ import (
 // Call runs the named handler of the process to and returns its reply.
 // R is any for a handler that returns an error alone.
 func Call[R any](lv livectx.Ctx, to actorsys.PID, method string, args []any) (R, error) {
-	var reply R
+	var none R
 	v, err := livectx.Call(lv, to, actorsys.Message{Name: method, Args: args})
-	if err != nil || v == nil {
-		return reply, err //nolint:wrapcheck // the actor system names the call
+	if v == nil {
+		return none, err //nolint:wrapcheck // the actor system names the call
 	}
 	reply, ok := v.(R)
-	if !ok {
-		return reply, fmt.Errorf("actor: handler %s replied with a %T, not a %v", method, v, reflect.TypeFor[R]())
+	if !ok && err == nil {
+		return none, fmt.Errorf("actor: handler %s replied with a %T, not a %v", method, v, reflect.TypeFor[R]())
 	}
-	return reply, nil
+	return reply, err //nolint:wrapcheck // the actor system names the call
 }
 
 // Send queues the named handler of the process to and returns before it runs.
