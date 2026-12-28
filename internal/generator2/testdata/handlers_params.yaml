@@ -1,0 +1,131 @@
+# A handler's parameters after the Ctx
+
+- name: a click passes the element's phx-value to the method's parameter
+  skip: generator2 passes no value to a handler's parameter
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Add(lv bennu.Ctx, n int) { c.Count += n }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <p id="count">{ c.Count }</p>
+      <button id="five" phx-click={ c.Add } phx-value-n="5">+5</button>
+    }
+  new: "&Counter{}"
+  steps:
+    - click: "#five"
+    - want: "5"
+      in: "#count"
+    - click: "#five"
+    - want: "10"
+      in: "#count"
+
+- name: two buttons with one method pass their own values
+  skip: generator2 passes no value to a handler's parameter
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Add(lv bennu.Ctx, n int) { c.Count += n }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <p id="count">{ c.Count }</p>
+      <button id="one" phx-click={ c.Add } phx-value-n="1">+1</button>
+      <button id="five" phx-value-n="5" phx-click={ c.Add }>+5</button>
+    }
+  new: "&Counter{}"
+  steps:
+    - click: "#five"
+    - want: "5"
+      in: "#count"
+    - click: "#one"
+    - want: "6"
+      in: "#count"
+
+- name: values fill two parameters by their names
+  skip: generator2 passes no value to a handler's parameter
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Piece struct {
+    	X     int
+    	Label string
+    }
+
+    func (p *Piece) Move(lv bennu.Ctx, x int, label string) { p.X, p.Label = x, label }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, p *Piece) {
+      <p id="x">{ p.X }</p>
+      <p id="label">{ p.Label }</p>
+      <button id="move" phx-value-label="left" phx-click={ p.Move } phx-value-x="3">move</button>
+    }
+  new: "&Piece{}"
+  steps:
+    - click: "#move"
+    - want: "3"
+      in: "#x"
+    - want: left
+      in: "#label"
+
+- name: values fill a string, an int, an int64, a float64 and a bool parameter
+  skip: generator2 passes no value to a handler's parameter
+  state: |
+    import (
+    	"fmt"
+
+    	"github.com/bilus/bennu"
+    )
+
+    type Form struct{ Text string }
+
+    func (f *Form) Set(lv bennu.Ctx, s string, i int, big int64, ratio float64, on bool) {
+    	f.Text = fmt.Sprintf("%s %d %d %v %t", s, i, big, ratio, on)
+    }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, f *Form) {
+      <p id="text">{ f.Text }</p>
+      <button id="set" phx-click={ f.Set } phx-value-s="a" phx-value-i="-2" phx-value-big="9007199254740993" phx-value-ratio="0.5" phx-value-on="true">set</button>
+    }
+  new: "&Form{}"
+  steps:
+    - click: "#set"
+    - want: a -2 9007199254740993 0.5 true
+      in: "#text"
+
+- name: a handler with a value parameter beside a handler with the Ctx alone
+  skip: generator2 passes no value to a handler's parameter
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }
+
+    func (c *Counter) Add(lv bennu.Ctx, n int) { c.Count += n }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <p id="count">{ c.Count }</p>
+      <button id="inc" phx-click={ c.Inc }>+</button>
+      <button id="five" phx-click={ c.Add } phx-value-n="5">+5</button>
+    }
+  new: "&Counter{}"
+  steps:
+    - click: "#inc"
+    - want: "1"
+      in: "#count"
+    - click: "#five"
+    - want: "6"
+      in: "#count"
