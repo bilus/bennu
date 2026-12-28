@@ -1,8 +1,10 @@
 package livectx //nolint:revive // ctx.go holds the package comment
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"time"
 
 	"github.com/bilus/bennu/internal/actorsys"
 )
@@ -21,12 +23,18 @@ func System(lv Ctx) any {
 	return lv.actors
 }
 
+// DefaultCallTimeout is how long a call waits for its reply, as in OTP and ergo.
+const DefaultCallTimeout = 5 * time.Second
+
 // Call runs the named handler of the process to and returns its reply.
+// It waits for the call timeout of lv at most.
 func Call(lv Ctx, to actorsys.PID, m actorsys.Message) (any, error) {
 	if lv.actors == nil {
 		return nil, errNoActors
 	}
-	return lv.actors.Call(lv.Context, to, m) //nolint:wrapcheck // the actor system names the call
+	ctx, cancel := context.WithTimeout(lv.Context, cmp.Or(lv.callTimeout, DefaultCallTimeout))
+	defer cancel()
+	return lv.actors.Call(ctx, to, m) //nolint:wrapcheck // the actor system names the call
 }
 
 // Send queues the named handler of the process to and returns before it runs.
