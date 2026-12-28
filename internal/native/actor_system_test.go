@@ -399,10 +399,11 @@ func TestActorSystem_Send_errorOnHandlerWithResult(t *testing.T) {
 	}
 }
 
-func TestActorSystem_Send_timeoutWhenMailboxFull(t *testing.T) {
-	sys, b := start(t)
+// withFullMailbox opens an actor that reads no message until the test ends, and fills its mailbox.
+func withFullMailbox(t *testing.T, sys *native.ActorSystem, b *bank) actorsys.PID {
+	t.Helper()
 	a1 := opened(t, sys, b, "a1")
-	defer close(b.vault)
+	t.Cleanup(func() { close(b.vault) })
 	if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Park", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
@@ -412,6 +413,22 @@ func TestActorSystem_Send_timeoutWhenMailboxFull(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	return a1
+}
+
+func TestActorSystem_Call_timeoutWhenMailboxFull(t *testing.T) {
+	sys, b := start(t)
+	a1 := withFullMailbox(t, sys, b)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if _, err := sys.Call(ctx, a1, actorsys.Message{Name: "Deposit", Args: []any{1}}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a call to the full mailbox = %v; want the deadline's error", err)
+	}
+}
+
+func TestActorSystem_Send_timeoutWhenMailboxFull(t *testing.T) {
+	sys, b := start(t)
+	a1 := withFullMailbox(t, sys, b)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 	err := sys.Send(ctx, a1, actorsys.Message{Name: "Reset", Args: nil})
