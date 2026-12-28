@@ -1,6 +1,7 @@
 package native_test
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"testing"
@@ -21,6 +22,11 @@ func (l *listener) Deliver(m actorsys.Message) bool {
 	}
 	l.calls = append(l.calls, fmt.Sprint(m.Name, m.Args))
 	return true
+}
+
+// Call replies with the message's name, as a view's handler would.
+func (l *listener) Call(_ context.Context, m actorsys.Message) (any, error) {
+	return "reply to " + m.Name, nil
 }
 
 var (
@@ -135,7 +141,7 @@ func TestTheZeroPIDIdentifiesNoProcess(t *testing.T) {
 	}
 }
 
-func TestASendReachesAViewAndAViewThatTakesNoMessageRefusesIt(t *testing.T) {
+func TestASendAndACallReachAViewAndAViewThatTakesNoMessageRefusesTheSend(t *testing.T) {
 	s := native.NewActorSystem()
 	open, full := &listener{full: false, calls: nil}, &listener{full: true, calls: nil}
 	view, busy := s.AttachView(open), s.AttachView(full)
@@ -147,8 +153,7 @@ func TestASendReachesAViewAndAViewThatTakesNoMessageRefusesIt(t *testing.T) {
 	if err := s.Send(t.Context(), busy, rename); err == nil || err.Error() != want {
 		t.Fatalf("Send to a full view = %v; want %q", err, want)
 	}
-	want = "native: call Renamed on <1>: a call to a view is not supported"
-	if _, err := s.Call(t.Context(), view, rename); err == nil || err.Error() != want {
-		t.Fatalf("Call = %v; want %q", err, want)
+	if got, err := s.Call(t.Context(), view, rename); got != "reply to Renamed" || err != nil {
+		t.Fatalf("Call = %v, %v; want the view's reply", got, err)
 	}
 }

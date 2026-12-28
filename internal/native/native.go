@@ -5,6 +5,7 @@
 package native
 
 import (
+	"context"
 	"log"
 	"sync"
 
@@ -107,11 +108,12 @@ type topicWorker struct {
 	joinRef string // join reference used for server events to this process
 	mbox    chan message.AnyMessage
 	stop    chan struct{} // deleteTopic closes this channel to stop the worker
-	done    <-chan error  // safe.Go sends run's result here, then closes the channel
 	// monitors lists the topics to notify when this process ends.
 	monitors []string
 	// self is the view's PID in the actor system; zero without one.
 	self actorsys.PID //exhaustruct:optional
+	// ended closes when the worker has ended, so a waiting call or monitor returns.
+	ended chan struct{}
 }
 
 // startTopic starts the join's worker through safe.Go.
@@ -123,12 +125,13 @@ func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinM
 		mbox:     make(chan message.AnyMessage, mailboxSize),
 		stop:     make(chan struct{}),
 		monitors: monitors,
+		ended:    make(chan struct{}),
 	}
 	if c.actors != nil {
 		w.self = c.actors.AttachView(w)
 	}
 	c.workers.Add(1)
-	w.done = safe.Go(func() error { return c.run(w) })
+	safe.Go(func() error { return c.run(w) })
 	return w
 }
 
@@ -137,6 +140,7 @@ func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinM
 // internal crashes of this process so other processes can keep running.
 func (c *Conn[T]) run(w *topicWorker) error {
 	defer c.workers.Done()
+	defer close(w.ended)
 	var crash *effect.CrashReport
 	err := safe.Run(func() error {
 		defer w.interp.Close()
@@ -232,7 +236,7 @@ func (c *Conn[T]) down(w *topicWorker, crash *effect.CrashReport) {
 		}
 		select {
 		case mon.mbox <- mon.serverEvent(w.topic, event.NewDown(crash)):
-		case <-mon.done:
+		case <-mon.ended:
 		case <-c.done:
 		}
 	}
@@ -267,6 +271,32 @@ func (w *topicWorker) Deliver(m actorsys.Message) bool {
 	default:
 		log.Printf("native: warning: mailbox full on %s, dropping the message %s", w.topic, m.Name)
 		return false
+	}
+}
+
+// Call queues the message and returns the result of its handler.
+// It returns ErrNoProcess when the view ends before the result, and the error of ctx when ctx ends first.
+func (w *topicWorker) Call(ctx context.Context, m actorsys.Message) (any, error) {
+	call := m.ExpectReply()
+	select {
+	case w.mbox <- w.serverEvent("", call):
+	case <-w.ended:
+		return nil, actorsys.ErrNoProcess
+	case <-ctx.Done():
+		return nil, ctx.Err() //nolint:wrapcheck // the actor system names the call
+	}
+	select {
+	case res := <-call.Result():
+		return res.Value, res.Err
+	case <-w.ended:
+		select {
+		case res := <-call.Result(): // the handler replied and the view ended after it
+			return res.Value, res.Err
+		default:
+			return nil, actorsys.ErrNoProcess
+		}
+	case <-ctx.Done():
+		return nil, ctx.Err() //nolint:wrapcheck // the actor system names the call
 	}
 }
 

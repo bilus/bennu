@@ -34,23 +34,22 @@ func Subscribe[T any](lv livectx.Ctx, name string, state HasActor) error {
 	return livectx.Subscribe(lv, topicOf[T](name), self) //nolint:wrapcheck // the actor system names the call
 }
 
-// Dispatch runs the method of receiver that the message names, with lv as its first argument.
+// Dispatch runs the method of receiver that the message names, with lv as its first argument, and returns its reply.
 // NOTE: It and Spec.New are the two places that turn a message's name into a method.
-func Dispatch[C any](lv C, receiver any, m actorsys.Message) error {
+func Dispatch[C any](lv C, receiver any, m actorsys.Message) (any, error) {
 	method, ok := reflect.TypeOf(receiver).MethodByName(m.Name)
 	if !ok || method.Type.NumIn() < 2 || method.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
-		return fmt.Errorf("actor: a %T has no handler %s", receiver, m.Name)
+		return nil, fmt.Errorf("actor: a %T has no handler %s", receiver, m.Name)
 	}
 	h, err := handlerOf(method)
 	if err != nil {
-		return fmt.Errorf("actor: method %s of a %T: %w", m.Name, receiver, err)
+		return nil, fmt.Errorf("actor: method %s of a %T: %w", m.Name, receiver, err)
 	}
 	in, err := h.values(m.Args)
 	if err != nil {
-		return fmt.Errorf("actor: handler %s of a %T %w", m.Name, receiver, err)
+		return nil, fmt.Errorf("actor: handler %s of a %T %w", m.Name, receiver, err)
 	}
-	_, err = h.call(reflect.ValueOf(receiver), reflect.ValueOf(&lv).Elem(), in)
-	return err
+	return h.call(reflect.ValueOf(receiver), reflect.ValueOf(&lv).Elem(), in)
 }
 
 // topicOf returns the address of the topic of type T at name.

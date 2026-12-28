@@ -3,7 +3,6 @@ package native //nolint:revive // native.go holds the package comment
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"net/url"
@@ -42,14 +41,14 @@ func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 	self := s.lastPID
 	p := &process{
 		spec:  spec,
-		label: fmt.Sprintf("%s %v", spec.Name(), self),
+		self:  self,
 		ready: make(chan struct{}),
-		inbox: make(chan request, inboxSize),
+		inbox: make(chan actorsys.Message, inboxSize),
 	}
 	s.processes[self] = p
 	s.mu.Unlock()
 	safe.Go(func() error {
-		s.run(p, self)
+		s.run(p)
 		return nil
 	})
 	<-p.ready
@@ -59,53 +58,55 @@ func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 	return self, nil
 }
 
-// Call runs the named handler on the actor to and returns its reply.
+// Call runs the named handler on the process to and returns its reply.
 // It returns the error of ctx when ctx ends before the handler's result.
 // After an error of ctx the handler may still run.
 func (s *ActorSystem) Call(ctx context.Context, to actorsys.PID, m actorsys.Message) (any, error) {
-	p, _, err := s.handlerAt(ctx, to, m.Name)
+	s.mu.Lock()
+	running, ok := s.processes[to]
+	s.mu.Unlock()
+	if !ok {
+		return nil, fmt.Errorf("native: call %s on %v: %w", m.Name, to, actorsys.ErrNoProcess)
+	}
+	v, err := running.Call(ctx, m)
 	if err != nil {
+		if p, ok := running.(*process); ok {
+			return nil, fmt.Errorf("native: call %s on %s: %w", m.Name, p, err)
+		}
 		return nil, fmt.Errorf("native: call %s on %v: %w", m.Name, to, err)
 	}
-	req := request{Message: m, reply: make(chan result, 1)}
-	select {
-	case p.inbox <- req:
-	case <-ctx.Done():
-		return nil, fmt.Errorf("native: call %s on %s: %w", m.Name, p.label, ctx.Err())
-	}
-	select {
-	case res := <-req.reply:
-		if res.err != nil {
-			return nil, fmt.Errorf("native: call %s on %s: %w", m.Name, p.label, res.err)
-		}
-		return res.value, nil
-	case <-ctx.Done():
-		return nil, fmt.Errorf("native: call %s on %s: %w", m.Name, p.label, ctx.Err())
-	}
+	return v, nil
 }
 
 // Send queues the named handler on the process to and returns before the handler runs.
 // It refuses an actor's handler with a result, whose caller must use Call.
 // It waits for room in an actor's full inbox until ctx ends; a view with a full mailbox refuses the message.
 func (s *ActorSystem) Send(ctx context.Context, to actorsys.PID, m actorsys.Message) error {
-	if view, ok := s.viewAt(to); ok {
-		if !view.Deliver(m) {
+	s.mu.Lock()
+	running, ok := s.processes[to]
+	s.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("native: send %s to %v: %w", m.Name, to, actorsys.ErrNoProcess)
+	}
+	p, ok := running.(*process)
+	if !ok {
+		if !running.Deliver(m) {
 			return fmt.Errorf("native: send %s to %v: the view took no message, since its mailbox is full or it has ended", m.Name, to)
 		}
 		return nil
 	}
-	p, mode, err := s.handlerAt(ctx, to, m.Name)
+	mode, err := p.handler(ctx, m.Name)
 	if err != nil {
-		return fmt.Errorf("native: send %s to %v: %w", m.Name, to, err)
+		return fmt.Errorf("native: send %s to %s: %w", m.Name, p, err)
 	}
 	if mode != actor.DispatchSend {
-		return fmt.Errorf("native: send %s to %s: the handler returns a result, so its caller must use Call", m.Name, p.label)
+		return fmt.Errorf("native: send %s to %s: the handler returns a result, so its caller must use Call", m.Name, p)
 	}
 	select {
-	case p.inbox <- request{Message: m, reply: nil}:
+	case p.inbox <- m:
 		return nil
 	case <-ctx.Done():
-		return fmt.Errorf("native: send %s to %s: %w", m.Name, p.label, ctx.Err())
+		return fmt.Errorf("native: send %s to %s: %w", m.Name, p, ctx.Err())
 	}
 }
 
@@ -115,108 +116,95 @@ const inboxSize = 64
 // process is one actor: its handlers run in turn on the goroutine that reads inbox.
 type process struct {
 	spec  actor.Spec
-	label string        // the spec's name and the PID, for errors and the log
+	self  actorsys.PID
 	ready chan struct{} // closed when the factory and Init have ended
 	err   error         //exhaustruct:optional the failure of the start; set before ready closes
-	inbox chan request
+	inbox chan actorsys.Message
+}
+
+// String returns the spec's name and the PID, for errors and the log.
+func (p *process) String() string { return fmt.Sprintf("%s %v", p.spec.Name(), p.self) }
+
+// Call waits for the actor's start, queues the named handler and returns its reply.
+// It returns ErrNoProcess for an actor whose start failed.
+func (p *process) Call(ctx context.Context, m actorsys.Message) (any, error) {
+	if _, err := p.handler(ctx, m.Name); err != nil {
+		return nil, err
+	}
+	call := m.ExpectReply()
+	select {
+	case p.inbox <- call:
+	case <-ctx.Done():
+		return nil, ctx.Err() //nolint:wrapcheck // the actor system names the call
+	}
+	select {
+	case res := <-call.Result():
+		return res.Value, res.Err
+	case <-ctx.Done():
+		return nil, ctx.Err() //nolint:wrapcheck // the actor system names the call
+	}
+}
+
+// handler waits for the actor's start until ctx ends and returns how a caller reaches the named handler.
+func (p *process) handler(ctx context.Context, method string) (actor.DispatchMode, error) {
+	select {
+	case <-p.ready:
+	case <-ctx.Done():
+		return actor.DispatchNone, ctx.Err() //nolint:wrapcheck // the actor system names the call
+	}
+	if p.err != nil {
+		return actor.DispatchNone, actorsys.ErrNoProcess
+	}
+	mode := p.spec.DispatchMode(method)
+	if mode == actor.DispatchNone {
+		return actor.DispatchNone, fmt.Errorf("actor spec %s has no handler %s", p.spec.Name(), method)
+	}
+	return mode, nil
 }
 
 // Deliver queues a topic's message as a send; a full inbox refuses it.
 func (p *process) Deliver(m actorsys.Message) bool {
 	select {
-	case p.inbox <- request{Message: m, reply: nil}:
+	case p.inbox <- m:
 		return true
 	default:
 		return false
 	}
 }
 
-// request is one call waiting for its actor.
-type request struct {
-	actorsys.Message
-
-	reply chan result // nil for a send; buffered, so the actor never waits for a caller that left
-}
-
-// result is a handler's reply and error.
-type result struct {
-	value any
-	err   error
-}
-
-// viewAt returns the view that runs under the PID, if a view does.
-func (s *ActorSystem) viewAt(to actorsys.PID) (actorsys.Process, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	running, ok := s.processes[to]
-	if _, isActor := running.(*process); !ok || isActor {
-		return nil, false
-	}
-	return running, true
-}
-
-// handlerAt returns the started actor to and how a caller reaches its named handler.
-// It waits for the actor's start until ctx ends.
-func (s *ActorSystem) handlerAt(ctx context.Context, to actorsys.PID, method string) (*process, actor.DispatchMode, error) {
-	s.mu.Lock()
-	running, ok := s.processes[to]
-	s.mu.Unlock()
-	if !ok {
-		return nil, actor.DispatchNone, actorsys.ErrNoProcess
-	}
-	p, ok := running.(*process)
-	if !ok {
-		// TODO(bilus): Call a view by its PID.
-		return nil, actor.DispatchNone, errors.New("a call to a view is not supported")
-	}
-	select {
-	case <-p.ready:
-	case <-ctx.Done():
-		return nil, actor.DispatchNone, ctx.Err() //nolint:wrapcheck // Call and Send name the call
-	}
-	if p.err != nil {
-		return nil, actor.DispatchNone, actorsys.ErrNoProcess
-	}
-	mode := p.spec.DispatchMode(method)
-	if mode == actor.DispatchNone {
-		return nil, actor.DispatchNone, fmt.Errorf("actor spec %s has no handler %s", p.spec.Name(), method)
-	}
-	return p, mode, nil
-}
-
 // run starts the actor by its spec and then runs its handlers in turn, on the actor's own goroutine.
 // After a failed start it removes p with its subscriptions.
-func (s *ActorSystem) run(p *process, self actorsys.PID) {
+func (s *ActorSystem) run(p *process) {
 	root := new(url.URL)
 	root.Path = "/"
 	lv := livectx.WithActors(livectx.New(context.Background(), "", root, nil, false), s)
 	var dispatch actor.DispatchFn
 	var failed error
 	panicked := safe.Run(func() error {
-		dispatch, failed = p.spec.New(lv, self)
+		dispatch, failed = p.spec.New(lv, p.self)
 		return nil
 	})
 	if err := cmp.Or(panicked, failed); err != nil {
 		s.mu.Lock()
-		s.detach(self)
+		s.detach(p.self)
 		s.mu.Unlock()
-		p.err = fmt.Errorf("native: start actor %s: %w", p.label, err)
+		p.err = fmt.Errorf("native: start actor %s: %w", p, err)
 		close(p.ready)
 		return
 	}
 	close(p.ready)
-	for req := range p.inbox {
-		var res result
+	for m := range p.inbox {
+		var value any
 		// A panic becomes the error of its own call; the actor goes on.
-		res.err = safe.Run(func() (err error) {
-			res.value, err = dispatch(lv, req.Message)
+		err := safe.Run(func() (err error) {
+			value, err = dispatch(lv, m)
 			return err
 		})
 		switch {
-		case req.reply != nil:
-			req.reply <- res
-		case res.err != nil:
-			log.Printf("native: send %s to %s: %v", req.Name, p.label, res.err)
+		case m.ExpectsReply():
+			m.Reply(value, err)
+		case err != nil:
+			log.Printf("native: send %s to %s: %v", m.Name, p, err)
 		}
 	}
 }

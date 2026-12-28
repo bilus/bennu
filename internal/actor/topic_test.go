@@ -81,14 +81,14 @@ func TestBindLeavesAStateWithoutAnActorAsItIs(t *testing.T) {
 func TestDispatchRunsTheMethodThatTheMessageNames(t *testing.T) {
 	s := &shelf{Actor: actor.Actor{}, books: nil}
 	lv := ctx{user: "ann"}
-	if err := actor.Dispatch(lv, s, actorsys.Message{Name: "Store", Args: []any{"dune"}}); err != nil {
+	if _, err := actor.Dispatch(lv, s, actorsys.Message{Name: "Store", Args: []any{"dune"}}); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.books) != 1 || s.books[0] != "ann:dune" {
 		t.Fatalf("the shelf holds %v; want ann:dune, stored with the given context", s.books)
 	}
 	s.books = []string{"a", "b"}
-	if err := actor.Dispatch(lv, s, actorsys.Message{Name: "Store", Args: []any{"emma"}}); err != errFull {
+	if _, err := actor.Dispatch(lv, s, actorsys.Message{Name: "Store", Args: []any{"emma"}}); err != errFull {
 		t.Fatalf("Dispatch = %v; want the method's error", err)
 	}
 	cases := map[string]actorsys.Message{
@@ -97,7 +97,7 @@ func TestDispatchRunsTheMethodThatTheMessageNames(t *testing.T) {
 		"actor: handler Store of a *actor_test.shelf takes a string as argument 1, not a int": {Name: "Store", Args: []any{7}},
 	}
 	for want, m := range cases {
-		if err := actor.Dispatch(lv, s, m); err == nil || err.Error() != want {
+		if _, err := actor.Dispatch(lv, s, m); err == nil || err.Error() != want {
 			t.Errorf("Dispatch(%s) = %v; want %s", m.Name, err, want)
 		}
 	}
