@@ -7,7 +7,7 @@ import (
 	"github.com/bilus/bennu/internal/actorsys"
 )
 
-func TestAMessageThatExpectsAReplyTakesOne(t *testing.T) {
+func TestMessage_Reply_reachesWaitingSender(t *testing.T) {
 	t.Parallel()
 	failed := errors.New("failed")
 	for name, read := range map[string]bool{"before the sender read the first": false, "after the sender read the first": true} {
@@ -33,7 +33,7 @@ func TestAMessageThatExpectsAReplyTakesOne(t *testing.T) {
 	}
 }
 
-func TestAReplyToAMessageThatExpectsNonePanics(t *testing.T) {
+func TestMessage_Reply_panicsWithoutWaitingSender(t *testing.T) {
 	t.Parallel()
 	m := actorsys.Message{Name: "Rename", Args: nil}
 	if m.ExpectsReply() {

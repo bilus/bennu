@@ -13,7 +13,7 @@ import (
 // hooksRan is the context key of the names that the hooks of this test leave.
 type hooksRan struct{}
 
-func TestAJoinPassesItsContextThroughEachHookInOrder(t *testing.T) {
+func TestWithCtxHook_appliedInOrderAtJoin(t *testing.T) {
 	hook := func(name string) interpreter.Option {
 		return interpreter.WithCtxHook(func(lv livectx.Ctx) livectx.Ctx {
 			ran, _ := lv.Value(hooksRan{}).([]string)

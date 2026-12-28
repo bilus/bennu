@@ -16,7 +16,7 @@ type failure struct {
 
 func (f *failure) Fatalf(format string, args ...any) { f.message = fmt.Sprintf(format, args...) }
 
-func TestAssertEventuallyWaitsForTheConditionAndNamesWhatNeverCame(t *testing.T) {
+func TestAssertEventually(t *testing.T) {
 	t.Parallel()
 	polls := 0
 	passed := &failure{TB: t, message: ""}

@@ -65,7 +65,7 @@ func openDesk(t *testing.T) (bennu.Ctx, *websocket.Conn, bennu.PID) {
 	return app.Ctx(t.Context()), conn, <-joined
 }
 
-func TestASendToAViewsPIDRunsItsHandlerAndRendersTheView(t *testing.T) {
+func TestSend_toViewRendersView(t *testing.T) {
 	lv, conn, page := openDesk(t)
 
 	if err := livegen.Send(lv, page, "Renamed", "fresh"); err != nil {
@@ -81,7 +81,7 @@ func TestASendToAViewsPIDRunsItsHandlerAndRendersTheView(t *testing.T) {
 	}, "ErrNoProcess from a send to the ended view")
 }
 
-func TestACallToAViewsPIDReturnsTheHandlersResultAndRendersTheView(t *testing.T) {
+func TestCall_toViewRendersView(t *testing.T) {
 	lv, conn, page := openDesk(t)
 
 	if before, err := livegen.Call[string](lv, page, "Rename", "new"); before != "old" || err != nil {

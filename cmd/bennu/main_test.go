@@ -49,7 +49,7 @@ func has(t *testing.T, dir, name string) bool {
 	return err == nil
 }
 
-func TestBennuWritesOneTemplateForAFileAndTheProxiesTooForADirectory(t *testing.T) {
+func TestMain_proxiesForDirectoryAlone(t *testing.T) {
 	dir := gentest.WriteModule(t, "bennu.test", map[string]string{"shop/page.templ": shopPage, "shop/cart.go": shopCart})
 	run(t, dir, "shop/page.templ")
 	if !has(t, dir, "shop/page_templ.go") || has(t, dir, "shop/cart_proxy.go") {

@@ -15,7 +15,7 @@ func (f fixture) spawnAuditor(tally string) (actortest.AuditorRef, error) {
 	return actortest.AuditorRef{PID: pid}, err //nolint:wrapcheck // the test reads the error as it is
 }
 
-func TestAnActorSubscribesInItsInitAndABroadcastRunsItsMethod(t *testing.T) {
+func TestAuditor_Init_subscribesToTally(t *testing.T) {
 	f := startApp(t)
 	auditor, err := f.spawnAuditor("t1")
 	if err != nil {
@@ -39,7 +39,7 @@ func TestAnActorSubscribesInItsInitAndABroadcastRunsItsMethod(t *testing.T) {
 	}
 }
 
-func TestAnActorsFailedInitFailsItsSpawnAndLeavesNoSubscriber(t *testing.T) {
+func TestAuditor_Init_failureLeavesNoSubscriber(t *testing.T) {
 	f := startApp(t)
 	_, err := f.spawnAuditor("deaf")
 	if err == nil || !strings.HasSuffix(err.Error(), "the auditor hears nothing") {
@@ -50,7 +50,7 @@ func TestAnActorsFailedInitFailsItsSpawnAndLeavesNoSubscriber(t *testing.T) {
 	}
 }
 
-func TestInitIsNoHandler(t *testing.T) {
+func TestAuditor_Init_isNoHandler(t *testing.T) {
 	f := startApp(t)
 	auditor, err := f.spawnAuditor("t1")
 	if err != nil {

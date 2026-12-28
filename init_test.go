@@ -61,7 +61,7 @@ func renderGuest(_ bennu.Ctx, g *guest) (*tree.Tree, error) {
 	return tree.New([]string{"<p>greeting " + g.greeting + "</p>"}), nil
 }
 
-func TestInitRunsAfterMountInTheDeadRenderAndAtTheJoin(t *testing.T) {
+func TestHandler_initRunsAfterMount(t *testing.T) {
 	book := new(guestbook)
 	app := bennu.NewApp()
 	mux := http.NewServeMux()
@@ -92,7 +92,7 @@ func TestInitRunsAfterMountInTheDeadRenderAndAtTheJoin(t *testing.T) {
 	}
 }
 
-func TestAnInitErrorFailsTheViewAsAMountErrorDoes(t *testing.T) {
+func TestHandler_initErrorFailsView(t *testing.T) {
 	app := bennu.NewApp()
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/init", renderGuest, mountGuest(new(guestbook), true)))

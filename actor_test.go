@@ -39,7 +39,7 @@ func (v *visits) Next(bennu.Ctx) (string, error) {
 
 func (v *visits) Forget(bennu.Ctx) { v.n = 0 }
 
-func TestCodeOutsideAPageCallsASpawnedActor(t *testing.T) {
+func TestSpawn_actorCallableOutsidePage(t *testing.T) {
 	app := bennu.NewApp()
 	lv := app.Ctx(t.Context())
 	home, about := spawnVisits(t, lv, "home"), spawnVisits(t, lv, "about")
@@ -76,7 +76,7 @@ func renderVisitPage(lv bennu.Ctx, p *visitPage) (*tree.Tree, error) {
 	return tree.New([]string{"<p>" + p.label + ", " + label + "</p>"}), err
 }
 
-func TestAPageCallsAnActorInItsRenderAndAfterItsJoin(t *testing.T) {
+func TestSpawn_actorCallableFromPage(t *testing.T) {
 	app := bennu.NewApp()
 	home := spawnVisits(t, app.Ctx(t.Context()), "home")
 	mount := func(bennu.Params) (*visitPage, error) { return &visitPage{label: "", home: home}, nil }

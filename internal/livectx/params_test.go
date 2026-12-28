@@ -7,7 +7,7 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 )
 
-func TestParamsHoldsThePathValuesSessionAndURL(t *testing.T) {
+func TestParamsOf_pathValuesSessionAndURL(t *testing.T) {
 	u, err := url.Parse("http://shop.test/houses/mine/thermostat?unit=c")
 	if err != nil {
 		t.Fatal(err)
