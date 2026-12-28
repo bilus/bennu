@@ -20,12 +20,15 @@ func NewAuditor(tally string) *Auditor {
 	return &Auditor{tally: tally, seen: nil} //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
-// Init subscribes to the tally's events; the tally "deaf" fails.
+// Init subscribes to the tally's events; the tally "deaf" fails after it subscribed.
 func (a *Auditor) Init(lv bennu.Ctx) error {
+	if err := (TallyEventsTopic{Name: a.tally}).Subscribe(lv, a); err != nil {
+		return err
+	}
 	if a.tally == "deaf" {
 		return errors.New("the auditor hears nothing")
 	}
-	return TallyEventsTopic{Name: a.tally}.Subscribe(lv, a)
+	return nil
 }
 
 // Added records a total that the tally announced.
