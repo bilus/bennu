@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Ctx supplies callbacks with the process context and page information
@@ -44,6 +45,9 @@ type Ctx struct {
 
 	// actors runs the actors that Call and Send reach; nil outside an engine.
 	actors actorSystem //exhaustruct:optional
+
+	// callTimeout bounds a call to an actor; zero stands for DefaultCallTimeout.
+	callTimeout time.Duration //exhaustruct:optional
 }
 
 // Connected reports whether a socket is open: false on the dead render, true on
@@ -72,7 +76,8 @@ func New(
 
 // Connect returns a connected context for lv's request, with tables of its own.
 func Connect(lv Ctx) Ctx {
-	return WithActors(newCtx(lv.Context, lv.URL, lv.pathValues, lv.session, lv.id, true), lv.actors)
+	connected := WithActors(newCtx(lv.Context, lv.URL, lv.pathValues, lv.session, lv.id, true), lv.actors)
+	return connected.WithActorCallTimeout(lv.callTimeout)
 }
 
 // newCtx creates a context with fresh stream refs, warnings, targets and paths.
@@ -225,6 +230,13 @@ func (c Ctx) resetPaths() {
 
 // ID returns the component id, the page's own for a Ctx without WithID.
 func (c Ctx) ID() ID { return c.id }
+
+// WithActorCallTimeout returns a copy of the Ctx whose calls to actors wait d for a reply.
+// Zero restores DefaultCallTimeout; an earlier deadline of the Ctx still ends a call first.
+func (c Ctx) WithActorCallTimeout(d time.Duration) Ctx {
+	c.callTimeout = d
+	return c
+}
 
 // WithContext returns a copy of the Ctx over ctx.
 func (c Ctx) WithContext(ctx context.Context) Ctx {
