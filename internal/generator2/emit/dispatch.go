@@ -10,10 +10,17 @@ import (
 // dispatchTable is the table of one state type: the events that its
 // methods handle.
 type dispatchTable struct {
-	ctx      info.Param // the Ctx parameter of a template with the state
-	receiver info.Param // the state, as a template's parameter
-	methods  []string   // sorted, each once
+	ctx      info.Param       // the Ctx parameter of a template with the state
+	receiver info.Param       // the state, as a template's parameter
+	methods  []dispatchMethod // sorted by name, each once
 }
+
+// dispatchMethod is the method that a dispatch entry calls.
+type dispatchMethod interface {
+	Method() string
+}
+
+var _ dispatchMethod = info.HandlerAttribute{}
 
 // dispatchTables returns one table per type of a handler's receiver,
 // sorted by the type as written.
@@ -27,9 +34,9 @@ func dispatchTables(handlers []info.HandlerAttribute) []dispatchTable {
 		if !ok {
 			table = dispatchTable{ctx: h.Ctx(), receiver: h.Receiver(), methods: nil}
 		}
-		if !slices.Contains(table.methods, h.Method()) {
-			table.methods = append(table.methods, h.Method())
-			slices.Sort(table.methods)
+		if !slices.ContainsFunc(table.methods, func(m dispatchMethod) bool { return m.Method() == h.Method() }) {
+			table.methods = append(table.methods, h)
+			slices.SortFunc(table.methods, func(a, b dispatchMethod) int { return cmp.Compare(a.Method(), b.Method()) })
 		}
 		byType[key] = table
 	}

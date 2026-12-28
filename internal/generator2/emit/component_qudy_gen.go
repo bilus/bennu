@@ -274,13 +274,13 @@ func (%v) DispatchTable() livegen.DispatchTable {
 	return livegen.DispatchTable{
 `, /*line component_qudy.go:194*/ table.receiver.Type() /*line component_qudy.go:195*/, table.receiver.String())
 //line component_qudy.go:197
-	for _, method := range table.methods {
+	for _, m := range table.methods {
 //line component_qudy.go:198
 		qudyOut(`		%q: func(%v, _ livegen.Event) error {
 			%v.%v(%v)
 			return nil
 		},
-`, /*line component_qudy.go:198*/ fmt.Sprint(method), table.ctx.String() /*line component_qudy.go:199*/, state, method, ctx)
+`, /*line component_qudy.go:198*/ fmt.Sprint(m.Method()), table.ctx.String() /*line component_qudy.go:199*/, state, m.Method(), ctx)
 //line component_qudy.go:202
 	}
 //line component_qudy.go:203
