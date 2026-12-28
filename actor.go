@@ -1,8 +1,6 @@
 package bennu //nolint:revive // app.go holds the package comment
 
 import (
-	"context"
-
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
 )
@@ -31,6 +29,3 @@ type Topic = actor.Topic
 func Spawn[T actor.HasActor](lv Ctx, factory func() (*T, error)) (PID, error) {
 	return actor.Spawn(lv, factory) //nolint:wrapcheck // the actor system names the spawn
 }
-
-// Ctx returns a context outside any view, for calls to actors from other code.
-func (a App) Ctx(ctx context.Context) Ctx { return a.engine.Ctx(ctx) }

@@ -6,6 +6,7 @@ package bennu
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"embed"
 	"fmt"
@@ -97,6 +98,9 @@ func WithSocketPath(path string) AppOption {
 	mustBeMountPath("socket", path)
 	return func(o *appOptions) { o.socketPath = path }
 }
+
+// Ctx returns a context outside any view, for calls to actors from other code.
+func (app App) Ctx(ctx context.Context) Ctx { return app.engine.Ctx(ctx) }
 
 // Assets serves the embedded client bundles and the pattern to mount
 // them under: mux.Handle(app.Assets()). A request for
