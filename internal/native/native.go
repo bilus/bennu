@@ -136,7 +136,7 @@ func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinM
 		ended:    make(chan struct{}),
 	}
 	if c.actors != nil {
-		w.self = c.actors.AttachView(w)
+		w.self = c.actors.RegisterView(w)
 	}
 	c.workers.Add(1)
 	safe.Go(func() error { return c.run(w) })
@@ -158,7 +158,7 @@ func (c *Conn[T]) run(w *topicWorker) error {
 	w.end()
 	// NOTE: The actor system drops the view before crashed and down, which can wait for other processes.
 	if c.actors != nil {
-		c.actors.DetachView(w.self)
+		c.actors.UnregisterView(w.self)
 	}
 	if err != nil {
 		crash = c.crashed(w, err)

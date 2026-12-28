@@ -52,12 +52,12 @@ var (
 	other = actorsys.TopicAddress{Type: "shop.CartEvents", Name: "c2"}
 )
 
-// subscribe attaches each listener as a view, subscribes it to the topic and returns the views' PIDs.
+// subscribe registers each listener as a view, subscribes it to the topic and returns the views' PIDs.
 func subscribe(t *testing.T, s *native.ActorSystem, topic actorsys.TopicAddress, listeners ...*listener) []actorsys.PID {
 	t.Helper()
 	views := make([]actorsys.PID, 0, len(listeners))
 	for _, l := range listeners {
-		view := s.AttachView(l)
+		view := s.RegisterView(l)
 		if err := s.Subscribe(topic, view); err != nil {
 			t.Fatal(err)
 		}
@@ -116,14 +116,14 @@ func TestActorSystem_Subscribe_idempotent(t *testing.T) {
 	}
 }
 
-func TestActorSystem_DetachView_removesAllSubscriptions(t *testing.T) {
+func TestActorSystem_UnregisterView_removesAllSubscriptions(t *testing.T) {
 	s := native.NewActorSystem()
 	leaving, staying := new(listener), new(listener)
 	view := subscribe(t, s, added, leaving, staying)[0]
 	if err := s.Subscribe(other, view); err != nil {
 		t.Fatal(err)
 	}
-	s.DetachView(view)
+	s.UnregisterView(view)
 	for topic, want := range map[actorsys.TopicAddress]int{added: 1, other: 0} {
 		if reached, err := s.Broadcast(topic, actorsys.Message{Name: "Added", Args: []any{5}}); err != nil || reached != want {
 			t.Fatalf("Broadcast to %v = %d, %v; want %d", topic, reached, err, want)
@@ -136,8 +136,8 @@ func TestActorSystem_DetachView_removesAllSubscriptions(t *testing.T) {
 
 func TestActorSystem_Subscribe_errorOnInvalidTopicOrPID(t *testing.T) {
 	s := native.NewActorSystem()
-	gone := s.AttachView(new(listener))
-	s.DetachView(gone)
+	gone := s.RegisterView(new(listener))
+	s.UnregisterView(gone)
 	for name, c := range map[string]struct {
 		topic actorsys.TopicAddress
 		sub   actorsys.PID
@@ -151,24 +151,24 @@ func TestActorSystem_Subscribe_errorOnInvalidTopicOrPID(t *testing.T) {
 		if err := s.Subscribe(c.topic, c.sub); err == nil || err.Error() != c.want {
 			t.Errorf("%s: Subscribe = %v; want %s", name, err, c.want)
 		}
-		s.DetachView(c.sub) // must not panic
+		s.UnregisterView(c.sub) // must not panic
 	}
 	if _, err := s.Broadcast(actorsys.TopicAddress{Type: "", Name: "c1"}, actorsys.Message{Name: "Added", Args: nil}); err == nil || err.Error() != "native: broadcast Added: the topic has no type" {
 		t.Errorf("Broadcast = %v; want the error of a topic of no type", err)
 	}
 }
 
-func TestActorSystem_AttachView_nonZeroPID(t *testing.T) {
+func TestActorSystem_RegisterView_nonZeroPID(t *testing.T) {
 	s := native.NewActorSystem()
-	if view := s.AttachView(new(listener)); view.IsZero() || !actorsys.PID(0).IsZero() {
-		t.Fatalf("AttachView returned the PID %d; want a PID that is not zero, and zero alone as no process", view)
+	if view := s.RegisterView(new(listener)); view.IsZero() || !actorsys.PID(0).IsZero() {
+		t.Fatalf("RegisterView returned the PID %d; want a PID that is not zero, and zero alone as no process", view)
 	}
 }
 
 func TestActorSystem_Send_toView(t *testing.T) {
 	s := native.NewActorSystem()
 	open, full := &listener{full: false, calls: nil}, &listener{full: true, calls: nil}
-	view, busy := s.AttachView(open), s.AttachView(full)
+	view, busy := s.RegisterView(open), s.RegisterView(full)
 	full.self = busy
 	rename := actorsys.Message{Name: "Renamed", Args: []any{"fresh"}}
 	if err := s.Send(t.Context(), view, rename); err != nil || !slices.Equal(open.calls, []string{"Renamed[fresh]"}) {
