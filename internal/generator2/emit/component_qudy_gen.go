@@ -283,21 +283,55 @@ func (%v) DispatchTable() livegen.DispatchTable {
 //line component_qudy.go:201
 }
 
-// emitDispatchEntry writes one handler's dispatch entry.
+// emitDispatchEntry writes one handler's dispatch entry. It reads each
+// argument after the Ctx from the event by parameter name.
 //
-//	"Inc": func(lv bennu.Ctx, _ livegen.Event) error {
-//		c.Inc(lv)
+//	"Add": func(lv bennu.Ctx, e_qd1 livegen.Event) error {
+//		n_qd2, err_qd3 := livegen.Param[int](e_qd1, "n")
+//		if err_qd3 != nil {
+//			return err_qd3
+//		}
+//		c.Add(lv, n_qd2)
 //		return nil
 //	},
 func (w *codeEmitter) emitDispatchEntry(table dispatchTable, m dispatchMethod) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { w.emit(format, args...) })
-//line component_qudy.go:210
-	ctx, state := table.ctx.Name(), table.receiver.Name()
-//line component_qudy.go:211
-	qudyOut(`		%q: func(%v, _ livegen.Event) error {
-			%v.%v(%v)
+//line component_qudy.go:215
+	defer qudyScope()()
+	event := "_"
+	if len(m.ValueParams()) > 0 {
+		event = qudyGensym("e")
+	}
+//line component_qudy.go:219
+	qudyOut(`		%q: func(%v, %v livegen.Event) error {
+`, fmt.Sprint(m.Method()), table.ctx.String(), event)
+//line component_qudy.go:221
+	args := []string{table.ctx.Name()}
+	for _, p := range m.ValueParams() {
+		arg := qudyGensym(p.Name())
+		err_qd := qudyGensym("err")
+//line component_qudy.go:224
+		qudyOut(`			%v, %v := livegen.Param[%v](%v, %q)
+			if %v != nil {
+				return %v
+			}
+`, /*line component_qudy.go:224*/ arg, err_qd, p.Type(), event, fmt.Sprint(p.Name()) /*line component_qudy.go:225*/, err_qd /*line component_qudy.go:226*/, err_qd)
+//line component_qudy.go:228
+		args = append(args, arg)
+	}
+//line component_qudy.go:230
+	qudyOut(`			%v.%v(`, table.receiver.Name(), m.Method())
+//line component_qudy.go:230
+	for qudyI, qudyX := range args {
+		if qudyI > 0 {
+			qudyOut(", ")
+		}
+		qudyOut("%v", qudyX)
+	}
+//line component_qudy.go:230
+	qudyOut(`)
 			return nil
 		},
-`, /*line component_qudy.go:211*/ fmt.Sprint(m.Method()), table.ctx.String() /*line component_qudy.go:212*/, state, m.Method(), ctx)
-//line component_qudy.go:215
+`)
+//line component_qudy.go:233
 }

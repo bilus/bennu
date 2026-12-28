@@ -18,6 +18,7 @@ type dispatchTable struct {
 // dispatchMethod is the method that a dispatch entry calls.
 type dispatchMethod interface {
 	Method() string
+	ValueParams() []info.Param
 }
 
 var _ dispatchMethod = info.HandlerAttribute{}
