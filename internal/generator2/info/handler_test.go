@@ -234,3 +234,54 @@ func TestHandlerAttribute_Decl(t *testing.T) {
 		})
 	}
 }
+
+func TestHandlerAttribute_ValueParams(t *testing.T) {
+	const (
+		head  = "package page\n\nimport \"github.com/bilus/bennu\"\n\n"
+		templ = head + "templ page(lv bennu.Ctx, c *Counter) {\n\t<button phx-click={ c.Do }>+</button>\n}\n"
+	)
+	cases := []struct {
+		name  string
+		state string   // state.go after its package clause and the import of bennu
+		want  []string // each parameter as Go writes it
+	}{
+		{
+			name:  "a method with the Ctx alone",
+			state: "type Counter struct{}\n\nfunc (c *Counter) Do(lv bennu.Ctx) {}\n",
+			want:  nil,
+		},
+		{
+			name:  "two parameters after the Ctx",
+			state: "type Counter struct{}\n\nfunc (c *Counter) Do(lv bennu.Ctx, x int, label string) {}\n",
+			want:  []string{"x int", "label string"},
+		},
+		{
+			name:  "a method without parameters",
+			state: "type Counter struct{}\n\nfunc (c *Counter) Do() {}\n\nvar _ bennu.Ctx\n",
+			want:  nil,
+		},
+		{
+			name:  "a method of an embedded type",
+			state: "type Counter struct{ step }\n\ntype step struct{}\n\nfunc (s *step) Do(lv bennu.Ctx, n int) {}\n",
+			want:  []string{"n int"},
+		},
+		{
+			name:  "a method of an embedded interface, which has no declaration",
+			state: "type Counter struct{ doer }\n\ntype doer interface{ Do(lv bennu.Ctx, n int) }\n",
+			want:  nil,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := firstPackage(t, map[string]string{"state.go": head + c.state, "page.templ": templ})
+			h := lookupHandlerAttribute(t, p, firstExpressionAttribute(t, firstTemplate(t, p).Children))
+			var got []string
+			for _, param := range h.ValueParams() {
+				got = append(got, param.String())
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("got the value parameters %v, want %v", got, c.want)
+			}
+		})
+	}
+}

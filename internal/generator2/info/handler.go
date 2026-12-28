@@ -33,6 +33,17 @@ func (a HandlerAttribute) MethodValue() parser.Expression {
 	return a.value
 }
 
+// ValueParams returns the parameters after the Ctx, or none without a
+// known declaration.
+//
+//	func (c *Counter) Add(lv bennu.Ctx, n int)    n int
+func (a HandlerAttribute) ValueParams() []Param {
+	if a.decl == nil || len(a.decl.Params()) == 0 {
+		return nil
+	}
+	return a.decl.Params()[1:]
+}
+
 // Decl returns the handling method's declaration. It reports false for a
 // handler that names no declared method, such as a field of a function type.
 func (a HandlerAttribute) Decl() (FunctionDecl[Func], bool) {
