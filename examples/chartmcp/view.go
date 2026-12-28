@@ -24,6 +24,8 @@ func viewMeta() mcp.Meta {
 		"ui": map[string]any{"resourceUri": viewURI},
 		// NOTE: hosts that predate the 2026-01-26 spec read only this flat key.
 		"ui/resourceUri": viewURI,
+		// The Codex desktop app reads its preferred display mode from this key.
+		"openai/ui": map[string]any{"preferredModelDisplayMode": "fullscreen"},
 	}
 }
 
@@ -38,7 +40,10 @@ func addChartView(server *mcp.Server, pageOrigin string) {
 	meta := mcp.Meta{
 		"ui": map[string]any{"csp": csp},
 		// The Codex desktop app lets a view reach 127.0.0.1 only with this permission.
-		"openai/ui": map[string]any{"permissions": map[string]any{"loopbackNetwork": map[string]any{}}},
+		"openai/ui": map[string]any{
+			"permissions":          map[string]any{"loopbackNetwork": map[string]any{}},
+			"preferredDisplayMode": "fullscreen",
+		},
 	}
 	resource := &mcp.Resource{URI: viewURI, Name: "Chart view", MIMEType: viewMIME, Meta: meta}
 	server.AddResource(resource, func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {

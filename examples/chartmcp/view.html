@@ -61,7 +61,21 @@ app.ontoolresult = (result) => {
 	document.getElementById("full").disabled = false;
 	report(`chart ${out.id}`);
 	applyMode();
+	if (app.getHostContext()?.displayMode !== "fullscreen") {
+		requestMode("fullscreen");
+	}
 };
+
+// requestMode asks the host for a display mode; the host may refuse it.
+async function requestMode(mode) {
+	try {
+		const result = await app.requestDisplayMode({ mode });
+		report(`asked for ${mode}, got ${result.mode}`);
+		applyMode();
+	} catch (err) {
+		report(`display mode failed: ${err.message}`);
+	}
+}
 
 // applyMode shows the SVG preview inline and the live chart in full screen,
 // so a chart in the conversation holds no socket until someone opens it.
@@ -91,16 +105,10 @@ app.onhostcontextchanged = () => {
 	applyMode();
 };
 
-document.getElementById("full").onclick = async () => {
-	const mode = app.getHostContext()?.displayMode === "fullscreen" ? "inline" : "fullscreen";
-	try {
-		const result = await app.requestDisplayMode({ mode });
-		report(`asked for ${mode}, got ${result.mode}`);
-		applyMode();
-	} catch (err) {
-		report(`display mode failed: ${err.message}`);
-	}
+document.getElementById("full").onclick = () => {
+	requestMode(app.getHostContext()?.displayMode === "fullscreen" ? "inline" : "fullscreen");
 };
+
 // showLive runs the bennu chart page inside the view: the dead render's
 // container, bennu's client scripts and a socket straight to the page server.
 async function showLive(pageURL) {
