@@ -30,7 +30,7 @@ test('tally: a view opened later shows the total the actor kept', async ({ conte
   await expect(later.locator('#tally .total')).toHaveText('1');
 });
 
-test.skip('tally: an actor calls back the one view that asked', async ({ context }) => {
+test('tally: an actor calls back the one view that asked', async ({ context }) => {
   const first = await open(context, '/tally/echo');
   const second = await open(context, '/tally/echo');
 

@@ -16,13 +16,15 @@ func tallyViewTree(lv bennu.Ctx, p *tallyPage) (*livegen.Tree, error) {
 	t_qd1 := livegen.New(tallyViewTreeStatics[0])
 	t_qd1.Set(0, livegen.Text(/*line tally.templ:9:25*/p.Total/*line tally_live.go:17:88*/))
 	t_qd1.Set(1, livegen.Text(livegen.On(lv, "Add", livegen.Method[func(bennu.Ctx)](/*line tally.templ:10:35*/p.Add/*line tally_live.go:18:142*/))))
+	t_qd1.Set(2, livegen.Text(/*line tally.templ:11:26*/p.Reached/*line tally_live.go:19:91*/))
+	t_qd1.Set(3, livegen.Text(livegen.On(lv, "Ping", livegen.Method[func(bennu.Ctx)](/*line tally.templ:12:36*/p.Ping/*line tally_live.go:20:144*/))))
 	return t_qd1, nil
 }
 
 // tallyViewTreeStatics holds the statics of the trees that tallyViewTree builds. Every render
 // shares them, and none changes them.
 var tallyViewTreeStatics = [][]string{
-	{"<div id=\"tally\"><span class=\"total\">", "</span> <button class=\"add\" phx-click=\"", "\">+</button></div>"},
+	{"<div id=\"tally\"><span class=\"total\">", "</span> <button class=\"add\" phx-click=\"", "\">+</button> <span class=\"pinged\">", "</span> <button class=\"ping\" phx-click=\"", "\">ping</button></div>"},
 }
 
 // DispatchTable maps event names of tallyView to the functions that
@@ -31,6 +33,10 @@ func (p *tallyPage) DispatchTable() livegen.DispatchTable {
 	return livegen.DispatchTable{
 		"Add": func(lv bennu.Ctx, _ livegen.Event) error {
 			p.Add(lv)
+			return nil
+		},
+		"Ping": func(lv bennu.Ctx, _ livegen.Event) error {
+			p.Ping(lv)
 			return nil
 		},
 	}

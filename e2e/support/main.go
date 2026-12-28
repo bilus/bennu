@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
 	"net/http"
@@ -24,7 +25,13 @@ func main() {
 		opts = append(opts, devtool.Enable())
 	}
 	app := bennu.NewApp(opts...)
-	counts := &tallies{refs: map[string]actortest.TallyRef{}}
+	echo, err := bennu.Spawn(app.Ctx(context.Background()), func() (*Echo, error) {
+		return &Echo{}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	counts := &tallies{refs: map[string]actortest.TallyRef{}, echo: EchoRef{PID: echo}}
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", helloTree, mountHello))
 	mux.Handle(app.Handler("/counter", counterPageTree, mountCounter))

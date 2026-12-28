@@ -7,6 +7,17 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
+// EchoRef addresses the Echo that runs as the process PID.
+type EchoRef struct {
+	PID livegen.PID
+}
+
+// Ping runs the handler Ping and returns its error.
+func (ref EchoRef) Ping(lv bennu.Ctx, view bennu.PID) error {
+	_, err := livegen.Call[any](lv, ref.PID, "Ping", view)
+	return err
+}
+
 // tallyPageRef addresses the tallyPage that runs as the process PID.
 type tallyPageRef struct {
 	PID livegen.PID
@@ -15,6 +26,16 @@ type tallyPageRef struct {
 // Add queues the handler Add and returns before it runs.
 func (ref tallyPageRef) Add(lv bennu.Ctx) error {
 	return livegen.Send(lv, ref.PID, "Add")
+}
+
+// Ping queues the handler Ping and returns before it runs.
+func (ref tallyPageRef) Ping(lv bennu.Ctx) error {
+	return livegen.Send(lv, ref.PID, "Ping")
+}
+
+// Pinged queues the handler Pinged and returns before it runs.
+func (ref tallyPageRef) Pinged(lv bennu.Ctx) error {
+	return livegen.Send(lv, ref.PID, "Pinged")
 }
 
 // Added queues the handler Added and returns before it runs.
