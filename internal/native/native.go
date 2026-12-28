@@ -112,8 +112,9 @@ type topicWorker struct {
 	monitors []string
 	// self is the view's PID in the actor system; zero without one.
 	self actorsys.PID //exhaustruct:optional
-	// ended closes when the worker has ended, so a waiting call or monitor returns.
-	ended chan struct{}
+	// ended closes when the worker handles no further message, so a waiting call or monitor returns.
+	ended  chan struct{}
+	ending sync.Once //exhaustruct:optional
 }
 
 // startTopic starts the join's worker through safe.Go.
@@ -140,7 +141,6 @@ func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinM
 // internal crashes of this process so other processes can keep running.
 func (c *Conn[T]) run(w *topicWorker) error {
 	defer c.workers.Done()
-	defer close(w.ended)
 	var crash *effect.CrashReport
 	err := safe.Run(func() error {
 		defer w.interp.Close()
@@ -148,6 +148,7 @@ func (c *Conn[T]) run(w *topicWorker) error {
 		crash, err = c.loop(w)
 		return err
 	})
+	w.end()
 	// NOTE: The actor system drops the view before crashed and down, which can wait for other processes.
 	if c.actors != nil {
 		c.actors.DetachView(w.self)
@@ -169,6 +170,10 @@ func (c *Conn[T]) loop(w *topicWorker) (*effect.CrashReport, error) {
 			return nil, nil
 		case m := <-w.mbox:
 			effects, ended := w.interp.Handle(m.Event)
+			if ended {
+				// NOTE: Before the reply, which can wait for room in the outbox.
+				w.end()
+			}
 			effects, casts := splitCasts(effects, w.monitors)
 			if len(effects) > 0 {
 				queued, err := c.reply(m.Reply(effects))
@@ -252,16 +257,21 @@ func crashOf(effects []effect.Effect) *effect.CrashReport {
 	return nil
 }
 
+// end marks the worker as ended; later calls change nothing.
+func (w *topicWorker) end() { w.ending.Do(func() { close(w.ended) }) }
+
 // serverEvent wraps a payload for this worker with the sender's topic.
 func (w *topicWorker) serverEvent(from string, payload any) message.AnyMessage {
 	return message.NewMessage(w.topic, w.joinRef, "", event.NewServerEvent(from, payload))
 }
 
 // Deliver queues a topic's message as a server event and reports whether the mailbox took it.
-// A full mailbox drops the message with a logged warning, and a stopped process takes none.
+// A full mailbox drops the message with a logged warning, and a stopped or ended process takes none.
 func (w *topicWorker) Deliver(m actorsys.Message) bool {
 	select {
 	case <-w.stop:
+		return false
+	case <-w.ended:
 		return false
 	default:
 	}
@@ -278,6 +288,11 @@ func (w *topicWorker) Deliver(m actorsys.Message) bool {
 // It returns ErrNoProcess when the view ends before the result, and the error of ctx when ctx ends first.
 func (w *topicWorker) Call(ctx context.Context, m actorsys.Message) (any, error) {
 	call := m.ExpectReply()
+	select {
+	case <-w.ended:
+		return nil, actorsys.ErrNoProcess
+	default:
+	}
 	select {
 	case w.mbox <- w.serverEvent("", call):
 	case <-w.ended:

@@ -64,6 +64,9 @@ func (b *board) HandleClientEvent(_ livectx.Ctx, state any, _ event.ClientEvent)
 
 func (b *board) HandleServerEvent(_ livectx.Ctx, state any, e event.ServerEvent) (any, error) {
 	if call, ok := e.Payload.(actorsys.Message); ok {
+		if call.Name == "Crash" {
+			return state, errBoardBroke
+		}
 		b.calls <- call
 	}
 	return state, nil
