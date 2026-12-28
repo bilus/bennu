@@ -64,9 +64,10 @@ func TestActorSystem_Call_timeoutWhenViewBusyOrMailboxFull(t *testing.T) {
 	if err := call(); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("a call that waits for the busy view's reply returned %v; want the deadline's error", err)
 	}
-	var full error
-	for full == nil {
-		full = a.sys.Send(context.Background(), busy.PID(), actorsys.Message{Name: "Added", Args: []any{0}})
+	for {
+		if err := a.sys.Send(context.Background(), busy.PID(), actorsys.Message{Name: "Added", Args: []any{0}}); err != nil {
+			break
+		}
 	}
 	if err := call(); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("a call that waits for room in the busy view's mailbox returned %v; want the deadline's error", err)

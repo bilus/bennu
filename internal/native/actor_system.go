@@ -214,12 +214,11 @@ func (s *ActorSystem) run(p *actorProcess) {
 	root.Path = "/"
 	lv := livectx.WithActors(livectx.New(context.Background(), "", root, nil, false), s)
 	var dispatch actor.DispatchFn
-	var failed error
-	panicked := safe.Run(func() error {
-		dispatch, failed = p.spec.New(lv, p.self)
-		return nil
+	p.err = safe.Run(func() (err error) {
+		dispatch, err = p.spec.New(lv, p.self)
+		return err //nolint:wrapcheck // the deferred function names the start
 	})
-	if p.err = cmp.Or(panicked, failed); p.err != nil {
+	if p.err != nil {
 		return
 	}
 	started = true
