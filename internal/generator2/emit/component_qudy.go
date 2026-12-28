@@ -200,16 +200,34 @@ func (w *codeEmitter) emitDispatchTable(table dispatchTable) {
 	//`}
 }
 
-// emitDispatchEntry writes one handler's dispatch entry.
+// emitDispatchEntry writes one handler's dispatch entry. It reads each
+// argument after the Ctx from the event by parameter name.
 //
-//	"Inc": func(lv bennu.Ctx, _ livegen.Event) error {
-//		c.Inc(lv)
+//	"Add": func(lv bennu.Ctx, e_qd1 livegen.Event) error {
+//		n_qd2, err_qd3 := livegen.Param[int](e_qd1, "n")
+//		if err_qd3 != nil {
+//			return err_qd3
+//		}
+//		c.Add(lv, n_qd2)
 //		return nil
 //	},
 func (w *codeEmitter) emitDispatchEntry(table dispatchTable, m dispatchMethod) {
-	ctx, state := table.ctx.Name(), table.receiver.Name()
-	//`		~"{m.Method()}: func(~{table.ctx.String()}, _ livegen.Event) error {
-	//`			~state.~{m.Method()}(~ctx)
+	defer qudyScope()()
+	event := "_"
+	if len(m.ValueParams()) > 0 {
+		event = qudyGensym("e")
+	}
+	//`		~"{m.Method()}: func(~{table.ctx.String()}, ~event livegen.Event) error {
+	args := []string{table.ctx.Name()}
+	for _, p := range m.ValueParams() {
+		arg := qudyGensym(p.Name())
+		//`			~arg, err# := livegen.Param[~{p.Type()}](~event, ~"{p.Name()})
+		//`			if err# != nil {
+		//`				return err#
+		//`			}
+		args = append(args, arg)
+	}
+	//`			~{table.receiver.Name()}.~{m.Method()}(~@args)
 	//`			return nil
 	//`		},
 }
