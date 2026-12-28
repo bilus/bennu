@@ -9,7 +9,10 @@ type Actor struct {
 }
 
 // HasActor identifies a type that is an actor, by embedding Actor.
-type HasActor interface{ PID() actorsys.PID }
+type HasActor interface {
+	PID() actorsys.PID
+	hasActor()
+}
 
 // Bind tells the state's embedded Actor its process; a state without an Actor stays as it is.
 func Bind(state any, self actorsys.PID) {
@@ -22,3 +25,6 @@ func Bind(state any, self actorsys.PID) {
 func (a Actor) PID() actorsys.PID { return a.self }
 
 func (a *Actor) bind(self actorsys.PID) { a.self = self }
+
+// NOTE: hasActor is unexported, so HasActor holds for no type outside this package without an embedded Actor.
+func (Actor) hasActor() {}

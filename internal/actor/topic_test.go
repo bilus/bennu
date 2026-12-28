@@ -1,7 +1,7 @@
 package actor_test
 
 import (
-	"reflect"
+	"errors"
 	"testing"
 
 	"github.com/bilus/bennu/internal/actor"
@@ -41,6 +41,10 @@ func TestSubscribe_registersBoundProcess(t *testing.T) {
 	if len(d.asked) != 1 || d.asked[0] != "subscribe "+pkg+"shelfNews/n1 as <7>" {
 		t.Fatalf("the actor system got %v", d.asked)
 	}
+	d.err = errors.New("the topic is closed")
+	if err := actor.Subscribe[shelfNews](ctxAt(d), "n1", r); !errors.Is(err, d.err) {
+		t.Fatalf("Subscribe = %v; want the actor system's error %q", err, d.err)
+	}
 }
 
 func TestSubscribe_unboundStateNoopWhenDeadErrorWhenConnected(t *testing.T) {
@@ -61,13 +65,6 @@ func TestSubscribe_unboundStateNoopWhenDeadErrorWhenConnected(t *testing.T) {
 type plain struct{}
 
 func (*plain) Stored(ctx, string) {}
-
-func TestSubscribe_requiresEmbeddedActor(t *testing.T) {
-	hasActor := reflect.TypeFor[actor.HasActor]()
-	if !reflect.TypeFor[*reader]().Implements(hasActor) || reflect.TypeFor[*plain]().Implements(hasActor) {
-		t.Fatal("HasActor must hold for a state with an embedded Actor and for no other state")
-	}
-}
 
 func TestBind_noopWithoutActor(t *testing.T) {
 	r, p := new(reader), new(plain)
