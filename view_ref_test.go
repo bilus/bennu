@@ -15,7 +15,7 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// deskPage is a view that reports the PID of its process at each join.
+// deskPage is a view that reports the PID of its process once connected.
 type deskPage struct {
 	bennu.Actor
 
@@ -23,8 +23,8 @@ type deskPage struct {
 	joined chan<- bennu.PID
 }
 
-func (p *deskPage) Init(bennu.Ctx) error {
-	if !p.PID().IsZero() {
+func (p *deskPage) Init(lv bennu.Ctx) error {
+	if lv.Connected() {
 		p.joined <- p.PID()
 	}
 	return nil
