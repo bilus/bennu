@@ -16,6 +16,7 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/message"
 	"github.com/bilus/bennu/internal/native"
+	"github.com/bilus/bennu/test"
 	"github.com/bilus/bennu/internal/tree"
 )
 
@@ -145,18 +146,6 @@ func newConn(t *testing.T) (*native.Conn[message.Reply], *inbox) {
 	return c, collect(c)
 }
 
-func waitFor(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if cond() {
-			return
-		}
-		time.Sleep(2 * time.Millisecond)
-	}
-	t.Fatalf("timed out waiting for %s", what)
-}
-
 // TestOneProcessRepliesInDeliveryOrder checks ordered replies from one
 // process, with the join reply before every event reply.
 func TestOneProcessRepliesInDeliveryOrder(t *testing.T) {
@@ -169,7 +158,7 @@ func TestOneProcessRepliesInDeliveryOrder(t *testing.T) {
 		c.Deliver(message.NewMessage("t", "1", strconv.Itoa(100+i), event.ClientEvent{}))
 	}
 
-	waitFor(t, "all replies", func() bool { return len(in.got()) == n+1 })
+	test.AssertEventually(t, func() bool { return len(in.got()) == n+1 }, "all replies")
 	got := in.got()
 	if _, ok := got[0].Effects[0].(effect.Render); !ok || got[0].Ref != "1" {
 		t.Fatalf("first reply is not the join's: %+v", got[0])
@@ -189,7 +178,7 @@ func TestDeliverDoesNotWaitForHandle(t *testing.T) {
 	defer c.Close()
 
 	c.Spawn(interpreter.New(p), joinOf("t", "", "", event.Join{View: "p"}))
-	waitFor(t, "the join to start", func() bool { return p.inUse.Load() == 1 })
+	test.AssertEventually(t, func() bool { return p.inUse.Load() == 1 }, "the join to start")
 
 	returned := make(chan struct{})
 	go func() {
@@ -210,7 +199,7 @@ func TestDeliverAfterCloseSessionDrops(t *testing.T) {
 	defer c.Close()
 
 	c.Spawn(interpreter.New(&page{}), joinOf("t", "", "", event.Join{View: "p"}))
-	waitFor(t, "the join's reply", func() bool { return len(in.got()) == 1 })
+	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the join's reply")
 
 	c.CloseSession("t")
 	c.Deliver(eventOf("t"))
@@ -255,7 +244,7 @@ func TestCrashedMountRepliesWithACrashAndGoesDead(t *testing.T) {
 	defer c.Close()
 
 	c.Spawn(interpreter.New(&page{panics: true}), joinOf("t", "7", "7", event.Join{View: "p"}))
-	waitFor(t, "the crash", func() bool { return len(in.got()) == 1 })
+	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the crash")
 	r := in.got()[0]
 	if _, ok := r.Effects[0].(effect.Crash); !ok || r.Topic != "t" || r.JoinRef != "7" {
 		t.Fatalf("replied %+v, want a crash on t with join ref 7", r)
@@ -275,7 +264,7 @@ func TestCrashedMountRepliesWithACrashAndGoesDead(t *testing.T) {
 func TestAPanicInTheLoopCrashesTheProcess(t *testing.T) {
 	c, in := newConn(t)
 	c.Spawn(nil, joinOf("t", "7", "7", event.Join{View: "p"}))
-	waitFor(t, "the crash", func() bool { return len(in.got()) == 1 })
+	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the crash")
 	r := in.got()[0]
 	crash, ok := r.Effects[0].(effect.Crash)
 	if !ok || crash.Report.Phase != interpreter.PhaseInternal || r.Topic != "t" || r.JoinRef != "7" {
@@ -291,7 +280,7 @@ func TestJoinRepliesWithTheRenderedTree(t *testing.T) {
 	defer c.Close()
 
 	c.Spawn(interpreter.New(p), joinOf("t", "4", "4", event.Join{View: "p", URL: "http://x/hello", ClientURL: "http://x/hello"}))
-	waitFor(t, "the join's reply", func() bool { return len(in.got()) == 1 })
+	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the join's reply")
 	r := in.got()[0]
 	rendered, ok := r.Effects[0].(effect.Render)
 	if !ok || r.JoinRef != "4" || r.Ref != "4" {
@@ -314,14 +303,14 @@ func TestLeaveUnblocksAHandler(t *testing.T) {
 	defer c.Close()
 
 	c.Spawn(interpreter.New(p), joinOf("t", "4", "4", event.Join{View: "p", URL: "http://x/hello", ClientURL: "http://x/hello"}))
-	waitFor(t, "the join's reply", func() bool { return len(in.got()) == 1 })
+	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the join's reply")
 	c.Deliver(message.NewMessage("t", "4", "5", event.ClientEvent{}))
 	<-p.entered
 	if p.mountCtx().Err() != nil {
 		t.Fatal("the Ctx ended before the leave")
 	}
 	c.CloseSession("t")
-	waitFor(t, "the handler to return", func() bool { return len(in.got()) == 2 })
+	test.AssertEventually(t, func() bool { return len(in.got()) == 2 }, "the handler to return")
 }
 
 // TestCloseUnblocksAHandler checks that connection closure releases a waiting handler.
@@ -330,11 +319,11 @@ func TestCloseUnblocksAHandler(t *testing.T) {
 	c, in := newConn(t)
 
 	c.Spawn(interpreter.New(p), joinOf("t", "4", "4", event.Join{View: "p", URL: "http://x/hello", ClientURL: "http://x/hello"}))
-	waitFor(t, "the join's reply", func() bool { return len(in.got()) == 1 })
+	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the join's reply")
 	c.Deliver(message.NewMessage("t", "4", "5", event.ClientEvent{}))
 	<-p.entered
 	c.Close()
-	waitFor(t, "the handler to return", func() bool { return len(in.got()) == 2 })
+	test.AssertEventually(t, func() bool { return len(in.got()) == 2 }, "the handler to return")
 }
 
 // TestSpawnReplacesTheProcessOnRejoin checks that a rejoin mounts a fresh process.
@@ -344,14 +333,14 @@ func TestSpawnReplacesTheProcessOnRejoin(t *testing.T) {
 	defer c.Close()
 
 	c.Spawn(interpreter.New(p1), joinOf("t", "", "", event.Join{View: "p"}))
-	waitFor(t, "the first join", func() bool { return p1.joins() == 1 })
+	test.AssertEventually(t, func() bool { return p1.joins() == 1 }, "the first join")
 	c.Spawn(interpreter.New(p2), joinOf("t", "", "", event.Join{View: "p"}))
-	waitFor(t, "the second join", func() bool { return p2.joins() == 1 })
+	test.AssertEventually(t, func() bool { return p2.joins() == 1 }, "the second join")
 
 	if p1.joins() != 1 {
 		t.Fatalf("the replaced process's page joined %d times", p1.joins())
 	}
-	waitFor(t, "both replies", func() bool { return len(in.got()) == 2 })
+	test.AssertEventually(t, func() bool { return len(in.got()) == 2 }, "both replies")
 }
 
 // TestDeliverToUnknownTopicDrops checks that an unregistered topic needs no receiver.
@@ -430,14 +419,14 @@ func TestAPanicWhileEncodingCrashesTheProcess(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the monitor got no down message")
 	}
-	waitFor(t, "t's crash reply", func() bool {
+	test.AssertEventually(t, func() bool {
 		for _, r := range in.got() {
 			if crash, ok := r.Effects[0].(effect.Crash); ok && r.Topic == "t" && crash.Report.Phase == interpreter.PhaseInternal {
 				return true
 			}
 		}
 		return false
-	})
+	}, "t's crash reply")
 }
 
 // TestFullMailboxDropsRatherThanBlocks checks that excess messages are
@@ -448,7 +437,7 @@ func TestFullMailboxDropsRatherThanBlocks(t *testing.T) {
 	defer c.Close()
 
 	c.Spawn(interpreter.New(p), joinOf("t", "", "", event.Join{View: "p"}))
-	waitFor(t, "the join to start", func() bool { return p.inUse.Load() == 1 })
+	test.AssertEventually(t, func() bool { return p.inUse.Load() == 1 }, "the join to start")
 
 	done := make(chan struct{})
 	go func() {
@@ -463,7 +452,7 @@ func TestFullMailboxDropsRatherThanBlocks(t *testing.T) {
 		t.Fatal("Deliver blocked on a full mailbox")
 	}
 	close(p.gate)
-	waitFor(t, "the buffered replies", func() bool { return len(in.got()) == 65 })
+	test.AssertEventually(t, func() bool { return len(in.got()) == 65 }, "the buffered replies")
 	time.Sleep(50 * time.Millisecond)
 	if got := len(in.got()); got != 65 {
 		t.Fatalf("%d replies, want the join's plus a full mailbox of 64", got)

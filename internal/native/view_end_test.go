@@ -12,6 +12,7 @@ import (
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/native"
+	"github.com/bilus/bennu/test"
 )
 
 // crash calls the handler that crashes the board and returns the call's error.
@@ -31,7 +32,7 @@ func TestACallToAViewThatCrashesReturnsWhileAMonitorsMailboxIsFull(t *testing.T)
 	a.open(t, "lv:monitor", monitor)
 	withActors := interpreter.WithCtxHook(func(lv livectx.Ctx) livectx.Ctx { return livectx.WithActors(lv, a.sys) })
 	a.conn.Spawn(interpreter.New(child, withActors), joinOf("lv:child", "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}), "lv:monitor")
-	waitFor(t, "the child's join", func() bool { return len(a.in.got()) == 2 })
+	test.AssertEventually(t, func() bool { return len(a.in.got()) == 2 }, "the child's join")
 	a.conn.Deliver(eventOf("lv:monitor"))
 	<-monitor.entered // the monitor reads no further message
 	for n := range 64 {
@@ -102,7 +103,7 @@ func TestACallToAViewThatCrashesReturnsWhileTheOutboxIsFull(t *testing.T) {
 	for n := range 64 {
 		conn.Spawn(interpreter.New(newBoard(), withActors), joinOf("lv:fill"+strconv.Itoa(n), "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}))
 	}
-	waitFor(t, "a full outbox", func() bool { return len(conn.Replies()) == 64 })
+	test.AssertEventually(t, func() bool { return len(conn.Replies()) == 64 }, "a full outbox")
 
 	if err := crash(t, sys, b); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("the call to the crashed view returned %v; want ErrNoProcess", err)

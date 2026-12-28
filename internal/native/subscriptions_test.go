@@ -18,6 +18,7 @@ import (
 	"github.com/bilus/bennu/internal/message"
 	"github.com/bilus/bennu/internal/native"
 	"github.com/bilus/bennu/internal/tree"
+	"github.com/bilus/bennu/test"
 )
 
 // scores is the topic of these tests.
@@ -105,7 +106,7 @@ func (a arena) open(t *testing.T, topic string, b *board) {
 	before := len(a.in.got())
 	withActors := interpreter.WithCtxHook(func(lv livectx.Ctx) livectx.Ctx { return livectx.WithActors(lv, a.sys) })
 	a.conn.Spawn(interpreter.New(b, withActors), joinOf(topic, "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}))
-	waitFor(t, "the join's reply", func() bool { return len(a.in.got()) > before })
+	test.AssertEventually(t, func() bool { return len(a.in.got()) > before }, "the join's reply")
 }
 
 // score broadcasts one Added call and returns how many views took it.
@@ -162,7 +163,7 @@ func TestProcessEndRemovesItsSubscriptions(t *testing.T) {
 			old := b.PID()
 			c.end(t, a, b)
 			// NOTE: An ended view refuses every message, so the broadcasts below cannot show that the system removed it.
-			waitFor(t, "the ended view's removal", func() bool { return a.sys.Subscribe(scores, old) != nil })
+			test.AssertEventually(t, func() bool { return a.sys.Subscribe(scores, old) != nil }, "the ended view's removal")
 			// NOTE: Fewer broadcasts than a mailbox holds, so a full mailbox of the ended view cannot pass for its removal.
 			reached := -1
 			for range 30 {
@@ -189,7 +190,7 @@ func TestAnEndedViewCannotSubscribe(t *testing.T) {
 	a.open(t, "lv:1", b)
 	b.breaks = true
 	a.conn.Deliver(eventOf("lv:1"))
-	waitFor(t, "the crashed view's removal", func() bool { return a.score(t, 1) == 0 })
+	test.AssertEventually(t, func() bool { return a.score(t, 1) == 0 }, "the crashed view's removal")
 
 	err := livectx.Subscribe(b.lv, scores, b.PID())
 

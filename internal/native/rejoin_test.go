@@ -15,6 +15,7 @@ import (
 	"github.com/bilus/bennu/internal/message"
 	"github.com/bilus/bennu/internal/native"
 	"github.com/bilus/bennu/internal/tree"
+	"github.com/bilus/bennu/test"
 )
 
 var hello = event.Join{View: "p", URL: "http://x/hello", ClientURL: "http://x/hello", Session: nil}
@@ -83,7 +84,7 @@ func TestARejoinDuringTheJoinEndsTheFirstProcessWithoutACrash(t *testing.T) {
 	first := new(ctxPage)
 	first.gate = make(chan struct{})
 	checkRejoin(t, first, func(c *native.Conn[message.Reply]) {
-		waitFor(t, "the first mount", func() bool { return first.inUse.Load() == 1 })
+		test.AssertEventually(t, func() bool { return first.inUse.Load() == 1 }, "the first mount")
 		c.Spawn(interpreter.New(new(ctxPage)), joinOf("t", "3", "3", hello), "m")
 		close(first.gate)
 	})
@@ -95,7 +96,7 @@ func TestARejoinDuringAnEventEndsTheFirstProcessWithoutACrash(t *testing.T) {
 	first.wait, first.entered = true, make(chan struct{}, 1)
 	checkRejoin(t, first, func(c *native.Conn[message.Reply]) {
 		var click event.ClientEvent
-		waitFor(t, "the first render", func() bool { return first.mountCtx().Context != nil })
+		test.AssertEventually(t, func() bool { return first.mountCtx().Context != nil }, "the first render")
 		c.Deliver(message.NewMessage("t", "2", "5", click))
 		<-first.entered
 		c.Spawn(interpreter.New(new(ctxPage)), joinOf("t", "3", "3", hello), "m")

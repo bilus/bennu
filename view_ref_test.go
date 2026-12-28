@@ -6,13 +6,13 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gorilla/websocket"
 
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/internal/tree"
 	"github.com/bilus/bennu/livegen"
+	"github.com/bilus/bennu/test"
 )
 
 // deskPage is a view that reports the PID of its process once connected.
@@ -76,13 +76,9 @@ func TestASendToAViewsPIDRunsItsHandlerAndRendersTheView(t *testing.T) {
 	}
 
 	_ = conn.Close()
-	for range 200 {
-		if err := livegen.Send(lv, page, "Renamed", "late"); errors.Is(err, bennu.ErrNoProcess) {
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	t.Fatal("a send to the ended view never returned ErrNoProcess")
+	test.AssertEventually(t, func() bool {
+		return errors.Is(livegen.Send(lv, page, "Renamed", "late"), bennu.ErrNoProcess)
+	}, "ErrNoProcess from a send to the ended view")
 }
 
 func TestACallToAViewsPIDReturnsTheHandlersResultAndRendersTheView(t *testing.T) {
@@ -102,11 +98,8 @@ func TestACallToAViewsPIDReturnsTheHandlersResultAndRendersTheView(t *testing.T)
 	}
 
 	_ = conn.Close()
-	for range 200 {
-		if _, err := livegen.Call[string](lv, page, "Rename", "late"); errors.Is(err, bennu.ErrNoProcess) {
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	t.Fatal("a call to the ended view never returned ErrNoProcess")
+	test.AssertEventually(t, func() bool {
+		_, err := livegen.Call[string](lv, page, "Rename", "late")
+		return errors.Is(err, bennu.ErrNoProcess)
+	}, "ErrNoProcess from a call to the ended view")
 }
