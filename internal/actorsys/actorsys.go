@@ -61,6 +61,10 @@ func (m Message) Result() <-chan Result { return m.result }
 
 // Process lets an actor system reach whatever runs under a PID, such as a view.
 type Process interface {
+	// String names the process in errors and the log.
+	fmt.Stringer
+	// Send queues the message for its handler; an actor waits for room until ctx ends, a full view refuses.
+	Send(ctx context.Context, m Message) error
 	// Deliver queues the message without waiting and reports whether the process took it.
 	Deliver(m Message) bool
 	// Call runs the message's handler and returns its result, or ErrNoProcess once the process has ended.

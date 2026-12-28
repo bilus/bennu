@@ -2,6 +2,7 @@ package native_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -14,6 +15,16 @@ import (
 type listener struct {
 	full  bool
 	calls []string
+	self  actorsys.PID //exhaustruct:optional
+}
+
+func (l *listener) String() string { return l.self.String() }
+
+func (l *listener) Send(_ context.Context, m actorsys.Message) error {
+	if !l.Deliver(m) {
+		return errListenerFull
+	}
+	return nil
 }
 
 func (l *listener) Deliver(m actorsys.Message) bool {
@@ -28,6 +39,8 @@ func (l *listener) Deliver(m actorsys.Message) bool {
 func (l *listener) Call(_ context.Context, m actorsys.Message) (any, error) {
 	return "reply to " + m.Name, nil
 }
+
+var errListenerFull = errors.New("the listener is full")
 
 var (
 	added = actorsys.TopicAddress{Type: "shop.CartEvents", Name: "c1"}
@@ -141,15 +154,16 @@ func TestTheZeroPIDIdentifiesNoProcess(t *testing.T) {
 	}
 }
 
-func TestASendAndACallReachAViewAndAViewThatTakesNoMessageRefusesTheSend(t *testing.T) {
+func TestASendAndACallReachAViewAndTheSystemNamesAViewsRefusal(t *testing.T) {
 	s := native.NewActorSystem()
 	open, full := &listener{full: false, calls: nil}, &listener{full: true, calls: nil}
 	view, busy := s.AttachView(open), s.AttachView(full)
+	full.self = busy
 	rename := actorsys.Message{Name: "Renamed", Args: []any{"fresh"}}
 	if err := s.Send(t.Context(), view, rename); err != nil || !slices.Equal(open.calls, []string{"Renamed[fresh]"}) {
 		t.Fatalf("Send = %v, the view took %v; want the one message", err, open.calls)
 	}
-	want := "native: send Renamed to <2>: the view took no message, since its mailbox is full or it has ended"
+	want := "native: send Renamed to <2>: the listener is full"
 	if err := s.Send(t.Context(), busy, rename); err == nil || err.Error() != want {
 		t.Fatalf("Send to a full view = %v; want %q", err, want)
 	}

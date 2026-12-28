@@ -67,7 +67,8 @@ func TestACallToAViewThatCrashesReturnsWhileTheOutboxIsFull(t *testing.T) {
 	if err := crash(t, sys, b); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("the call to the crashed view returned %v; want ErrNoProcess", err)
 	}
-	if err := sys.Send(context.Background(), b.PID(), actorsys.Message{Name: "Added", Args: []any{1}}); err == nil {
-		t.Fatal("the crashed view took a send")
+	want := "native: send Added to <1>: the view took no message, since its mailbox is full or it has ended"
+	if err := sys.Send(context.Background(), b.PID(), actorsys.Message{Name: "Added", Args: []any{1}}); err == nil || err.Error() != want {
+		t.Fatalf("a send to the crashed view = %v; want %q", err, want)
 	}
 }
