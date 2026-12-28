@@ -69,12 +69,18 @@ type serverEventHandler interface {
 	HandleServerEvent(lv Ctx, e ServerEvent)
 }
 
-// HandleServerEvent runs the state's method that a topic's message names.
+// HandleServerEvent runs the state's method that a message names.
+// A sender that waits gets the method's result, also its error, and the view goes on.
 // For any other payload it invokes the state's server event handler, if present.
 // It returns the state for rendering.
 func (v *view) HandleServerEvent(lv Ctx, state any, e ServerEvent) (any, error) {
 	if m, ok := e.Payload.(actorsys.Message); ok {
-		return state, actor.Dispatch(lv, state, m) //nolint:wrapcheck // Dispatch names the state and the handler
+		v, err := actor.Dispatch(lv, state, m)
+		if m.ExpectsReply() {
+			m.Reply(v, err)
+			return state, nil
+		}
+		return state, err //nolint:wrapcheck // Dispatch names the state and the handler
 	}
 	if h, ok := state.(serverEventHandler); ok {
 		h.HandleServerEvent(lv, e)

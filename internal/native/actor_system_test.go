@@ -274,7 +274,7 @@ func TestCallRefusesAnUnknownPIDHandlerOrArgument(t *testing.T) {
 		want   string
 	}{
 		{9, "Deposit", []any{1}, "native: call Deposit on <9>: no process"},
-		{a1, "Close", nil, "native: call Close on <1>: actor spec " + accounts + " has no handler Close"},
+		{a1, "Close", nil, "native: call Close on " + accounts + " <1>: actor spec " + accounts + " has no handler Close"},
 		{a1, "Deposit", []any{"one"}, "native: call Deposit on " + accounts + " <1>: actor spec " + accounts + ": handler Deposit takes a int as argument 1, not a string"},
 	}
 	for _, c := range cases {
@@ -341,7 +341,7 @@ func TestSendRefusesAHandlerItCannotQueue(t *testing.T) {
 	}{
 		{a1, "Deposit", "native: send Deposit to " + accounts + " <1>: the handler returns a result, so its caller must use Call"},
 		{a1, "Withdraw", "native: send Withdraw to " + accounts + " <1>: the handler returns a result, so its caller must use Call"},
-		{a1, "Close", "native: send Close to <1>: actor spec " + accounts + " has no handler Close"},
+		{a1, "Close", "native: send Close to " + accounts + " <1>: actor spec " + accounts + " has no handler Close"},
 		{9, "Reset", "native: send Reset to <9>: no process"},
 	}
 	for _, c := range cases {
@@ -397,7 +397,7 @@ func TestACallToAnActorInsideItsInitEndsWithItsContext(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 	_, err := sys.Call(ctx, slow, actorsys.Message{Name: "Deposit", Args: []any{1}})
-	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: call Deposit on <1>: context deadline exceeded" {
+	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: call Deposit on "+accounts+" <1>: context deadline exceeded" {
 		t.Fatalf("err = %v", err)
 	}
 	close(b.vault) // Init returns
