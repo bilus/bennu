@@ -6,4 +6,5 @@ import "github.com/bilus/bennu"
 type News interface {
 	bennu.Topic
 	Added(lv bennu.Ctx, item string, topic int)
+	Updated(lv bennu.Ctx, News int)
 }

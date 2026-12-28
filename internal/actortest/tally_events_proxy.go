@@ -13,14 +13,14 @@ type TallyEventsTopic struct {
 }
 
 // Subscribe queues the topic's later calls for state, which embeds bennu.Actor.
-func (topic TallyEventsTopic) Subscribe(lv bennu.Ctx, state interface {
+func (topic_qd1 TallyEventsTopic) Subscribe(lv_qd2 bennu.Ctx, state_qd3 interface {
 	TallyEvents
 	livegen.HasActor
 }) error {
-	return livegen.Subscribe[TallyEvents](lv, topic.Name, state)
+	return livegen.Subscribe[TallyEvents](lv_qd2, topic_qd1.Name, state_qd3)
 }
 
 // Added queues the method Added for each subscriber and returns how many took it.
-func (topic TallyEventsTopic) Added(lv bennu.Ctx, total int) (int, error) {
-	return livegen.Broadcast[TallyEvents](lv, topic.Name, "Added", total)
+func (topic_qd1 TallyEventsTopic) Added(lv_qd2 bennu.Ctx, total_qd3 int) (int, error) {
+	return livegen.Broadcast[TallyEvents](lv_qd2, topic_qd1.Name, "Added", total_qd3)
 }

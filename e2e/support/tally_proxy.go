@@ -13,9 +13,9 @@ type EchoRef struct {
 }
 
 // Ping runs the handler Ping and returns its error.
-func (ref EchoRef) Ping(lv bennu.Ctx, view bennu.PID) error {
-	_, err := livegen.Call[any](lv, ref.PID, "Ping", view)
-	return err
+func (ref_qd1 EchoRef) Ping(lv_qd2 bennu.Ctx, view_qd3 bennu.PID) error {
+	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Ping", view_qd3)
+	return err_qd4
 }
 
 // tallyPageRef addresses the tallyPage that runs as the process PID.
@@ -24,21 +24,21 @@ type tallyPageRef struct {
 }
 
 // Add queues the handler Add and returns before it runs.
-func (ref tallyPageRef) Add(lv bennu.Ctx) error {
-	return livegen.Send(lv, ref.PID, "Add")
+func (ref_qd1 tallyPageRef) Add(lv_qd2 bennu.Ctx) error {
+	return livegen.Send(lv_qd2, ref_qd1.PID, "Add")
 }
 
 // Ping queues the handler Ping and returns before it runs.
-func (ref tallyPageRef) Ping(lv bennu.Ctx) error {
-	return livegen.Send(lv, ref.PID, "Ping")
+func (ref_qd1 tallyPageRef) Ping(lv_qd2 bennu.Ctx) error {
+	return livegen.Send(lv_qd2, ref_qd1.PID, "Ping")
 }
 
 // Pinged queues the handler Pinged and returns before it runs.
-func (ref tallyPageRef) Pinged(lv bennu.Ctx) error {
-	return livegen.Send(lv, ref.PID, "Pinged")
+func (ref_qd1 tallyPageRef) Pinged(lv_qd2 bennu.Ctx) error {
+	return livegen.Send(lv_qd2, ref_qd1.PID, "Pinged")
 }
 
 // Added queues the handler Added and returns before it runs.
-func (ref tallyPageRef) Added(lv bennu.Ctx, total int) error {
-	return livegen.Send(lv, ref.PID, "Added", total)
+func (ref_qd1 tallyPageRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
+	return livegen.Send(lv_qd2, ref_qd1.PID, "Added", total_qd3)
 }

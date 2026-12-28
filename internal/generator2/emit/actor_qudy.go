@@ -10,8 +10,8 @@ package emit
 //		PID livegen.PID
 //	}
 //
-//	func (ref TallyRef) Add(lv bennu.Ctx, n int) (int, error) {
-//		return livegen.Call[int](lv, ref.PID, "Add", n)
+//	func (ref_qd1 TallyRef) Add(lv_qd2 bennu.Ctx, n_qd3 int) (int, error) {
+//		return livegen.Call[int](lv_qd2, ref_qd1.PID, "Add", n_qd3)
 //	}
 func (w *codeEmitter) emitRef(actor, ref, pid string, methods []proxyMethod) {
 	//`
@@ -24,19 +24,19 @@ func (w *codeEmitter) emitRef(actor, ref, pid string, methods []proxyMethod) {
 		switch {
 		case m.queued:
 			//`// ~{m.name} queues the handler ~{m.name} and returns before it runs.
-			//`func (ref ~ref) ~{m.name}(~{m.params}) error {
+			//`func (~{m.receiver} ~ref) ~{m.name}(~{m.params}) error {
 			//`	return livegen.Send(~{m.args})
 			//`}
 		case m.reply != "":
 			//`// ~{m.name} runs the handler ~{m.name} and returns its reply.
-			//`func (ref ~ref) ~{m.name}(~{m.params}) (~{m.reply}, error) {
+			//`func (~{m.receiver} ~ref) ~{m.name}(~{m.params}) (~{m.reply}, error) {
 			//`	return livegen.Call[~{m.reply}](~{m.args})
 			//`}
 		default:
 			//`// ~{m.name} runs the handler ~{m.name} and returns its error.
-			//`func (ref ~ref) ~{m.name}(~{m.params}) error {
-			//`	_, err := livegen.Call[any](~{m.args})
-			//`	return err
+			//`func (~{m.receiver} ~ref) ~{m.name}(~{m.params}) error {
+			//`	_, ~{m.err} := livegen.Call[any](~{m.args})
+			//`	return ~{m.err}
 			//`}
 		}
 	}
@@ -48,17 +48,19 @@ func (w *codeEmitter) emitRef(actor, ref, pid string, methods []proxyMethod) {
 //		Name string
 //	}
 //
-//	func (topic TallyEventsTopic) Subscribe(lv bennu.Ctx, state interface {
+//	func (topic_qd1 TallyEventsTopic) Subscribe(lv_qd2 bennu.Ctx, state_qd3 interface {
 //		TallyEvents
 //		livegen.HasActor
 //	}) error {
-//		return livegen.Subscribe[TallyEvents](lv, topic.Name, state)
+//		return livegen.Subscribe[TallyEvents](lv_qd2, topic_qd1.Name, state_qd3)
 //	}
 //
-//	func (topic TallyEventsTopic) Added(lv bennu.Ctx, total int) (int, error) {
-//		return livegen.Broadcast[TallyEvents](lv, topic.Name, "Added", total)
+//	func (topic_qd1 TallyEventsTopic) Added(lv_qd2 bennu.Ctx, total_qd3 int) (int, error) {
+//		return livegen.Broadcast[TallyEvents](lv_qd2, topic_qd1.Name, "Added", total_qd3)
 //	}
 func (w *codeEmitter) emitTopic(iface, topic, ctx string, methods []proxyMethod) {
+	defer qudyScope()()
+	self, lv, state := qudyGensym("topic"), qudyGensym("lv"), qudyGensym("state")
 	//`
 	//`// ~topic addresses the ~iface topic at Name.
 	//`type ~topic struct {
@@ -66,16 +68,16 @@ func (w *codeEmitter) emitTopic(iface, topic, ctx string, methods []proxyMethod)
 	//`}
 	//`
 	//`// Subscribe queues the topic's later calls for state, which embeds bennu.Actor.
-	//`func (topic ~topic) Subscribe(lv ~ctx, state interface {
+	//`func (~self ~topic) Subscribe(~lv ~ctx, ~state interface {
 	//`	~iface
 	//`	livegen.HasActor
 	//`}) error {
-	//`	return livegen.Subscribe[~iface](lv, topic.Name, state)
+	//`	return livegen.Subscribe[~iface](~lv, ~{self}.Name, ~state)
 	//`}
 	for _, m := range methods {
 		//`
 		//`// ~{m.name} queues the method ~{m.name} for each subscriber and returns how many took it.
-		//`func (topic ~topic) ~{m.name}(~{m.params}) (int, error) {
+		//`func (~{m.receiver} ~topic) ~{m.name}(~{m.params}) (int, error) {
 		//`	return livegen.Broadcast[~iface](~{m.args})
 		//`}
 	}
