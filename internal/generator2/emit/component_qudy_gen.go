@@ -266,26 +266,38 @@ func (w *codeEmitter) emitDispatchTable(table dispatchTable) {
 	qudyOut := qudyDispatch(func(format string, args ...any) { w.emit(format, args...) })
 //line component_qudy.go:191
 	w.useImport(livegenImport)
-	ctx, state := table.ctx.Name(), table.receiver.Name()
-//line component_qudy.go:193
+//line component_qudy.go:192
 	qudyOut(`
 // DispatchTable maps the events of %v to the calls of its methods.
 func (%v) DispatchTable() livegen.DispatchTable {
 	return livegen.DispatchTable{
-`, /*line component_qudy.go:194*/ table.receiver.Type() /*line component_qudy.go:195*/, table.receiver.String())
-//line component_qudy.go:197
+`, /*line component_qudy.go:193*/ table.receiver.Type() /*line component_qudy.go:194*/, table.receiver.String())
+//line component_qudy.go:196
 	for _, m := range table.methods {
-//line component_qudy.go:198
-		qudyOut(`		%q: func(%v, _ livegen.Event) error {
-			%v.%v(%v)
-			return nil
-		},
-`, /*line component_qudy.go:198*/ fmt.Sprint(m.Method()), table.ctx.String() /*line component_qudy.go:199*/, state, m.Method(), ctx)
-//line component_qudy.go:202
+		w.emitDispatchEntry(table, m)
 	}
-//line component_qudy.go:203
+//line component_qudy.go:199
 	qudyOut(`	}
 }
 `)
-//line component_qudy.go:205
+//line component_qudy.go:201
+}
+
+// emitDispatchEntry writes one handler's dispatch entry.
+//
+//	"Inc": func(lv bennu.Ctx, _ livegen.Event) error {
+//		c.Inc(lv)
+//		return nil
+//	},
+func (w *codeEmitter) emitDispatchEntry(table dispatchTable, m dispatchMethod) {
+	qudyOut := qudyDispatch(func(format string, args ...any) { w.emit(format, args...) })
+//line component_qudy.go:210
+	ctx, state := table.ctx.Name(), table.receiver.Name()
+//line component_qudy.go:211
+	qudyOut(`		%q: func(%v, _ livegen.Event) error {
+			%v.%v(%v)
+			return nil
+		},
+`, /*line component_qudy.go:211*/ fmt.Sprint(m.Method()), table.ctx.String() /*line component_qudy.go:212*/, state, m.Method(), ctx)
+//line component_qudy.go:215
 }
