@@ -75,12 +75,16 @@ async function applyMode() {
 			await showLive(url);
 		} catch (err) {
 			liveFor = "";
-			report(`live view failed: ${err.message}`);
+			report(`live view failed for ${url}: ${err.message}`);
 		}
 	} else if (!full && liveFor) {
 		stopLive();
 	}
 }
+
+document.addEventListener("securitypolicyviolation", (e) => {
+	report(`content policy blocked ${e.blockedURI} by ${e.violatedDirective}`);
+});
 
 app.onhostcontextchanged = () => {
 	report("host context changed");
