@@ -35,7 +35,11 @@ func addChartView(server *mcp.Server, pageOrigin string) {
 		"resourceDomains": []string{"https://unpkg.com", pageOrigin},
 		"connectDomains":  []string{pageOrigin, strings.Replace(pageOrigin, "http:", "ws:", 1)},
 	}
-	meta := mcp.Meta{"ui": map[string]any{"csp": csp}}
+	meta := mcp.Meta{
+		"ui": map[string]any{"csp": csp},
+		// The Codex desktop app lets a view reach 127.0.0.1 only with this permission.
+		"openai/ui": map[string]any{"permissions": map[string]any{"loopbackNetwork": map[string]any{}}},
+	}
 	resource := &mcp.Resource{URI: viewURI, Name: "Chart view", MIMEType: viewMIME, Meta: meta}
 	server.AddResource(resource, func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
 		contents := &mcp.ResourceContents{URI: viewURI, MIMEType: viewMIME, Text: viewHTML, Meta: meta}

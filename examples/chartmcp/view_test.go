@@ -40,7 +40,13 @@ func TestAdmitSandbox_socketFromSandboxOrigin(t *testing.T) {
 	defer server.Close()
 	socket := "ws" + strings.TrimPrefix(server.URL, "http") + "/live/websocket?vsn=2.0.0"
 	const sandbox = "https://abc123.claudemcpcontent.com"
-	for origin, admitted := range map[string]bool{sandbox: true, "https://claudemcpcontent.com.example": false} {
+	origins := map[string]bool{
+		sandbox: true,
+		"https://abc.web-sandbox.oaiusercontent.com":  true,
+		"https://claudemcpcontent.com.example":        false,
+		"https://evil-web-sandbox.oaiusercontent.com": false,
+	}
+	for origin, admitted := range origins {
 		conn, _, err := websocket.DefaultDialer.Dial(socket, http.Header{"Origin": {origin}})
 		if err == nil {
 			_ = conn.Close()

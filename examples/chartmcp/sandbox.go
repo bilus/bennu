@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// admitSandbox lets Claude's sandboxed view use the page server: the view may
+// admitSandbox lets a host's sandboxed view use the page server: the view may
 // read pages across origins, and its socket passes bennu's same-origin check.
 //
 // TODO(bilus): replace it with an allowed-origins option of bennu's App.Socket.
@@ -21,9 +21,20 @@ func admitSandbox(next http.Handler) http.Handler {
 	})
 }
 
-// isSandbox reports whether origin is a Claude MCP Apps sandbox, which
-// Claude serves from a subdomain of claudemcpcontent.com.
+// sandboxDomains holds the domains that serve MCP App views: Claude's and
+// the Codex desktop app's.
+var sandboxDomains = []string{"claudemcpcontent.com", "web-sandbox.oaiusercontent.com"}
+
+// isSandbox reports whether origin is an MCP Apps sandbox of Claude or Codex.
 func isSandbox(origin string) bool {
 	u, err := url.Parse(origin)
-	return err == nil && u.Scheme == "https" && strings.HasSuffix(u.Hostname(), ".claudemcpcontent.com")
+	if err != nil || u.Scheme != "https" {
+		return false
+	}
+	for _, domain := range sandboxDomains {
+		if u.Hostname() == domain || strings.HasSuffix(u.Hostname(), "."+domain) {
+			return true
+		}
+	}
+	return false
 }
