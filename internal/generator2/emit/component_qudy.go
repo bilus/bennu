@@ -189,17 +189,27 @@ func (s liveTemplateCallSlot) emitSet(w *codeEmitter, tree string, i int) error 
 //	}
 func (w *codeEmitter) emitDispatchTable(table dispatchTable) {
 	w.useImport(livegenImport)
-	ctx, state := table.ctx.Name(), table.receiver.Name()
 	//`
 	//`// DispatchTable maps the events of ~{table.receiver.Type()} to the calls of its methods.
 	//`func (~{table.receiver.String()}) DispatchTable() livegen.DispatchTable {
 	//`	return livegen.DispatchTable{
 	for _, m := range table.methods {
-		//`		~"{m.Method()}: func(~{table.ctx.String()}, _ livegen.Event) error {
-		//`			~state.~{m.Method()}(~ctx)
-		//`			return nil
-		//`		},
+		w.emitDispatchEntry(table, m)
 	}
 	//`	}
 	//`}
+}
+
+// emitDispatchEntry writes one handler's dispatch entry.
+//
+//	"Inc": func(lv bennu.Ctx, _ livegen.Event) error {
+//		c.Inc(lv)
+//		return nil
+//	},
+func (w *codeEmitter) emitDispatchEntry(table dispatchTable, m dispatchMethod) {
+	ctx, state := table.ctx.Name(), table.receiver.Name()
+	//`		~"{m.Method()}: func(~{table.ctx.String()}, _ livegen.Event) error {
+	//`			~state.~{m.Method()}(~ctx)
+	//`			return nil
+	//`		},
 }
