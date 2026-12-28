@@ -131,7 +131,7 @@ func TestSpec_New_isolatedStatePerActor(t *testing.T) {
 	}
 }
 
-func TestDispatchFn_errorOnSignatureMismatch(t *testing.T) {
+func TestSpec_New_dispatchErrorOnSignatureMismatch(t *testing.T) {
 	a, err := shelfSpec(t).New(ctx{}, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -227,7 +227,7 @@ func (*tagged) Tag(_ ctx, what fmt.Stringer, note any) (string, error) {
 	return fmt.Sprint(what, " ", note), nil
 }
 
-func TestDispatchFn_acceptsInterfaceArguments(t *testing.T) {
+func TestSpec_New_dispatchAcceptsInterfaceArguments(t *testing.T) {
 	spec, err := actor.NewSpec[ctx](func() (*tagged, error) { return new(tagged), nil })
 	if err != nil {
 		t.Fatal(err)
