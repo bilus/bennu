@@ -9,10 +9,21 @@ import (
 	"github.com/bilus/bennu/internal/actortest"
 )
 
+// Echo is an actor that calls back the one view that pings it.
+type Echo struct {
+	bennu.Actor
+}
+
+// Ping tells the view that the ping arrived.
+func (e *Echo) Ping(lv bennu.Ctx, view bennu.PID) error {
+	return tallyPageRef{PID: view}.Pinged(lv)
+}
+
 // tallies holds the one tally of each key, which the first page of the key spawns.
 type tallies struct {
 	mu   sync.Mutex
 	refs map[string]actortest.TallyRef
+	echo EchoRef
 }
 
 // at returns the tally of key and spawns it at the first request.
@@ -36,7 +47,8 @@ func (ts *tallies) at(lv bennu.Ctx, key string) (actortest.TallyRef, error) {
 type tallyPage struct {
 	bennu.Actor
 
-	Total int
+	Total   int
+	Reached string // "yes" once the echo called this view back
 
 	key     string
 	tallies *tallies
@@ -45,7 +57,7 @@ type tallyPage struct {
 
 // mount creates the page of the tally that the path names.
 func (ts *tallies) mount(p bennu.Params) (*tallyPage, error) {
-	return &tallyPage{Total: 0, key: p.PathValue("key"), tallies: ts, tally: actortest.TallyRef{PID: 0}}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
+	return &tallyPage{Total: 0, Reached: "no", key: p.PathValue("key"), tallies: ts, tally: actortest.TallyRef{PID: 0}}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
 // Init subscribes to the tally's events and then reads its total.
@@ -73,6 +85,18 @@ func (p *tallyPage) Add(lv bennu.Ctx) {
 	if _, err := p.tally.Announce(lv); err != nil {
 		panic(err)
 	}
+}
+
+// Ping is the handler of the ping button: it gives the echo this view's PID.
+func (p *tallyPage) Ping(lv bennu.Ctx) {
+	if err := p.tallies.echo.Ping(lv, p.PID()); err != nil {
+		panic(err)
+	}
+}
+
+// Pinged records the echo's call to this view.
+func (p *tallyPage) Pinged(bennu.Ctx) {
+	p.Reached = "yes"
 }
 
 // Added shows the total that the tally announced.
