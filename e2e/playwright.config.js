@@ -30,6 +30,7 @@ module.exports = defineConfig({
       use: { baseURL: 'http://127.0.0.1:4004' },
     },
     ...examples.map(exampleProject),
+    exampleProject({ name: 'counters-nats', port: 4020 }),
   ],
   webServer: [
     {
@@ -48,5 +49,18 @@ module.exports = defineConfig({
       reuseExistingServer: false,
     },
     ...examples.map(exampleServer),
+    // Two replicas of counters-nats, each with its own NATS server; the second joins the first.
+    {
+      command: 'go run . -addr 127.0.0.1:4020 -cluster 127.0.0.1:4320',
+      cwd: '../examples/counters-nats',
+      port: 4020,
+      reuseExistingServer: false,
+    },
+    {
+      command: 'go run . -addr 127.0.0.1:4021 -cluster 127.0.0.1:4321 -peers 127.0.0.1:4320',
+      cwd: '../examples/counters-nats',
+      port: 4021,
+      reuseExistingServer: false,
+    },
   ],
 });
