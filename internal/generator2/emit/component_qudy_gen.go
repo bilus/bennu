@@ -308,30 +308,31 @@ func (w *codeEmitter) emitDispatchEntry(table dispatchTable, m dispatchMethod) {
 //line component_qudy.go:221
 	args := []string{table.ctx.Name()}
 	for _, p := range m.ValueParams() {
+		w.useReferencedImports(p.Imports())
 		arg := qudyGensym(p.Name())
 		err_qd := qudyGensym("err")
-//line component_qudy.go:224
+//line component_qudy.go:225
 		qudyOut(`			%v, %v := livegen.Param[%v](%v, %q)
 			if %v != nil {
 				return %v
 			}
-`, /*line component_qudy.go:224*/ arg, err_qd, p.Type(), event, fmt.Sprint(p.Name()) /*line component_qudy.go:225*/, err_qd /*line component_qudy.go:226*/, err_qd)
-//line component_qudy.go:228
+`, /*line component_qudy.go:225*/ arg, err_qd, p.Type(), event, fmt.Sprint(p.Name()) /*line component_qudy.go:226*/, err_qd /*line component_qudy.go:227*/, err_qd)
+//line component_qudy.go:229
 		args = append(args, arg)
 	}
-//line component_qudy.go:230
+//line component_qudy.go:231
 	qudyOut(`			%v.%v(`, table.receiver.Name(), m.Method())
-//line component_qudy.go:230
+//line component_qudy.go:231
 	for qudyI, qudyX := range args {
 		if qudyI > 0 {
 			qudyOut(", ")
 		}
 		qudyOut("%v", qudyX)
 	}
-//line component_qudy.go:230
+//line component_qudy.go:231
 	qudyOut(`)
 			return nil
 		},
 `)
-//line component_qudy.go:233
+//line component_qudy.go:234
 }

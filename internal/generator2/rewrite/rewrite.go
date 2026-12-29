@@ -40,6 +40,9 @@ func Handlers(p *info.Package, f info.TemplFile) error {
 			continue
 		}
 		witnessed := witnessedHandler(h, h.MethodValue(), f.Path())
+		for _, p := range h.ValueParams() {
+			addReferencedImports(f, p.Imports())
+		}
 		a.Node().Expression.Value = qudyCapture(func() { emitHandlerCall(h, witnessed) })
 		rewritten = true
 	}
@@ -155,8 +158,29 @@ func addImport(f info.TemplFile, path string) {
 	if hasImport(f, path) {
 		return
 	}
+	insertImport(f, info.NewImportStatement("", path))
+}
+
+// addReferencedImports adds missing imports for handler parameter types. It
+// checks both name and path.
+//
+//	other.Amount    import other "example.com/model"
+func addReferencedImports(f info.TemplFile, refs []info.ImportReference) {
+	for _, r := range refs {
+		if !slices.Contains(f.Imports(), r.Statement()) {
+			insertImport(f, r.Statement())
+		}
+	}
+}
+
+// insertImport puts the import before the other nodes of the templ file.
+func insertImport(f info.TemplFile, i info.ImportStatement) {
+	text := "import " + strconv.Quote(i.Path())
+	if i.Name() != "" {
+		text = "import " + i.Name() + " " + strconv.Quote(i.Path())
+	}
 	tree := f.Tree()
-	imp := &parser.TemplateFileGoExpression{Expression: newExpression("import " + strconv.Quote(path)), BeforePackage: false}
+	imp := &parser.TemplateFileGoExpression{Expression: newExpression(text), BeforePackage: false}
 	tree.Nodes = slices.Insert(tree.Nodes, 0, parser.TemplateFileNode(imp))
 }
 

@@ -125,6 +125,62 @@
     - want: "6"
       in: "#count"
 
+- name: a handler takes model.Amount without a model import in page.templ
+  files:
+    model/model.go: |
+      package model
+
+      type Amount = int
+  state: |
+    import (
+    	"github.com/bilus/bennu"
+    	"gentest.case/model"
+    )
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Add(lv bennu.Ctx, n model.Amount) { c.Count += n }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <p id="count">{ c.Count }</p>
+      <button id="five" phx-click={ c.Add } phx-value-n="5">+5</button>
+    }
+  new: "&Counter{}"
+  steps:
+    - click: "#five"
+    - want: "5"
+      in: "#count"
+
+- name: state.go imports model as other for a handler parameter
+  files:
+    model/model.go: |
+      package model
+
+      type Amount = int
+  state: |
+    import (
+    	"github.com/bilus/bennu"
+    	other "gentest.case/model"
+    )
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Add(lv bennu.Ctx, n other.Amount) { c.Count += n }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <p id="count">{ c.Count }</p>
+      <button id="five" phx-click={ c.Add } phx-value-n="5">+5</button>
+    }
+  new: "&Counter{}"
+  steps:
+    - click: "#five"
+    - want: "5"
+      in: "#count"
+
 - name: a handler with a variadic parameter
   state: |
     import "github.com/bilus/bennu"

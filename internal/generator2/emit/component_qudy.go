@@ -220,6 +220,7 @@ func (w *codeEmitter) emitDispatchEntry(table dispatchTable, m dispatchMethod) {
 	//`		~"{m.Method()}: func(~{table.ctx.String()}, ~event livegen.Event) error {
 	args := []string{table.ctx.Name()}
 	for _, p := range m.ValueParams() {
+		w.useReferencedImports(p.Imports())
 		arg := qudyGensym(p.Name())
 		//`			~arg, err# := livegen.Param[~{p.Type()}](~event, ~"{p.Name()})
 		//`			if err# != nil {
