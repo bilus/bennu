@@ -201,7 +201,7 @@ func (w *codeEmitter) emitDispatchTable(table dispatchTable) {
 }
 
 // emitDispatchEntry writes one handler's dispatch entry. It reads each
-// argument after the Ctx from the event by parameter name.
+// argument after the Ctx from the event under its valueKey.
 //
 //	"Add": func(lv bennu.Ctx, e_qd1 livegen.Event) error {
 //		n_qd2, err_qd3 := livegen.Param[int](e_qd1, "n")
@@ -222,7 +222,7 @@ func (w *codeEmitter) emitDispatchEntry(table dispatchTable, m dispatchMethod) {
 	for _, p := range m.ValueParams() {
 		w.useReferencedImports(p.Imports())
 		arg := qudyGensym(p.Name())
-		//`			~arg, err# := livegen.Param[~{p.Type()}](~event, ~"{p.Name()})
+		//`			~arg, err# := livegen.Param[~{p.Type()}](~event, ~"{valueKey(p)})
 		//`			if err# != nil {
 		//`				return err#
 		//`			}

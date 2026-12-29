@@ -3,6 +3,7 @@ package emit
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"github.com/bilus/bennu/internal/generator2/info"
 )
@@ -49,4 +50,18 @@ func dispatchTables(handlers []info.HandlerAttribute) []dispatchTable {
 		return cmp.Compare(a.receiver.Type().String(), b.receiver.Type().String())
 	})
 	return tables
+}
+
+// valueKey returns the event key for a parameter. The browser's HTML parser
+// lowercases ASCII letters in attribute names. The Phoenix client strips the
+// phx-value- prefix.
+//
+//	itemID    itemid
+func valueKey(p info.Param) string {
+	return strings.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + 'a' - 'A'
+		}
+		return r
+	}, p.Name())
 }

@@ -125,6 +125,46 @@
     - want: "6"
       in: "#count"
 
+- name: a parameter named itemID gets the value of phx-value-itemID
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Add(lv bennu.Ctx, itemID int) { c.Count += itemID }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <p id="count">{ c.Count }</p>
+      <button id="seven" phx-click={ c.Add } phx-value-itemID="7">+7</button>
+    }
+  new: "&Counter{}"
+  steps:
+    - click: "#seven"
+    - want: "7"
+      in: "#count"
+
+- name: a parameter named itemID gets the value of phx-value-itemid
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Counter struct{ Count int }
+
+    func (c *Counter) Add(lv bennu.Ctx, itemID int) { c.Count += itemID }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      <p id="count">{ c.Count }</p>
+      <button id="seven" phx-click={ c.Add } phx-value-itemid="7">+7</button>
+    }
+  new: "&Counter{}"
+  steps:
+    - click: "#seven"
+    - want: "7"
+      in: "#count"
+
 - name: a handler takes model.Amount without a model import in page.templ
   files:
     model/model.go: |

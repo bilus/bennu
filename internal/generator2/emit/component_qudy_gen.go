@@ -284,7 +284,7 @@ func (%v) DispatchTable() livegen.DispatchTable {
 }
 
 // emitDispatchEntry writes one handler's dispatch entry. It reads each
-// argument after the Ctx from the event by parameter name.
+// argument after the Ctx from the event under its valueKey.
 //
 //	"Add": func(lv bennu.Ctx, e_qd1 livegen.Event) error {
 //		n_qd2, err_qd3 := livegen.Param[int](e_qd1, "n")
@@ -316,7 +316,7 @@ func (w *codeEmitter) emitDispatchEntry(table dispatchTable, m dispatchMethod) {
 			if %v != nil {
 				return %v
 			}
-`, /*line component_qudy.go:225*/ arg, err_qd, p.Type(), event, fmt.Sprint(p.Name()) /*line component_qudy.go:226*/, err_qd /*line component_qudy.go:227*/, err_qd)
+`, /*line component_qudy.go:225*/ arg, err_qd, p.Type(), event, fmt.Sprint(valueKey(p)) /*line component_qudy.go:226*/, err_qd /*line component_qudy.go:227*/, err_qd)
 //line component_qudy.go:229
 		args = append(args, arg)
 	}
