@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	parser "github.com/a-h/templ/parser/v2"
+	"golang.org/x/tools/go/packages"
 )
 
 // MethodValue is a method selected on a receiver.
@@ -25,22 +26,13 @@ type MethodValue struct {
 //	c.Add(lv, 5)    method value c.Add, arguments lv and 5
 type MethodCall struct {
 	Method MethodValue
-	Args   []Argument
+	Args   []Expression
 }
 
 // Receiver is a method value's receiver: any expression.
 //
 //	c, (*c), c.Other, f()
 type Receiver struct {
-	Expr   parser.Expression // its text and place in the templ file
-	root   *types.Var        // the variable at its root; nil for another root, such as f()
-	fields []*types.Var      // the fields selected after the root
-}
-
-// Argument is one argument of a call: any expression.
-//
-//	lv, a + 5
-type Argument struct {
 	Expr   parser.Expression // its text and place in the templ file
 	root   *types.Var        // the variable at its root; nil for another root, such as f()
 	fields []*types.Var      // the fields selected after the root
@@ -85,10 +77,10 @@ func (r Receiver) IsLocal(name string) bool {
 
 // IsParam matches the named parameter, ignoring parentheses, * and &.
 //
-//	lv, (lv)          true for lv
-//	lv.WithID("x")    false
-func (a Argument) IsParam(name string) bool {
-	return len(a.fields) == 0 && isParam(a.root, name)
+//	c, (c), (*c)      true for c
+//	c.Other, f(c)     false
+func (e Expression) IsParam(name string) bool {
+	return len(e.fields) == 0 && isParam(e.root, name)
 }
 
 // excerpt cuts parts out of one templ expression by the nodes of its copy
@@ -130,7 +122,8 @@ func (x excerpt) of(n ast.Node) parser.Expression {
 //	c.Inc        a method value
 //	c.Inc(lv)    a method call
 //	c.Count      neither
-func methodOf(info *types.Info, e parser.Expression, expr ast.Expr) (*MethodValue, *MethodCall) {
+func methodOf(pkg *packages.Package, e parser.Expression, expr ast.Expr) (*MethodValue, *MethodCall) {
+	info := pkg.TypesInfo
 	x := ast.Unparen(expr)
 	call, isCall := x.(*ast.CallExpr)
 	if isCall {
@@ -146,24 +139,24 @@ func methodOf(info *types.Info, e parser.Expression, expr ast.Expr) (*MethodValu
 	}
 	at := newExcerpt(e, expr)
 	if !isCall {
-		value := newMethodValue(info, at, sel, method, e)
+		value := newMethodValue(pkg, at, sel, method, e)
 		return &value, nil
 	}
-	called := newMethodCall(info, at, newMethodValue(info, at, sel, method, at.of(call.Fun)), call.Args)
+	called := newMethodCall(pkg, at, newMethodValue(pkg, at, sel, method, at.of(call.Fun)), call.Args)
 	return nil, &called
 }
 
 // newMethodValue returns the method value of a selector with its method.
 // The text is the method value's own, at its place in the templ file.
-func newMethodValue(info *types.Info, at excerpt, sel *ast.SelectorExpr, method *types.Func, text parser.Expression) MethodValue {
-	return MethodValue{Receiver: newReceiver(info, at, sel.X), Expr: text, method: method}
+func newMethodValue(pkg *packages.Package, at excerpt, sel *ast.SelectorExpr, method *types.Func, text parser.Expression) MethodValue {
+	return MethodValue{Receiver: newReceiver(pkg.TypesInfo, at, sel.X), Expr: text, method: method}
 }
 
 // newMethodCall returns the call of a method value with those arguments.
-func newMethodCall(info *types.Info, at excerpt, value MethodValue, args []ast.Expr) MethodCall {
-	call := MethodCall{Method: value, Args: make([]Argument, 0, len(args))}
+func newMethodCall(pkg *packages.Package, at excerpt, value MethodValue, args []ast.Expr) MethodCall {
+	call := MethodCall{Method: value, Args: make([]Expression, 0, len(args))}
 	for _, a := range args {
-		call.Args = append(call.Args, newArgument(info, at, a))
+		call.Args = append(call.Args, newExpression(pkg, at, a))
 	}
 	return call
 }
@@ -174,6 +167,27 @@ func newMethodCall(info *types.Info, at excerpt, value MethodValue, args []ast.E
 func newReceiver(info *types.Info, at excerpt, x ast.Expr) Receiver {
 	root, fields := fieldPath(info, x)
 	return Receiver{Expr: at.of(x), root: root, fields: fields}
+}
+
+// newExpression returns the part x of a checked expression.
+//
+//	lv of c.Inc(lv)
+func newExpression(pkg *packages.Package, at excerpt, x ast.Expr) Expression {
+	root, fields := fieldPath(pkg.TypesInfo, x)
+	part := Expression{
+		Expr:        at.of(x),
+		Type:        Type{Type: nil, Fragment: "", Results: nil},
+		Imports:     collectImportsInNodes(pkg, x),
+		Func:        nil,
+		MethodValue: nil,
+		MethodCall:  nil,
+		root:        root,
+		fields:      fields,
+	}
+	if t := pkg.TypesInfo.TypeOf(x); t != nil {
+		part.Type = typeOf(pkg, t)
+	}
+	return part
 }
 
 // fieldPath ignores parentheses, * and &. It returns the root variable
@@ -197,12 +211,6 @@ func fieldPath(info *types.Info, x ast.Expr) (*types.Var, []*types.Var) {
 	}
 	slices.Reverse(fields)
 	return variableOf(info, root), fields
-}
-
-// newArgument returns the argument written as x.
-func newArgument(info *types.Info, at excerpt, x ast.Expr) Argument {
-	root, fields := fieldPath(info, x)
-	return Argument{Expr: at.of(x), root: root, fields: fields}
 }
 
 // pointee removes the parentheses, * and & around an expression.

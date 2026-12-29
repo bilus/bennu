@@ -259,7 +259,7 @@ func receiverText(r typecheck.Receiver) string {
 	return r.Expr.Value
 }
 
-func argumentText(a typecheck.Argument) string {
+func argumentText(a typecheck.Expression) string {
 	for _, p := range []string{"lv", "c"} {
 		if a.IsParam(p) {
 			return a.Expr.Value + "=" + p

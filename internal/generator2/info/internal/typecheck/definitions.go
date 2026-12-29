@@ -14,19 +14,26 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// Expression is an expression in a template's body.
+// Expression is an expression in a template's body, or a part of one.
+//
+//	c.Other.Inc(lv)    with the parts c.Other and lv
 type Expression struct {
+	// Expr is its text and place in the templ file.
+	Expr parser.Expression
 	// Type is zero for a class or style attribute, which holds a list.
 	Type Type
 	// Imports are the imports that the expression uses, sorted by path, name.
 	Imports []ImportReference
 	// Func is the declaration of the function or method that the
-	// expression names, nil for any other expression.
+	// expression names, nil for any other expression and for a part.
 	Func *FunctionDecl
 	// MethodValue is set for an event attribute that is a method value.
 	MethodValue *MethodValue
 	// MethodCall is set for an event attribute that is a method call.
 	MethodCall *MethodCall
+
+	root   *types.Var   // the variable at its root; nil for another root, such as f()
+	fields []*types.Var // the fields selected after the root
 }
 
 // Definitions holds the checked bodies of templates.
@@ -470,14 +477,18 @@ func (d *Definitions) addExpressions(pkg *packages.Package, declared declaringPa
 		var value *MethodValue
 		var call *MethodCall
 		if e.kind == handlerExpression {
-			value, call = methodOf(pkg.TypesInfo, *e.expr, expr)
+			value, call = methodOf(pkg, *e.expr, expr)
 		}
+		root, fields := fieldPath(pkg.TypesInfo, expr)
 		d.expressions[e.expr] = Expression{
+			Expr:        *e.expr,
 			Type:        typ,
 			Imports:     collectImportsInNodes(pkg, expr),
 			Func:        declared.lookupNamed(pkg, named, templates),
 			MethodValue: value,
 			MethodCall:  call,
+			root:        root,
+			fields:      fields,
 		}
 	}
 }
