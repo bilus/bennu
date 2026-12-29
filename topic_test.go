@@ -39,7 +39,7 @@ func renderNewsPage(_ bennu.Ctx, p *newsPage) (*tree.Tree, error) {
 }
 
 func TestBroadcast_rendersSubscribedPage(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/news", renderNewsPage, mountNewsPage))
 	mux.Handle(app.Socket())

@@ -73,7 +73,10 @@ func newReport(events, routes, errs []string) report {
 
 // TestProbe writes report.json with the page's events and their routes.
 func TestProbe(t *testing.T) {
-	app := bennu.NewApp()
+	app, err := bennu.NewApp()
+	if err != nil {
+		t.Fatal(err)
+	}
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/page", p.PageTree, mount))
 	mux.Handle(app.Socket())

@@ -10,7 +10,10 @@ import (
 )
 
 func main() {
-    app := bennu.NewApp()
+    app, err := bennu.NewApp()
+    if err != nil {
+        log.Fatal(err)
+    }
 
     mux := http.NewServeMux()
     mux.Handle(app.Handler("/thermostat", thermostatPageTree, mountThermostat))

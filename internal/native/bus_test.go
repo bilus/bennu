@@ -11,14 +11,25 @@ import (
 	"github.com/bilus/bennu/test"
 )
 
+// systemOn returns an actor system on the bus and fails the test on an error.
+func systemOn(t *testing.T, on bus.Bus) *native.ActorSystem {
+	t.Helper()
+	s, err := native.NewActorSystemWith(on)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
 // twoSystems returns two actor systems on one transport, as two processes of an application have them.
-func twoSystems() (here, there *native.ActorSystem) {
+func twoSystems(t *testing.T) (here, there *native.ActorSystem) {
+	t.Helper()
 	transport := test.NewTransport()
-	return native.NewActorSystemWith(bus.Network(transport)), native.NewActorSystemWith(bus.Network(transport.Peer()))
+	return systemOn(t, bus.Network(transport)), systemOn(t, bus.Network(transport.Peer()))
 }
 
 func TestActorSystem_Broadcast_reachesSubscribersOfOtherProcessOnce(t *testing.T) {
-	here, there := twoSystems()
+	here, there := twoSystems(t)
 	local, remote, second, elsewhere := new(listener), new(listener), new(listener), new(listener)
 	subscribe(t, here, added, local)
 	subscribe(t, there, added, remote, second)
@@ -36,7 +47,7 @@ func TestActorSystem_Broadcast_reachesSubscribersOfOtherProcessOnce(t *testing.T
 }
 
 func TestActorSystem_Broadcast_reachesLaterSubscriberOfEmptiedTopicOnce(t *testing.T) {
-	here, there := twoSystems()
+	here, there := twoSystems(t)
 	first, later := new(listener), new(listener)
 	there.UnregisterView(subscribe(t, there, added, first)[0])
 	subscribe(t, there, added, later)
@@ -49,7 +60,7 @@ func TestActorSystem_Broadcast_reachesLaterSubscriberOfEmptiedTopicOnce(t *testi
 }
 
 func TestActorSystem_Broadcast_sendsPIDToOtherProcess(t *testing.T) {
-	here, there := twoSystems()
+	here, there := twoSystems(t)
 	local, remote := new(listener), new(listener)
 	started := subscribe(t, here, added, local)[0]
 	subscribe(t, there, added, remote)
@@ -88,7 +99,7 @@ func (b *meteredBus) Subscribe(topic bus.Topic, deliver func(bus.Message)) (func
 
 func TestActorSystem_UnregisterView_endsFeedOfTopicWithLastSubscriber(t *testing.T) {
 	metered := &meteredBus{Bus: bus.Network(test.NewTransport()), open: 0}
-	s := native.NewActorSystemWith(metered)
+	s := systemOn(t, metered)
 	views := subscribe(t, s, added, new(listener), new(listener))
 	subscribe(t, s, other, new(listener))
 	if metered.open != 2 {
@@ -106,7 +117,7 @@ func TestActorSystem_UnregisterView_endsFeedOfTopicWithLastSubscriber(t *testing
 
 func TestActorSystem_Subscribe_errorOfBusLeavesNoSubscriber(t *testing.T) {
 	metered := &meteredBus{Bus: bus.Local(), open: 0, err: errors.New("the bus is closed")}
-	s := native.NewActorSystemWith(metered)
+	s := systemOn(t, metered)
 	l := new(listener)
 	if err := s.Subscribe(bus.NewTopic(added, cartEvents), s.RegisterView(l)); !errors.Is(err, metered.err) {
 		t.Fatalf("Subscribe = %v; want the error of the bus", err)
@@ -119,7 +130,7 @@ func TestActorSystem_Subscribe_errorOfBusLeavesNoSubscriber(t *testing.T) {
 
 func TestActorSystem_Broadcast_errorOfBusAfterLocalDelivery(t *testing.T) {
 	metered := &meteredBus{Bus: bus.Local(), open: 0}
-	s := native.NewActorSystemWith(metered)
+	s := systemOn(t, metered)
 	l := new(listener)
 	subscribe(t, s, added, l)
 	metered.err = errors.New("the bus is closed")

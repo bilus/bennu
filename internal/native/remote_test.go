@@ -60,7 +60,7 @@ func add(n int) actorsys.Message {
 }
 
 func TestActorSystem_Call_reachesActorOfAnotherSystem(t *testing.T) {
-	here, there := twoSystems()
+	here, there := twoSystems(t)
 	far := spawned(t, there, newTally)
 	if got, err := here.Call(t.Context(), far, add(2)); got != 2 || err != nil {
 		t.Fatalf("Call = %v (%T), %v; want the int 2", got, got, err)
@@ -71,7 +71,7 @@ func TestActorSystem_Call_reachesActorOfAnotherSystem(t *testing.T) {
 }
 
 func TestActorSystem_Call_reachesViewOfAnotherSystem(t *testing.T) {
-	here, there := twoSystems()
+	here, there := twoSystems(t)
 	view := there.RegisterView(new(listener))
 	added := actorsys.Message{Name: "Added", Args: []any{5}, ResultType: reflect.TypeFor[string]()}
 	if got, err := here.Call(t.Context(), view, added); got != "reply to Added" || err != nil {
@@ -80,7 +80,7 @@ func TestActorSystem_Call_reachesViewOfAnotherSystem(t *testing.T) {
 }
 
 func TestActorSystem_Call_errorsOfAnotherSystemKeepIdentity(t *testing.T) {
-	here, there := twoSystems()
+	here, there := twoSystems(t)
 	far := spawned(t, there, newTally)
 	view := there.RegisterView(new(listener))
 	there.UnregisterView(view)
@@ -101,7 +101,7 @@ func TestActorSystem_Call_errorsOfAnotherSystemKeepIdentity(t *testing.T) {
 }
 
 func TestActorSystem_Call_endsWithContextForAbsentNode(t *testing.T) {
-	here, _ := twoSystems()
+	here, _ := twoSystems(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 	_, err := here.Call(ctx, actorsys.PID{Node: "nowhere", ID: 1}, add(1))
@@ -112,7 +112,7 @@ func TestActorSystem_Call_endsWithContextForAbsentNode(t *testing.T) {
 
 func TestActorSystem_Call_localPIDStaysOffTheBus(t *testing.T) {
 	transport := &quietTransport{published: 0}
-	sys := native.NewActorSystemWith(bus.Network(transport))
+	sys := systemOn(t, bus.Network(transport))
 	near := spawned(t, sys, newTally)
 	if got, err := sys.Call(t.Context(), near, add(2)); got != 2 || err != nil {
 		t.Fatalf("Call = %v, %v; want 2", got, err)
@@ -126,7 +126,7 @@ func TestActorSystem_Call_localPIDStaysOffTheBus(t *testing.T) {
 }
 
 func TestActorSystem_Call_valueWithoutJSONFormWorksLocallyAndFailsRemotely(t *testing.T) {
-	here, there := twoSystems()
+	here, there := twoSystems(t)
 	near, far := spawned(t, here, newCourier), spawned(t, there, newCourier)
 	done := make(chan struct{})
 	if _, err := here.Call(t.Context(), near, actorsys.Message{Name: "Carry", Args: []any{done}}); err != nil {
@@ -140,7 +140,7 @@ func TestActorSystem_Call_valueWithoutJSONFormWorksLocallyAndFailsRemotely(t *te
 }
 
 func TestActorSystem_Send_reachesActorOfAnotherSystem(t *testing.T) {
-	here, there := twoSystems()
+	here, there := twoSystems(t)
 	far := spawned(t, there, newTally)
 	if err := here.Send(t.Context(), far, actorsys.Message{Name: "Note", Args: []any{4}}); err != nil {
 		t.Fatal(err)

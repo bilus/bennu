@@ -12,7 +12,10 @@ import (
 )
 
 func main() {
-	app := bennu.NewApp()
+	app, err := bennu.NewApp()
+	if err != nil {
+		panic(err)
+	}
 	lv := app.Ctx(context.Background())
 	pid, err := bennu.Spawn(lv, shop.NewCart)
 	if err != nil {

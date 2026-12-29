@@ -37,12 +37,22 @@ type ActorSystem struct {
 }
 
 // NewActorSystem returns an actor system without processes.
-func NewActorSystem() *ActorSystem { return NewActorSystemWith(bus.Local()) }
+func NewActorSystem() *ActorSystem {
+	s, err := NewActorSystemWith(bus.Local())
+	if err != nil {
+		panic(err) // the local bus serves every node
+	}
+	return s
+}
 
 // NewActorSystemWith returns an actor system that reaches the topics and processes of other nodes on the bus.
-func NewActorSystemWith(on bus.Bus) *ActorSystem { return newActorSystem(rand.Text()[:nodeLength], on) }
+//
+// It returns the error of a bus that refuses to serve the system's node.
+func NewActorSystemWith(on bus.Bus) (*ActorSystem, error) {
+	return newActorSystem(rand.Text()[:nodeLength], on)
+}
 
-func newActorSystem(node string, on bus.Bus) *ActorSystem {
+func newActorSystem(node string, on bus.Bus) (*ActorSystem, error) {
 	s := &ActorSystem{
 		node:      node,
 		processes: map[actorsys.PID]actorsys.Process{},
@@ -52,9 +62,9 @@ func newActorSystem(node string, on bus.Bus) *ActorSystem {
 	}
 	// The system serves its node until the program ends.
 	if _, err := on.Serve(node, incoming{system: s}); err != nil {
-		log.Printf("native: the node %s takes no message from other nodes: %v", node, err)
+		return nil, fmt.Errorf("native: the node %s takes no message from other nodes: %w", node, err)
 	}
-	return s
+	return s, nil
 }
 
 // Spawn starts an actor by the spec and returns its PID after the factory and Init.

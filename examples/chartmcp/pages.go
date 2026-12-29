@@ -33,14 +33,18 @@ type chartView struct {
 }
 
 // newPages returns the handler of the live chart pages, with no charts.
-func newPages() *pages {
-	p := &pages{app: bennu.NewApp(), charts: map[string]ChartActorRef{}}
+func newPages() (*pages, error) {
+	app, err := bennu.NewApp()
+	if err != nil {
+		return nil, fmt.Errorf("chartmcp: %w", err)
+	}
+	p := &pages{app: app, charts: map[string]ChartActorRef{}}
 	mux := http.NewServeMux()
 	mux.Handle(p.app.Handler("/charts/{id}", chartPageTree, p.mount))
 	mux.Handle(p.app.Assets())
 	mux.Handle(p.app.Socket())
 	p.Handler = admitSandbox(mux)
-	return p
+	return p, nil
 }
 
 // show spawns the actor of c under a new id and returns the id.

@@ -18,7 +18,7 @@ import (
 // with the secret.
 func greetingServer(t *testing.T, secret []byte) *httptest.Server {
 	t.Helper()
-	app := bennu.NewApp(bennu.WithSessionSecret(secret))
+	app := newApp(t, bennu.WithSessionSecret(secret))
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
 	mux.Handle(app.Socket())
@@ -129,7 +129,7 @@ func TestWithSessionSecret_Short(t *testing.T) {
 					t.Errorf("panicked: %v, want %v", got, c.panics)
 				}
 			}()
-			bennu.NewApp(bennu.WithSessionSecret(c.secret))
+			newApp(t, bennu.WithSessionSecret(c.secret))
 		})
 	}
 }

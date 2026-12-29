@@ -40,7 +40,7 @@ func (v *visits) Next(bennu.Ctx) (string, error) {
 func (v *visits) Forget(bennu.Ctx) { v.n = 0 }
 
 func TestSpawn_actorCallableOutsidePage(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	lv := app.Ctx(t.Context())
 	home, about := spawnVisits(t, lv, "home"), spawnVisits(t, lv, "about")
 	for _, want := range []string{"home 1", "home 2"} {
@@ -77,7 +77,7 @@ func renderVisitPage(lv bennu.Ctx, p *visitPage) (*tree.Tree, error) {
 }
 
 func TestSpawn_actorCallableFromPage(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	home := spawnVisits(t, app.Ctx(t.Context()), "home")
 	mount := func(bennu.Params) (*visitPage, error) { return &visitPage{label: "", home: home}, nil }
 	mux := http.NewServeMux()

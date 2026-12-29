@@ -36,7 +36,7 @@ func TestNewMCPServer_viewResource(t *testing.T) {
 }
 
 func TestAdmitSandbox_socketFromSandboxOrigin(t *testing.T) {
-	server := httptest.NewServer(newPages())
+	server := httptest.NewServer(testPages(t))
 	defer server.Close()
 	socket := "ws" + strings.TrimPrefix(server.URL, "http") + "/live/websocket?vsn=2.0.0"
 	const sandbox = "https://abc123.claudemcpcontent.com"

@@ -17,7 +17,10 @@ type fixture struct {
 
 func startApp(t *testing.T) fixture {
 	t.Helper()
-	app := bennu.NewApp()
+	app, err := bennu.NewApp()
+	if err != nil {
+		t.Fatal(err)
+	}
 	return fixture{lv: app.Ctx(t.Context()), gate: make(chan struct{})}
 }
 

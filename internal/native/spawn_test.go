@@ -76,7 +76,7 @@ func TestActorSystem_Spawn_returnsAfterInit(t *testing.T) {
 
 func TestActorSystem_Spawn_noSubscriberAfterFailedInit(t *testing.T) {
 	metered := &meteredBus{Bus: bus.Local(), open: 0}
-	sys := native.NewActorSystemWith(metered)
+	sys := systemOn(t, metered)
 	factories := map[string]func() (*bell, error){
 		"a failed factory": func() (*bell, error) { return nil, errNoOre },
 		"a failed Init": func() (*bell, error) {

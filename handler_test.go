@@ -19,7 +19,7 @@ import (
 // The mount panics when panics is true. Otherwise it returns an error.
 func failingServer(t *testing.T, panics bool, opts ...bennu.AppOption) *httptest.Server {
 	t.Helper()
-	app := bennu.NewApp(opts...)
+	app := newApp(t, opts...)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/probe", fixtures.DevProbePage, func(bennu.Params) (*fixtures.DevProbe, error) {
 		if panics {
@@ -34,6 +34,16 @@ func failingServer(t *testing.T, panics bool, opts ...bennu.AppOption) *httptest
 }
 
 // get returns the HTTP status and body from url.
+// newApp creates an application with the options and fails the test on an error.
+func newApp(t *testing.T, opts ...bennu.AppOption) bennu.App {
+	t.Helper()
+	app, err := bennu.NewApp(opts...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return app
+}
+
 func get(t *testing.T, url string) (int, string) {
 	t.Helper()
 	res, err := http.Get(url)

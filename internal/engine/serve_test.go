@@ -44,7 +44,10 @@ func (hello) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (a
 
 // newEngine registers hello with a signer for the tests.
 func newEngine() *engine.Engine {
-	e := engine.New([]byte("test secret"), time.Hour, bus.Local())
+	e, err := engine.New([]byte("test secret"), time.Hour, bus.Local())
+	if err != nil {
+		panic(err)
+	}
 	e.RegisterView("/hello", hello{})
 	return e
 }

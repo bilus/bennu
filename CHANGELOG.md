@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Breaking:** `bennu.NewApp(opts...)` returns `(App, error)`; the error comes from a bus that refuses to serve the application.
 - **Breaking:** a mount is `func(bennu.Params) (*T, error)`; it took `bennu.Ctx` before.
 - **Breaking:** a mount only builds the state; load data, call actors, subscribe and warn in `Init`.
 - **Breaking:** `bennu.WithDevTools` takes a mount with the new signature.

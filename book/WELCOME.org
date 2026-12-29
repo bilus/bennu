@@ -65,7 +65,10 @@ method. Register the page with Go's HTTP server:
 
 #+caption: Serving the counter with Go's HTTP server.
 #+begin_src go :tangle no
-app := bennu.NewApp()
+app, err := bennu.NewApp()
+if err != nil {
+	log.Fatal(err)
+}
 mux := http.NewServeMux()
 mux.Handle(app.Handler("/counter", Counter.Render, NewCounter))
 mux.Handle(app.Assets())

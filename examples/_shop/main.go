@@ -10,7 +10,10 @@ import (
 )
 
 func main() {
-	app := bennu.NewApp(devtool.Enable())
+	app, err := bennu.NewApp(devtool.Enable())
+	if err != nil {
+		log.Fatal(err)
+	}
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/shop", shopPageTree, mountShop))
 	mux.Handle(app.Assets())

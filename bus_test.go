@@ -16,8 +16,8 @@ import (
 
 func TestWithBus_broadcastReachesActorOfAnotherApp(t *testing.T) {
 	transport := test.NewTransport()
-	here := bennu.NewApp(bennu.WithBus(bus.Network(transport)))
-	there := bennu.NewApp(bennu.WithBus(bus.Network(transport.Peer())))
+	here := newApp(t, bennu.WithBus(bus.Network(transport)))
+	there := newApp(t, bennu.WithBus(bus.Network(transport.Peer())))
 	heard := make(chan int, 1)
 	if _, err := bennu.Spawn(there.Ctx(t.Context()), func() (*actortest.Listener, error) {
 		return actortest.NewListener("t1", heard), nil
@@ -38,9 +38,10 @@ func TestWithBus_broadcastReachesActorOfAnotherApp(t *testing.T) {
 }
 
 // twoApps returns two apps on one transport, as two processes of an application are.
-func twoApps() (here, there bennu.App) {
+func twoApps(t *testing.T) (here, there bennu.App) {
+	t.Helper()
 	transport := test.NewTransport()
-	return bennu.NewApp(bennu.WithBus(bus.Network(transport))), bennu.NewApp(bennu.WithBus(bus.Network(transport.Peer())))
+	return newApp(t, bennu.WithBus(bus.Network(transport))), newApp(t, bennu.WithBus(bus.Network(transport.Peer())))
 }
 
 // tallyIn starts a tally in the app and returns its Ref.
@@ -54,7 +55,7 @@ func tallyIn(t *testing.T, app bennu.App) actortest.TallyRef {
 }
 
 func TestWithBus_callReachesActorOfAnotherApp(t *testing.T) {
-	here, there := twoApps()
+	here, there := twoApps(t)
 	lv, far := here.Ctx(t.Context()), tallyIn(t, there)
 	if total, err := far.Add(lv, 2); total != 2 || err != nil {
 		t.Fatalf("Add = %d, %v; want 2", total, err)
@@ -73,7 +74,7 @@ func TestWithBus_callReachesActorOfAnotherApp(t *testing.T) {
 
 func TestWithBus_callReachesViewOfAnotherApp(t *testing.T) {
 	transport := test.NewTransport()
-	here := bennu.NewApp(bennu.WithBus(bus.Network(transport)))
+	here := newApp(t, bennu.WithBus(bus.Network(transport)))
 	_, conn, page := openDesk(t, bennu.WithBus(bus.Network(transport.Peer())))
 	lv := here.Ctx(t.Context())
 	if before, err := livegen.Call[string](lv, page, "Rename", "new"); before != "old" || err != nil {
@@ -92,7 +93,7 @@ func TestWithBus_callReachesViewOfAnotherApp(t *testing.T) {
 }
 
 func TestWithBus_pidFromTopicMessageIsCallable(t *testing.T) {
-	here, there := twoApps()
+	here, there := twoApps(t)
 	type addition struct {
 		total int
 		err   error
@@ -121,10 +122,25 @@ func TestWithBus_pidFromTopicMessageIsCallable(t *testing.T) {
 }
 
 func TestWithBus_callTimeoutForDeadNode(t *testing.T) {
-	here, _ := twoApps()
+	here, _ := twoApps(t)
 	lv := here.Ctx(t.Context()).WithActorCallTimeout(20 * time.Millisecond)
 	gone := actortest.TallyRef{PID: bennu.PID{Node: "gone", ID: 1}}
 	if _, err := gone.Add(lv, 1); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Add on a node that left = %v; want the deadline's error", err)
+	}
+}
+
+// deafTransport refuses every subscription.
+type deafTransport struct{}
+
+var errDeaf = errors.New("the transport takes no subscription")
+
+func (deafTransport) Publish(string, []byte) error { return nil }
+
+func (deafTransport) Subscribe(string, func([]byte)) (func(), error) { return nil, errDeaf }
+
+func TestNewApp_errorOfBusThatRefusesToServe(t *testing.T) {
+	if _, err := bennu.NewApp(bennu.WithBus(bus.Network(deafTransport{}))); !errors.Is(err, errDeaf) {
+		t.Fatalf("NewApp = %v; want the error of the transport", err)
 	}
 }

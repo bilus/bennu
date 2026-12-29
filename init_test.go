@@ -63,7 +63,7 @@ func renderGuest(_ bennu.Ctx, g *guest) (*tree.Tree, error) {
 
 func TestHandler_initRunsAfterMount(t *testing.T) {
 	book := new(guestbook)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/guest", renderGuest, mountGuest(book, false)))
 	mux.Handle(app.Socket())
@@ -93,7 +93,7 @@ func TestHandler_initRunsAfterMount(t *testing.T) {
 }
 
 func TestHandler_initErrorFailsView(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/init", renderGuest, mountGuest(new(guestbook), true)))
 	mux.Handle(app.Handler("/mount", renderGuest, func(bennu.Params) (*guest, error) { return nil, errors.New("no guest list") }))

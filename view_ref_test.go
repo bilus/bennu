@@ -51,7 +51,7 @@ func renderDeskPage(_ bennu.Ctx, p *deskPage) (*tree.Tree, error) {
 // openDesk serves the desk page in an app with the options, joins it and returns a context, the page's socket and the page's PID.
 func openDesk(t *testing.T, options ...bennu.AppOption) (bennu.Ctx, *websocket.Conn, bennu.PID) {
 	t.Helper()
-	app := bennu.NewApp(options...)
+	app := newApp(t, options...)
 	joined := make(chan bennu.PID, 1)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/desk", renderDeskPage, func(bennu.Params) (*deskPage, error) {

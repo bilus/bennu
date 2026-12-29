@@ -32,12 +32,16 @@ type Engine struct {
 
 // New creates an empty view registry whose tokens secret signs and maxAge expires.
 // Its topics also reach the other processes on the bus.
-func New(secret []byte, maxAge time.Duration, on bus.Bus) *Engine {
+func New(secret []byte, maxAge time.Duration, on bus.Bus) (*Engine, error) {
+	actors, err := native.NewActorSystemWith(on)
+	if err != nil {
+		return nil, fmt.Errorf("engine: %w", err)
+	}
 	return &Engine{
 		signer: token.Signer{Secret: secret, MaxAge: maxAge},
-		actors: native.NewActorSystemWith(on),
+		actors: actors,
 		views:  map[string]interpreter.View{},
-	}
+	}, nil
 }
 
 // RegisterView registers v under name for later joins. It panics if name

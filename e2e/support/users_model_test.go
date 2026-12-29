@@ -452,7 +452,10 @@ var runs int
 // newDriver serves a fresh users page, joins it, and returns the join's rendered.
 func newDriver(t *testing.T) (*driver, []byte) {
 	t.Helper()
-	app := bennu.NewApp()
+	app, err := bennu.NewApp()
+	if err != nil {
+		t.Fatal(err)
+	}
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/users/{dir}", usersPageTree, mountUsers))
 	mux.Handle(app.Socket())

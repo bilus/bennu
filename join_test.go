@@ -32,7 +32,7 @@ func mountGreeting(bennu.Params) (*greeting, error) { return &greeting{}, nil }
 
 // TestJoinRepliesWithStatics checks the join sends the dead render's statics.
 func TestJoinRepliesWithStatics(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
 	mux.Handle(app.Socket())
@@ -115,7 +115,7 @@ func match(t *testing.T, pattern string, body []byte) string {
 // mount and true for the join's.
 func TestMountConnectedOnJoin(t *testing.T) {
 	saw := make(chan bool, 2)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", greetingPage, func(p bennu.Params) (*greeting, error) {
 		saw <- p.Connected()
@@ -153,7 +153,7 @@ func TestMountConnectedOnJoin(t *testing.T) {
 // dead render and on the join.
 func TestMountPathValuesOnJoin(t *testing.T) {
 	saw := make(chan string, 2)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/houses/{house}/thermostat", greetingPage, func(p bennu.Params) (*greeting, error) {
 		saw <- p.PathValue("house")
@@ -191,7 +191,7 @@ func TestMountPathValuesOnJoin(t *testing.T) {
 // the mount on the join.
 func TestSessionReachesTheJoin(t *testing.T) {
 	saw := make(chan string, 2)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", greetingPage, func(p bennu.Params) (*greeting, error) {
 		saw <- p.Session("user")
@@ -230,14 +230,14 @@ func TestSessionReachesTheJoin(t *testing.T) {
 // TestForgedTokenJoinRepliesStale requires the stale reply, with no error
 // details, for a join with a token signed by another server.
 func TestForgedTokenJoinRepliesStale(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	forger := bennu.NewApp()
+	forger := newApp(t)
 	fmux := http.NewServeMux()
 	fmux.Handle(forger.Handler("/hello", greetingPage, mountGreeting))
 	fsrv := httptest.NewServer(fmux)
@@ -284,7 +284,7 @@ func TestForgedTokenJoinRepliesStale(t *testing.T) {
 // valid token is used to join another topic: the topic must match the
 // token's page.
 func TestJoinOnAnotherTopicGetsAStaleReply(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
 	mux.Handle(app.Socket())
@@ -327,7 +327,7 @@ func TestJoinOnAnotherTopicGetsAStaleReply(t *testing.T) {
 // TestForgedStaticTokenGetsAStaleReply requires the stale reply for a forged
 // static token even with a valid session token. Both tokens need verification.
 func TestForgedStaticTokenGetsAStaleReply(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
 	mux.Handle(app.Socket())
@@ -371,7 +371,7 @@ func TestForgedStaticTokenGetsAStaleReply(t *testing.T) {
 // valid static token belongs to another page: the static and session
 // tokens must belong to the same page.
 func TestStaticTokenOfAnotherPageIsRejected(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
 	mux.Handle(app.Handler("/other", greetingPage, mountGreeting))
@@ -436,7 +436,7 @@ func staticOf(t *testing.T, url string) string {
 // with a "join crashed" reply. A view cannot mount at a client URL that
 // differs from the URL in its signed token.
 func TestJoinURLMismatchCrashes(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
 	mux.Handle(app.Socket())
@@ -507,7 +507,7 @@ func replyEvent(t *testing.T, conn *websocket.Conn) string {
 // route has a wildcard, and the handler reads it.
 func TestHandlerReceivesTheCtx(t *testing.T) {
 	saw := make(chan string, 1)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/houses/{house}/probe", fixtures.ProbePage, func(bennu.Params) (*fixtures.CtxProbe, error) {
 		return fixtures.NewCtxProbe(saw), nil
@@ -533,7 +533,7 @@ func TestHandlerReceivesTheCtx(t *testing.T) {
 // TestUnlistedHandlerCrashes checks a name the table lacks crashes the process
 // instead of running anything.
 func TestUnlistedHandlerCrashes(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/probe", fixtures.ProbePage, func(bennu.Params) (*fixtures.CtxProbe, error) {
 		return fixtures.NewCtxProbe(make(chan string, 1)), nil
@@ -557,7 +557,7 @@ func TestUnlistedHandlerCrashes(t *testing.T) {
 // handler as its parameter, and is converted to the parameter's type.
 func TestHandlerReceivesItsParameters(t *testing.T) {
 	set := make(chan int, 1)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/set", fixtures.SetterPage, func(bennu.Params) (*fixtures.Setter, error) {
 		return fixtures.NewSetter(set), nil
@@ -585,7 +585,7 @@ func TestHandlerReceivesItsParameters(t *testing.T) {
 // and the translation keeps a number's JSON text.
 func TestAJSONNumberReachesTheHandlerAsText(t *testing.T) {
 	set := make(chan int, 1)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/set", fixtures.SetterPage, func(bennu.Params) (*fixtures.Setter, error) {
 		return fixtures.NewSetter(set), nil
@@ -611,7 +611,7 @@ func TestAJSONNumberReachesTheHandlerAsText(t *testing.T) {
 // TestAValueThatDoesNotBindCrashes checks a value that does not read as the
 // parameter's type crashes the process, like any other handler error.
 func TestAValueThatDoesNotBindCrashes(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/set", fixtures.SetterPage, func(bennu.Params) (*fixtures.Setter, error) {
 		return fixtures.NewSetter(make(chan int, 1)), nil
@@ -659,7 +659,7 @@ func pingBoardPage(lv bennu.Ctx, b *pingBoard) (*tree.Tree, error) {
 // handler would not have the id of its own component.
 func TestEventReachesANestedComponent(t *testing.T) {
 	ran := make(chan string, 1)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/board", pingBoardPage, func(bennu.Params) (*pingBoard, error) {
 		return &pingBoard{Left: pinger{ran: ran}, Right: pinger{ran: ran}}, nil
@@ -685,7 +685,7 @@ func TestEventReachesANestedComponent(t *testing.T) {
 // TestAnIDNamingNoComponentIsANoOp checks an unrecorded id gets phx_reply and runs nothing.
 func TestAnIDNamingNoComponentIsANoOp(t *testing.T) {
 	ran := make(chan string, 1)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/board", pingBoardPage, func(bennu.Params) (*pingBoard, error) {
 		return &pingBoard{Left: pinger{ran: ran}, Right: pinger{ran: ran}}, nil
@@ -714,7 +714,7 @@ func TestAnIDNamingNoComponentIsANoOp(t *testing.T) {
 // =phx_reply= and runs no handler, since the row left the collection.
 func TestAnEventForARowThatIsGoneIsANoOp(t *testing.T) {
 	ran := make(chan string, 1)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/board", pingBoardPage, func(bennu.Params) (*pingBoard, error) {
 		return &pingBoard{Left: pinger{ran: ran}, Right: pinger{ran: ran}}, nil
@@ -743,7 +743,7 @@ func TestAnEventForARowThatIsGoneIsANoOp(t *testing.T) {
 // the diff produced by that change.
 func TestEventRunsTheHandler(t *testing.T) {
 	clicked := make(chan string, 1)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/click", fixtures.ClickerPage, func(bennu.Params) (*fixtures.Clicker, error) {
 		return fixtures.NewClicker(clicked), nil
@@ -801,7 +801,7 @@ func TestEventRunsTheHandler(t *testing.T) {
 // TestUnknownEventCrashesTheProcess checks an event with no handler pushes
 // phx_error, so the client rejoins.
 func TestUnknownEventCrashesTheProcess(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
 	mux.Handle(app.Socket())
@@ -845,7 +845,7 @@ func TestUnknownEventCrashesTheProcess(t *testing.T) {
 // string's value for a shared key.
 func TestMetaOverridesTheQueryString(t *testing.T) {
 	set := make(chan int, 1)
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/set", fixtures.SetterPage, func(bennu.Params) (*fixtures.Setter, error) {
 		return fixtures.NewSetter(set), nil
@@ -896,7 +896,7 @@ func styledPage(lv bennu.Ctx, s *styled) (*tree.Tree, error) {
 // front of the first element alone, and a click's render leaves both style
 // slots out of the diff.
 func TestEveryRenderWritesAStyleOnce(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/styled", styledPage, func(bennu.Params) (*styled, error) {
 		return &styled{}, nil

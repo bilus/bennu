@@ -47,7 +47,9 @@ type App struct {
 }
 
 // NewApp creates an [App] and applies opts.
-func NewApp(opts ...AppOption) App {
+//
+// It returns the error of a bus that refuses to serve the application.
+func NewApp(opts ...AppOption) (App, error) {
 	o := appOptions{assetsPath: "/assets", socketPath: "/live", bus: bus.Local()}
 	for _, opt := range opts {
 		opt(&o)
@@ -58,8 +60,12 @@ func NewApp(opts ...AppOption) App {
 		// crypto/rand.Read is documented never to fail.
 		_, _ = rand.Read(o.secret)
 	}
+	e, err := engine.New(o.secret, sessionMaxAge, o.bus)
+	if err != nil {
+		return App{}, fmt.Errorf("bennu: %w", err)
+	}
 	app := App{
-		engine:     engine.New(o.secret, sessionMaxAge, o.bus),
+		engine:     e,
 		devtools:   o.devtools,
 		assetsPath: o.assetsPath,
 		socketPath: o.socketPath,
@@ -67,7 +73,7 @@ func NewApp(opts ...AppOption) App {
 	if app.devtools != nil {
 		app.engine.RegisterDevTools(app.devtools.name, app.devtools)
 	}
-	return app
+	return app, nil
 }
 
 // appOptions collects settings before NewApp constructs the application.

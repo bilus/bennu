@@ -27,7 +27,7 @@ import (
 // devServer serves /probe with an optional warning at Init and application options.
 func devServer(t *testing.T, warn bool, opts ...bennu.AppOption) *httptest.Server {
 	t.Helper()
-	app := bennu.NewApp(opts...)
+	app := newApp(t, opts...)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/probe", fixtures.DevProbePage, func(bennu.Params) (*fixtures.DevProbe, error) {
 		return &fixtures.DevProbe{Left: 2, WarnsAtInit: warn}, nil
@@ -193,7 +193,7 @@ func TestDevtoolsJoinKeepsADeadRenderCrash(t *testing.T) {
 
 // TestJoinCrashRepliesJoinCrashed checks the error reply for a failed connected mount.
 func TestJoinCrashRepliesJoinCrashed(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/probe", fixtures.DevProbePage, func(p bennu.Params) (*fixtures.DevProbe, error) {
 		if p.Connected() {
@@ -215,7 +215,7 @@ func TestJoinCrashRepliesJoinCrashed(t *testing.T) {
 // TestDevtoolsShowsAJoinCrash checks that in development mode a page's
 // failed join gets an empty page and devtools gets the crash.
 func TestDevtoolsShowsAJoinCrash(t *testing.T) {
-	app := bennu.NewApp(devtool.Enable())
+	app := newApp(t, devtool.Enable())
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/probe", fixtures.DevProbePage, func(p bennu.Params) (*fixtures.DevProbe, error) {
 		if p.Connected() {
@@ -242,7 +242,7 @@ func TestDevtoolsShowsAJoinCrash(t *testing.T) {
 // TestDevtoolsShowsThePlaceOfAValuesError checks that devtools lists the
 // place of a templ.Error from a failed render, with its column.
 func TestDevtoolsShowsThePlaceOfAValuesError(t *testing.T) {
-	app := bennu.NewApp(devtool.Enable())
+	app := newApp(t, devtool.Enable())
 	mux := http.NewServeMux()
 	page := func(lv bennu.Ctx, p *fixtures.DevProbe) (*tree.Tree, error) {
 		if lv.Connected() {
@@ -288,7 +288,7 @@ func TestDevtoolsShowsAnInvalidEvent(t *testing.T) {
 // TestDevtoolsJoinCrashStaysAnError checks that devtools' own failed join
 // still gets the error reply, so the client rejoins it.
 func TestDevtoolsJoinCrashStaysAnError(t *testing.T) {
-	app := bennu.NewApp(bennu.WithDevTools(fixtures.DevProbePage, func(p bennu.Params) (*fixtures.DevProbe, error) {
+	app := newApp(t, bennu.WithDevTools(fixtures.DevProbePage, func(p bennu.Params) (*fixtures.DevProbe, error) {
 		if p.Connected() {
 			return nil, errors.New("devtools down")
 		}

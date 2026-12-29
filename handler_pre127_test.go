@@ -53,7 +53,7 @@ func TestHandlerArgumentShapes(t *testing.T) {
 					t.Fatalf("panic %v, want it to blame %s", r, c.Blames)
 				}
 			}()
-			bennu.NewApp().Handler("/probe", p.page, p.mount)
+			newApp(t).Handler("/probe", p.page, p.mount)
 		})
 	}
 }

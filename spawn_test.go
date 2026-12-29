@@ -9,7 +9,7 @@ import (
 )
 
 func TestSpawn_actorHearsTopic(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	lv := app.Ctx(t.Context())
 	heard := make(chan int, 1)
 	pid, err := bennu.Spawn(lv, func() (*actortest.Listener, error) { return actortest.NewListener("t1", heard), nil })
@@ -25,7 +25,7 @@ func TestSpawn_actorHearsTopic(t *testing.T) {
 }
 
 func TestSpawn_factoryError(t *testing.T) {
-	app := bennu.NewApp()
+	app := newApp(t)
 	errNone := errors.New("no listener")
 	pid, err := bennu.Spawn(app.Ctx(t.Context()), func() (*actortest.Listener, error) { return nil, errNone })
 	if !errors.Is(err, errNone) || !pid.IsZero() {

@@ -24,7 +24,10 @@ func main() {
 	if *development {
 		opts = append(opts, devtool.Enable())
 	}
-	app := bennu.NewApp(opts...)
+	app, err := bennu.NewApp(opts...)
+	if err != nil {
+		log.Fatal(err)
+	}
 	echo, err := bennu.Spawn(app.Ctx(context.Background()), func() (*Echo, error) {
 		return &Echo{}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 	})

@@ -33,7 +33,10 @@ func main() {
 		log.Fatal(err)
 	}
 	defer transport.Close()
-	app := bennu.NewApp(bennu.WithBus(bus.Network(transport)))
+	app, err := bennu.NewApp(bennu.WithBus(bus.Network(transport)))
+	if err != nil {
+		log.Fatal(err)
+	}
 	log.Fatal(http.ListenAndServe(*addr, newCounters(app))) //nolint:gosec // an example for a developer's own machine
 }
 

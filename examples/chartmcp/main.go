@@ -20,7 +20,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	p := newPages()
+	p, err := newPages()
+	if err != nil {
+		log.Fatal(err)
+	}
 	pageOrigin := "http://" + ln.Addr().String()
 	log.Printf("chartmcp: live charts on %s/charts/{id}", pageOrigin)
 	go func() { log.Printf("chartmcp: pages: %v", http.Serve(ln, p)) }()

@@ -20,7 +20,10 @@ func twoReplicas(t *testing.T) (a, b replica) {
 	t.Helper()
 	transport := test.NewTransport()
 	start := func(on bus.Transport) replica {
-		app := bennu.NewApp(bennu.WithBus(bus.Network(on)))
+		app, err := bennu.NewApp(bennu.WithBus(bus.Network(on)))
+		if err != nil {
+			t.Fatal(err)
+		}
 		return replica{counters: newCounters(app), lv: app.Ctx(t.Context())}
 	}
 	return start(transport), start(transport.Peer())

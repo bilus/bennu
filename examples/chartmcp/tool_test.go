@@ -14,7 +14,7 @@ import (
 // startCharts serves chartmcp's pages and connects an MCP client to its tools.
 func startCharts(t *testing.T) *mcp.ClientSession {
 	t.Helper()
-	p := newPages()
+	p := testPages(t)
 	pageServer := httptest.NewServer(p)
 	t.Cleanup(pageServer.Close)
 	clientSide, serverSide := mcp.NewInMemoryTransports()

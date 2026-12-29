@@ -15,7 +15,7 @@ import (
 // the socket of a new App.
 func docsServer(t *testing.T, opts ...bennu.AppOption) *httptest.Server {
 	t.Helper()
-	app := bennu.NewApp(opts...)
+	app := newApp(t, opts...)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/docs/hello", greetingPage, mountGreeting))
 	mux.Handle(app.Assets())
