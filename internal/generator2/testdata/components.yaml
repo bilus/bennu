@@ -263,6 +263,39 @@
     - want: "0"
       in: "#left .count"
 
+- name: a click reaches a component whose Ctx argument is written with * and &
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Cell struct{ Count int }
+
+    func (c *Cell) Inc(lv bennu.Ctx) { c.Count++ }
+
+    type Board struct{ Left, Right Cell }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ cellPanel(lv bennu.Ctx, c *Cell) {
+      <span class="count">{ c.Count }</span>
+      <button phx-click={ c.Inc }>+</button>
+    }
+
+    templ page(lv bennu.Ctx, b *Board) {
+      <div id="left">
+        @cellPanel(*&lv, &b.Left)
+      </div>
+      <div id="right">
+        @cellPanel(*&lv, &b.Right)
+      </div>
+    }
+  new: "&Board{}"
+  steps:
+    - click: "#right button"
+    - want: "1"
+      in: "#right .count"
+    - want: "0"
+      in: "#left .count"
+
 - name: a click reaches the handler method of a field of the component's state
   state: |
     import "github.com/bilus/bennu"
