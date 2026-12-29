@@ -19,6 +19,8 @@ type Receiver interface {
 	// Params returns the parameter types of the process's method.
 	// It returns ErrNoProcess for an unknown PID and ErrBadCall for a method that the process lacks.
 	Params(to PID, method string) ([]reflect.Type, error)
+	// Send queues the message for the process and returns before its handler runs.
+	Send(to PID, m Message) error
 	// Call runs the message's handler in the process and returns its result.
 	Call(ctx context.Context, to PID, m Message) (any, error)
 }
@@ -30,11 +32,22 @@ var (
 	ErrBadCall = errors.New("the call does not fit the process")
 )
 
+func (local) Send(to PID, m Message) error {
+	return fmt.Errorf("bus: send %s to %v: %w", m.Name, to, ErrNoProcess)
+}
+
 func (local) Call(_ context.Context, to PID, m Message, _ reflect.Type) (any, error) {
 	return nil, fmt.Errorf("bus: call %s on %v: %w", m.Name, to, ErrNoProcess)
 }
 
 func (local) Serve(string, Receiver) (func(), error) { return func() {}, nil }
+
+func (n *network) Send(to PID, m Message) error {
+	if err := n.request(to, m, 0, "", 0); err != nil {
+		return fmt.Errorf("bus: send %s to %v: %w", m.Name, to, err)
+	}
+	return nil
+}
 
 func (n *network) Call(ctx context.Context, to PID, m Message, result reflect.Type) (any, error) {
 	inbox, err := n.replySubject()
@@ -75,7 +88,7 @@ type request struct {
 	wire
 
 	To PID `json:"to"`
-	// Call numbers the call among those of its bus.
+	// Call numbers the call among those of its bus; zero for a message without a reply.
 	Call uint64 `json:"call,omitempty"`
 	// Reply is the subject that takes the reply.
 	Reply string `json:"reply,omitempty"`
@@ -121,7 +134,7 @@ var codes = map[string]error{
 func nodeSubject(node string) string { return nodePrefix + node }
 
 // request publishes the message to the node of the process to.
-// The call asks for a reply on that subject within wait milliseconds, or without a limit for zero.
+// A call above zero asks for a reply on that subject within wait milliseconds, or without a limit for zero.
 func (n *network) request(to PID, m Message, call uint64, reply string, wait int64) error {
 	if to.Node == "" {
 		return ErrNoProcess
@@ -192,6 +205,15 @@ func (n *network) receive(r Receiver, payload []byte) {
 		return
 	}
 	m, err := q.message(r)
+	if q.Call == 0 {
+		if err == nil {
+			err = r.Send(q.To, m)
+		}
+		if err != nil {
+			log.Printf("bus: the message %s for %v from another node: %v", q.Name, q.To, err)
+		}
+		return
+	}
 	if err != nil {
 		n.reply(q, nil, fmt.Errorf("bus: call %s on %v: %w", q.Name, q.To, err))
 		return

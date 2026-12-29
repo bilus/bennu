@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,6 +21,8 @@ var (
 // shop is the receiver of the node "shop": its process till has the methods
 // Pack(int64, *parcel), Audit(), Hold() and Note(string).
 type shop struct {
+	mu    sync.Mutex
+	notes []string
 	// held is closed by a test to let Hold return.
 	held chan struct{}
 	// left receives the error of Hold's context when the context ends before held closes.
@@ -41,6 +44,13 @@ func (*shop) Params(to bus.PID, method string) ([]reflect.Type, error) {
 	return nil, fmt.Errorf("shop: %w: the till has no method %s", bus.ErrBadCall, method)
 }
 
+func (s *shop) Send(_ bus.PID, m bus.Message) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.notes = append(s.notes, fmt.Sprint(m.Name, m.Args))
+	return nil
+}
+
 func (s *shop) Call(ctx context.Context, _ bus.PID, m bus.Message) (any, error) {
 	switch m.Name {
 	case "Pack":
@@ -59,11 +69,17 @@ func (s *shop) Call(ctx context.Context, _ bus.PID, m bus.Message) (any, error) 
 	return 3, errOverdrawn
 }
 
+func (s *shop) noted() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.notes...)
+}
+
 // served returns a bus for callers and the shop that a second bus on the same transport serves.
 func served(t *testing.T) (caller bus.Bus, s *shop, stop func()) {
 	t.Helper()
 	here, there := twoBuses()
-	s = &shop{held: make(chan struct{}), left: make(chan error, 1)}
+	s = &shop{mu: sync.Mutex{}, notes: nil, held: make(chan struct{}), left: make(chan error, 1)}
 	stop, err := there.Serve("shop", s)
 	if err != nil {
 		t.Fatal(err)
@@ -158,6 +174,23 @@ func TestNetwork_Call_lateReplyReachesNoLaterCall(t *testing.T) {
 	}
 }
 
+func TestNetwork_Send_reachesProcess(t *testing.T) {
+	caller, s, stop := served(t)
+	if err := caller.Send(till, bus.Message{Name: "Note", Args: []any{"late"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.noted(); len(got) != 1 || got[0] != "Note[late]" {
+		t.Fatalf("the shop took %v; want the one note", got)
+	}
+	stop()
+	if err := caller.Send(till, bus.Message{Name: "Note", Args: []any{"later"}}); err != nil || len(s.noted()) != 1 {
+		t.Fatalf("Send after stop = %v with the notes %v; want no error and no new note", err, s.noted())
+	}
+	if err := caller.Send(bus.PID{}, bus.Message{Name: "Note", Args: nil}); !errors.Is(err, bus.ErrNoProcess) {
+		t.Fatalf("Send to the zero PID = %v; want ErrNoProcess", err)
+	}
+}
+
 func TestLocal_Call_errNoProcess(t *testing.T) {
 	local := bus.Local()
 	stop, err := local.Serve("shop", new(shop))
@@ -167,5 +200,8 @@ func TestLocal_Call_errNoProcess(t *testing.T) {
 	defer stop()
 	if _, err := local.Call(t.Context(), till, bus.Message{Name: "Audit", Args: nil}, nil); !errors.Is(err, bus.ErrNoProcess) {
 		t.Errorf("Call = %v; want ErrNoProcess, since a local bus reaches no other node", err)
+	}
+	if err := local.Send(till, bus.Message{Name: "Note", Args: nil}); !errors.Is(err, bus.ErrNoProcess) {
+		t.Errorf("Send = %v; want ErrNoProcess", err)
 	}
 }

@@ -42,6 +42,8 @@ type Bus interface {
 	// The arguments arrive with the parameter types of the topic's method that the message names.
 	// Deliver runs after Subscribe returns.
 	Subscribe(topic Topic, deliver func(Message)) (unsubscribe func(), err error)
+	// Send passes the message to the node of the process to and returns before its handler runs.
+	Send(to PID, m Message) error
 	// Call runs the message's handler in the process to, on another node, and returns its result.
 	// The result has the type result; a nil result stands for a handler that returns an error alone.
 	Call(ctx context.Context, to PID, m Message, result reflect.Type) (any, error)
@@ -72,7 +74,7 @@ func Local() Bus { return local{} }
 
 // Network returns a bus that sends messages as JSON over t.
 //
-// Publish and Call return an error for an argument without a JSON form.
+// Publish, Send and Call return an error for an argument without a JSON form.
 // A topic's message that arrives for an unknown method, or with other arguments
 // than the method's parameters, is logged and dropped.
 func Network(t Transport) Bus {
