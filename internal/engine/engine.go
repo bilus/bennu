@@ -17,6 +17,7 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/native"
 	"github.com/bilus/bennu/internal/token"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // Engine serves live pages: it runs a registered view for each page that a
@@ -30,10 +31,11 @@ type Engine struct {
 }
 
 // New creates an empty view registry whose tokens secret signs and maxAge expires.
-func New(secret []byte, maxAge time.Duration) *Engine {
+// Its topics also reach the other processes on the bus.
+func New(secret []byte, maxAge time.Duration, on bus.Bus) *Engine {
 	return &Engine{
 		signer: token.Signer{Secret: secret, MaxAge: maxAge},
-		actors: native.NewActorSystem(),
+		actors: native.NewActorSystemWith(on),
 		views:  map[string]interpreter.View{},
 	}
 }

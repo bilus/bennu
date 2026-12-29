@@ -18,6 +18,7 @@ import (
 	"github.com/bilus/bennu/internal/message"
 	"github.com/bilus/bennu/internal/native"
 	"github.com/bilus/bennu/internal/tree"
+	"github.com/bilus/bennu/pkg/bus"
 	"github.com/bilus/bennu/test"
 )
 
@@ -45,7 +46,7 @@ func (b *board) Mount(livectx.Ctx) (any, error) { return b, nil }
 
 func (b *board) Init(lv livectx.Ctx) error {
 	b.lv = lv
-	return livectx.Subscribe(lv, scores, b.PID()) //nolint:wrapcheck // the test reads no error of Init
+	return livectx.Subscribe(lv, bus.NewTopic(scores, nil), b.PID()) //nolint:wrapcheck // the test reads no error of Init
 }
 
 func (*board) Render(livectx.Ctx, any) (*tree.Tree, error) {
@@ -163,7 +164,7 @@ func TestActorSystem_Broadcast_afterViewEnd(t *testing.T) {
 			old := b.PID()
 			c.end(t, a, b)
 			// NOTE: An ended view refuses every message, so the broadcasts below cannot show that the system removed it.
-			test.AssertEventually(t, func() bool { return a.sys.Subscribe(scores, old) != nil }, "the ended view's removal")
+			test.AssertEventually(t, func() bool { return a.sys.Subscribe(bus.NewTopic(scores, nil), old) != nil }, "the ended view's removal")
 			// NOTE: Fewer broadcasts than a mailbox holds, so a full mailbox of the ended view cannot pass for its removal.
 			reached := -1
 			for range 30 {
@@ -192,7 +193,7 @@ func TestActorSystem_Subscribe_errorForEndedView(t *testing.T) {
 	a.conn.Deliver(eventOf("lv:1"))
 	test.AssertEventually(t, func() bool { return a.score(t, 1) == 0 }, "the crashed view's removal")
 
-	err := livectx.Subscribe(b.lv, scores, b.PID())
+	err := livectx.Subscribe(b.lv, bus.NewTopic(scores, nil), b.PID())
 
 	if err == nil || !strings.HasPrefix(err.Error(), "native: subscribe: no process ") {
 		t.Fatalf("Subscribe of the crashed view returned %v; want the error of a view that is gone", err)

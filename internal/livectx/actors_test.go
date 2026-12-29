@@ -8,6 +8,7 @@ import (
 
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/livectx"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // clock is an actor system that keeps how long its last call may wait.
@@ -23,7 +24,7 @@ func (*clock) Send(context.Context, actorsys.PID, actorsys.Message) error { retu
 
 func (*clock) Broadcast(actorsys.TopicAddress, actorsys.Message) (int, error) { return 0, nil }
 
-func (*clock) Subscribe(actorsys.TopicAddress, actorsys.PID) error { return nil }
+func (*clock) Subscribe(bus.Topic, actorsys.PID) error { return nil }
 
 func TestCall_defaultTimeout(t *testing.T) {
 	t.Parallel()

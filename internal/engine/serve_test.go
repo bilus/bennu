@@ -22,6 +22,7 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/tree"
 	"github.com/bilus/bennu/internal/wire"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // hello supplies the fixed paragraph for the join test.
@@ -43,7 +44,7 @@ func (hello) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (a
 
 // newEngine registers hello with a signer for the tests.
 func newEngine() *engine.Engine {
-	e := engine.New([]byte("test secret"), time.Hour)
+	e := engine.New([]byte("test secret"), time.Hour, bus.Local())
 	e.RegisterView("/hello", hello{})
 	return e
 }

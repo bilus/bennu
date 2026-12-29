@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/native"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // listener is a view's process that keeps the calls it takes; a full one takes none.
@@ -49,7 +51,9 @@ var errListenerFull = errors.New("the listener is full")
 
 var (
 	added = actorsys.TopicAddress{Type: "shop.CartEvents", Name: "c1"}
-	other = actorsys.TopicAddress{Type: "shop.CartEvents", Name: "c2"}
+	// cartEvents holds the parameters of the topic's methods Added(int64) and Started(actorsys.PID).
+	cartEvents = map[string][]reflect.Type{"Added": {reflect.TypeFor[int64]()}, "Started": {reflect.TypeFor[actorsys.PID]()}}
+	other      = actorsys.TopicAddress{Type: "shop.CartEvents", Name: "c2"}
 )
 
 // subscribe registers each listener as a view, subscribes it to the topic and returns the views' PIDs.
@@ -58,7 +62,7 @@ func subscribe(t *testing.T, s *native.ActorSystem, topic actorsys.TopicAddress,
 	views := make([]actorsys.PID, 0, len(listeners))
 	for _, l := range listeners {
 		view := s.RegisterView(l)
-		if err := s.Subscribe(topic, view); err != nil {
+		if err := s.Subscribe(bus.NewTopic(topic, cartEvents), view); err != nil {
 			t.Fatal(err)
 		}
 		views = append(views, view)
@@ -73,7 +77,7 @@ func TestActorSystem_Broadcast_countsSubscribersOfTopic(t *testing.T) {
 	subscribe(t, s, other, elsewhere)
 	// NOTE: A subscriber calls the system while it takes a message, as a view does that ends then.
 	first.onDeliver = func() {
-		if err := s.Subscribe(added, views[0]); err != nil {
+		if err := s.Subscribe(bus.NewTopic(added, nil), views[0]); err != nil {
 			t.Errorf("a subscribe during the delivery: %v", err)
 		}
 	}
@@ -107,7 +111,7 @@ func TestActorSystem_Broadcast_countExcludesRefusals(t *testing.T) {
 func TestActorSystem_Subscribe_idempotent(t *testing.T) {
 	s := native.NewActorSystem()
 	l := new(listener)
-	if err := s.Subscribe(added, subscribe(t, s, added, l)[0]); err != nil {
+	if err := s.Subscribe(bus.NewTopic(added, nil), subscribe(t, s, added, l)[0]); err != nil {
 		t.Fatal(err)
 	}
 	reached, err := s.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}})
@@ -120,7 +124,7 @@ func TestActorSystem_UnregisterView_removesAllSubscriptions(t *testing.T) {
 	s := native.NewActorSystem()
 	leaving, staying := new(listener), new(listener)
 	view := subscribe(t, s, added, leaving, staying)[0]
-	if err := s.Subscribe(other, view); err != nil {
+	if err := s.Subscribe(bus.NewTopic(other, nil), view); err != nil {
 		t.Fatal(err)
 	}
 	s.UnregisterView(view)
@@ -148,7 +152,7 @@ func TestActorSystem_Subscribe_errorOnInvalidTopicOrPID(t *testing.T) {
 		"no address":       {added, 0, "native: subscribe: no process 0"},
 		"topic of no type": {actorsys.TopicAddress{Type: "", Name: "c1"}, gone, "native: subscribe: the topic has no type"},
 	} {
-		if err := s.Subscribe(c.topic, c.sub); err == nil || err.Error() != c.want {
+		if err := s.Subscribe(bus.NewTopic(c.topic, nil), c.sub); err == nil || err.Error() != c.want {
 			t.Errorf("%s: Subscribe = %v; want %s", name, err, c.want)
 		}
 		s.UnregisterView(c.sub) // must not panic

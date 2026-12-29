@@ -35,6 +35,7 @@ import (
 	"github.com/bilus/bennu/internal/engine"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/tree"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // App holds the shared configuration and view registry for live pages.
@@ -47,7 +48,7 @@ type App struct {
 
 // NewApp creates an [App] and applies opts.
 func NewApp(opts ...AppOption) App {
-	o := appOptions{assetsPath: "/assets", socketPath: "/live"}
+	o := appOptions{assetsPath: "/assets", socketPath: "/live", bus: bus.Local()}
 	for _, opt := range opts {
 		opt(&o)
 	}
@@ -58,7 +59,7 @@ func NewApp(opts ...AppOption) App {
 		_, _ = rand.Read(o.secret)
 	}
 	app := App{
-		engine:     engine.New(o.secret, sessionMaxAge),
+		engine:     engine.New(o.secret, sessionMaxAge, o.bus),
 		devtools:   o.devtools,
 		assetsPath: o.assetsPath,
 		socketPath: o.socketPath,
@@ -73,6 +74,7 @@ func NewApp(opts ...AppOption) App {
 type appOptions struct {
 	devtools   *view
 	secret     []byte // nil without WithSessionSecret
+	bus        Bus    // bus.Local() without WithBus
 	assetsPath string
 	socketPath string
 }

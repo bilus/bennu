@@ -7,6 +7,7 @@ import (
 
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/livectx"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // Topic marks an interface as a topic, whose methods reach every subscriber.
@@ -31,7 +32,7 @@ func Subscribe[T any](lv livectx.Ctx, name string, state HasActor) error {
 		}
 		return nil
 	}
-	return livectx.Subscribe(lv, topicOf[T](name), self) //nolint:wrapcheck // the actor system names the call
+	return livectx.Subscribe(lv, bus.NewTopic(topicOf[T](name), paramsOf[T]()), self) //nolint:wrapcheck // the actor system names the call
 }
 
 // Dispatch runs the method of receiver that the message names, with lv as its first argument, and returns its reply.
@@ -53,6 +54,20 @@ func Dispatch[C any](lv C, receiver any, m actorsys.Message) (any, error) {
 }
 
 // topicOf returns the address of the topic of type T at name.
+// paramsOf returns the parameter types of each method of the topic interface T, after the context.
+func paramsOf[T any]() map[string][]reflect.Type {
+	topic := reflect.TypeFor[T]()
+	signatures := make(map[string][]reflect.Type, topic.NumMethod())
+	for method := range topic.Methods() {
+		params := make([]reflect.Type, 0, method.Type.NumIn())
+		for n := 1; n < method.Type.NumIn(); n++ {
+			params = append(params, method.Type.In(n))
+		}
+		signatures[method.Name] = params
+	}
+	return signatures
+}
+
 func topicOf[T any](name string) actorsys.TopicAddress {
 	return actorsys.TopicAddress{Type: nameOf(reflect.TypeFor[T]()), Name: name}
 }

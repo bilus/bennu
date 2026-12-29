@@ -15,6 +15,7 @@ import (
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/native"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 var (
@@ -128,7 +129,7 @@ var rates = actorsys.TopicAddress{Type: "native_test.Rates", Name: "daily"}
 func (a *account) Init(lv livectx.Ctx) error {
 	switch a.name {
 	case "listener":
-		return livectx.Subscribe(lv, rates, a.PID()) //nolint:wrapcheck // the test reads the error as it is
+		return livectx.Subscribe(lv, bus.NewTopic(rates, nil), a.PID()) //nolint:wrapcheck // the test reads the error as it is
 	case "slow":
 		a.bank.early <- a.PID()
 		<-a.bank.vault

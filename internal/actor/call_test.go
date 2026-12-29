@@ -10,6 +10,7 @@ import (
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/livectx"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // desk stands in for an actor system: it records each request and answers with reply.
@@ -34,8 +35,8 @@ func (d *desk) Broadcast(topic actorsys.TopicAddress, m actorsys.Message) (int, 
 	return 3, d.err
 }
 
-func (d *desk) Subscribe(topic actorsys.TopicAddress, sub actorsys.PID) error {
-	d.asked = append(d.asked, fmt.Sprint("subscribe ", topic.Type, "/", topic.Name, " as ", sub))
+func (d *desk) Subscribe(topic bus.Topic, sub actorsys.PID) error {
+	d.asked = append(d.asked, fmt.Sprint("subscribe ", topic.Address().Type, "/", topic.Address().Name, " as ", sub))
 	return d.err
 }
 

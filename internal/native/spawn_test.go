@@ -8,6 +8,7 @@ import (
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/native"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // bell is a spawned actor that subscribes in its Init and reports each ring.
@@ -25,7 +26,7 @@ var (
 )
 
 func (b *bell) Init(lv livectx.Ctx) error {
-	if err := livectx.Subscribe(lv, chimes, b.PID()); err != nil {
+	if err := livectx.Subscribe(lv, bus.NewTopic(chimes, nil), b.PID()); err != nil {
 		return err //nolint:wrapcheck // the test reads the error as it is
 	}
 	if b.deaf {

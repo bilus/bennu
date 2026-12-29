@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // ErrNoProcess is the error of a call or send to a PID that no process runs under.
@@ -19,8 +20,13 @@ func (p PID) String() string { return fmt.Sprintf("<%d>", uint64(p)) }
 // IsZero reports whether p identifies no process.
 func (p PID) IsZero() bool { return p == 0 }
 
-// TopicAddress names one topic by the name of its interface type and the topic's own name.
-type TopicAddress struct{ Type, Name string }
+// MarshalJSON does not encode PID, because it can only be used locally.
+func (p PID) MarshalJSON() ([]byte, error) {
+	return nil, fmt.Errorf("the PID %s names no process outside its own program", p)
+}
+
+// TopicAddress identifies a pub/sub topic.
+type TopicAddress = bus.TopicAddress
 
 // Message names what an actor or a view shall handle, with its values, while it waits in a mailbox.
 type Message struct {

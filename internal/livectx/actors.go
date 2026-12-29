@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // WithActors returns lv with the actor system that Call and Send reach.
@@ -54,7 +55,7 @@ func Broadcast(lv Ctx, topic actorsys.TopicAddress, m actorsys.Message) (int, er
 }
 
 // Subscribe queues the topic's later messages for the process sub.
-func Subscribe(lv Ctx, topic actorsys.TopicAddress, sub actorsys.PID) error {
+func Subscribe(lv Ctx, topic bus.Topic, sub actorsys.PID) error {
 	if lv.actors == nil {
 		return errNoActors
 	}
@@ -66,7 +67,7 @@ type actorSystem interface {
 	Call(ctx context.Context, to actorsys.PID, m actorsys.Message) (any, error)
 	Send(ctx context.Context, to actorsys.PID, m actorsys.Message) error
 	Broadcast(topic actorsys.TopicAddress, m actorsys.Message) (int, error)
-	Subscribe(topic actorsys.TopicAddress, sub actorsys.PID) error
+	Subscribe(topic bus.Topic, sub actorsys.PID) error
 }
 
 var errNoActors = errors.New("livectx: the context has no actor system")

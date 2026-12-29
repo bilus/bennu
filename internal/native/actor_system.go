@@ -13,6 +13,7 @@ import (
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/safe"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // ActorSystem is an implementation of an actor system using goroutines.
@@ -24,13 +25,22 @@ type ActorSystem struct {
 	// topics holds the processes that subscribed; no entry for a topic without subscribers.
 	// NOTE: detach drops a PID, so each PID here has an entry in processes.
 	topics map[actorsys.TopicAddress]map[actorsys.PID]struct{}
+	// bus reaches the topics' subscribers in other processes.
+	bus bus.Bus
+	// feeds holds, per topic that the bus delivers to this system, the function that ends the delivery.
+	feeds map[actorsys.TopicAddress]func()
 }
 
 // NewActorSystem returns an actor system without processes.
-func NewActorSystem() *ActorSystem {
+func NewActorSystem() *ActorSystem { return NewActorSystemWith(bus.Local()) }
+
+// NewActorSystemWith returns an actor system whose topics also reach the other processes on the bus.
+func NewActorSystemWith(on bus.Bus) *ActorSystem {
 	return &ActorSystem{
 		processes: map[actorsys.PID]actorsys.Process{},
 		topics:    map[actorsys.TopicAddress]map[actorsys.PID]struct{}{},
+		bus:       on,
+		feeds:     map[actorsys.TopicAddress]func(){},
 	}
 }
 
