@@ -198,7 +198,7 @@ func methodDecl(pkg *packages.Package, obj *types.Func, name *ast.Ident, ft *ast
 	var results []Param
 	var resultImports [][]ImportReference
 	if ft.Results != nil {
-		results = paramsOf(pkg.Fset, ft.Results, func(i int) types.Type { return sig.Results().At(i).Type() })
+		results = paramsOf(pkg, ft.Results, func(i int) types.Type { return sig.Results().At(i).Type() })
 		for _, field := range ft.Results.List {
 			for range max(len(field.Names), 1) {
 				resultImports = append(resultImports, collectImportsInNodes(pkg, field.Type))
@@ -208,7 +208,7 @@ func methodDecl(pkg *packages.Package, obj *types.Func, name *ast.Ident, ft *ast
 	return MethodDecl{
 		Func:          obj,
 		Pos:           pkg.Fset.PositionFor(name.Pos(), false),
-		Params:        paramsOf(pkg.Fset, ft.Params, func(i int) types.Type { return sig.Params().At(i).Type() }),
+		Params:        paramsOf(pkg, ft.Params, func(i int) types.Type { return sig.Params().At(i).Type() }),
 		Results:       results,
 		ParamImports:  collectImportsInNodes(pkg, ft.Params),
 		ResultImports: resultImports,

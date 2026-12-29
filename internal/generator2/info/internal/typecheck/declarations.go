@@ -73,6 +73,8 @@ type Param struct {
 	// Name is empty for an anonymous parameter or receiver.
 	Name string
 	Type Type
+	// Imports lists the imports for the type expression, including dot imports.
+	Imports []ImportReference
 }
 
 // Type is a checked Go type with the code that names it.
@@ -362,10 +364,10 @@ func newFunctionDecl(pkg *packages.Package, fn *ast.FuncDecl, checked *types.Sig
 		Params:   nil,
 	}
 	if fn.Recv != nil && checked.Recv() != nil {
-		receivers := paramsOf(pkg.Fset, fn.Recv, func(int) types.Type { return checked.Recv().Type() })
+		receivers := paramsOf(pkg, fn.Recv, func(int) types.Type { return checked.Recv().Type() })
 		sig.Receiver = &receivers[0]
 	}
-	sig.Params = paramsOf(pkg.Fset, fn.Type.Params, func(i int) types.Type { return checked.Params().At(i).Type() })
+	sig.Params = paramsOf(pkg, fn.Type.Params, func(i int) types.Type { return checked.Params().At(i).Type() })
 	return sig
 }
 
@@ -373,10 +375,11 @@ func newFunctionDecl(pkg *packages.Package, fn *ast.FuncDecl, checked *types.Sig
 // without a name. checkedType gives the type of the parameter at an index.
 //
 //	a, b string, c ...int    a string; b string; c ...int
-func paramsOf(fset *token.FileSet, fields *ast.FieldList, checkedType func(i int) types.Type) []Param {
+func paramsOf(pkg *packages.Package, fields *ast.FieldList, checkedType func(i int) types.Type) []Param {
 	var params []Param
 	add := func(name string, field *ast.Field) {
-		params = append(params, Param{Name: name, Type: Type{Type: checkedType(len(params)), Fragment: sourceText(fset, field.Type), Results: nil}})
+		typ := Type{Type: checkedType(len(params)), Fragment: sourceText(pkg.Fset, field.Type), Results: nil}
+		params = append(params, Param{Name: name, Type: typ, Imports: collectImportsInNodes(pkg, field.Type)})
 	}
 	for _, field := range fields.List {
 		if len(field.Names) == 0 {

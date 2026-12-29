@@ -95,12 +95,13 @@ func (d FunctionDecl[Kind]) Imports() []ImportReference {
 
 // Param is one parameter or receiver of a function.
 type Param struct {
-	name string
-	typ  Type
+	name    string
+	typ     Type
+	imports []ImportReference
 }
 
 func newParam(p typecheck.Param) Param {
-	return Param{name: p.Name, typ: newType(p.Type)}
+	return Param{name: p.Name, typ: newType(p.Type), imports: xslices.Map(p.Imports, newImportReference)}
 }
 
 var newParamPtr = liftPtr(newParam)
@@ -113,6 +114,11 @@ func (p Param) Name() string {
 // Type returns the parameter's type, named as the templ file writes it.
 func (p Param) Type() Type {
 	return typeOrZero(p.typ)
+}
+
+// Imports returns the imports for the parameter's type, sorted by path.
+func (p Param) Imports() []ImportReference {
+	return slices.Clone(p.imports)
 }
 
 // String returns the parameter as Go writes it, such as "c *Counter".
