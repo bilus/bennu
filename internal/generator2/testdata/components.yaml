@@ -154,7 +154,6 @@
       in: "#right .count"
 
 - name: a click reaches a component whose state is a pointer field
-  skip: the state argument has another form than &state.Field
   state: |
     import "github.com/bilus/bennu"
 
@@ -191,7 +190,6 @@
       in: "#left .count"
 
 - name: a click reaches the right one of two components whose states are fields of the same name
-  skip: the state argument has another form than &state.Field
   state: |
     import "github.com/bilus/bennu"
 
@@ -233,7 +231,6 @@
       in: "#right .count"
 
 - name: a click reaches a component whose state is a field in parentheses
-  skip: the state argument has another form than &state.Field
   state: |
     import "github.com/bilus/bennu"
 

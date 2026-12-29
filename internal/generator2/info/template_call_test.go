@@ -2,6 +2,7 @@ package info_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	parser "github.com/a-h/templ/parser/v2"
@@ -158,14 +159,14 @@ func TestPackage_LookupTemplateCall_OtherPackage(t *testing.T) {
 func TestTemplateCall_Path(t *testing.T) {
 	const (
 		head  = "package page\n\nimport \"github.com/bilus/bennu\"\n\n"
-		state = "package page\n\ntype Cell struct{ Count int }\n\ntype Board struct {\n\tLeft  Cell\n\tInner struct{ Cell Cell }\n\tCh    chan *Cell\n}\n\nvar shared Board\n"
+		state = "package page\n\ntype Cell struct{ Count int }\n\ntype Board struct {\n\tLeft  Cell\n\tRight *Cell\n\tInner struct{ Cell Cell }\n\tCh    chan *Cell\n}\n\nvar shared Board\n"
 		cell  = "templ cellPanel(lv bennu.Ctx, c *Cell) {\n\t<span>{ c.Count }</span>\n}\n\n"
 		plain = "templ badge() {\n\t<b>new</b>\n}\n\n"
 	)
 	cases := []struct {
 		name  string
 		templ string // page.templ after its package clause and the import of bennu
-		field string // the path's one field; empty for a call that names no field of the caller's state
+		field string // the path's fields, joined by dots; empty for a call that names no field of the caller's state
 	}{
 		{
 			name:  "the address of a field of the caller's state",
@@ -185,7 +186,17 @@ func TestTemplateCall_Path(t *testing.T) {
 		{
 			name:  "a field of a field",
 			templ: cell + "templ page(lv bennu.Ctx, b *Board) {\n\t@cellPanel(lv, &b.Inner.Cell)\n}\n",
-			field: "",
+			field: "Inner.Cell",
+		},
+		{
+			name:  "a pointer field",
+			templ: cell + "templ page(lv bennu.Ctx, b *Board) {\n\t@cellPanel(lv, b.Right)\n}\n",
+			field: "Right",
+		},
+		{
+			name:  "a field in parentheses",
+			templ: cell + "templ page(lv bennu.Ctx, b *Board) {\n\t@cellPanel(lv, &(b.Left))\n}\n",
+			field: "Left",
 		},
 		{
 			name:  "a field of a variable that is not the caller's state",
@@ -228,8 +239,8 @@ func TestTemplateCall_Path(t *testing.T) {
 			if !ok {
 				return
 			}
-			if names := fieldNames(t, path); !slices.Equal(names, []string{c.field}) {
-				t.Fatalf("got the steps %v, want the field %s", names, c.field)
+			if names := fieldNames(t, path); !slices.Equal(names, strings.Split(c.field, ".")) {
+				t.Fatalf("got the steps %v, want the fields %s", names, c.field)
 			}
 			if id, hasID := path.ID(); !hasID || id.String() != c.field {
 				t.Fatalf("got the id %q, %v; want %q", id.String(), hasID, c.field)

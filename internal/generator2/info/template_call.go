@@ -1,10 +1,6 @@
 package info
 
 import (
-	"go/ast"
-	goparser "go/parser"
-	"go/token"
-
 	parser "github.com/a-h/templ/parser/v2"
 
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
@@ -61,11 +57,11 @@ func collectTemplateCalls(files []TemplFile, decls *typecheck.Declarations, defs
 				if !ok {
 					continue
 				}
-				call, ok := parseTemplateCall(c.Expression.Value)
-				if !ok {
+				checked, _ := defs.LookupExpression(&c.Expression)
+				if checked.TemplateCall == nil {
 					continue
 				}
-				found[c] = TemplateCall{callee: callee, path: statePath(call, caller, callee)}
+				found[c] = TemplateCall{callee: callee, path: statePath(*checked.TemplateCall, caller, callee)}
 			}
 		}
 	}
@@ -102,45 +98,27 @@ func templateCallNodes(nodes []parser.Node) []*parser.TemplElementExpression {
 	return found
 }
 
-// parseTemplateCall returns the call of an expression that calls a
-// function. It reports false for an expression of any other form.
-//
-//	cellPanel(lv, &b.Left)
-func parseTemplateCall(expr string) (*ast.CallExpr, bool) {
-	parsed, err := goparser.ParseExpr(expr)
-	if err != nil {
-		return nil, false
-	}
-	call, ok := parsed.(*ast.CallExpr)
-	return call, ok
-}
-
 // statePath returns the way from the caller's state to the part that a
 // call passes as the callee's state, or nil for a call of any other form:
-// the caller's Ctx by its name, then the address of a field of the
-// caller's state.
+// the caller's Ctx, then a direct or nested field of the caller's state,
+// with optional parentheses, * and &.
 //
-//	cellPanel(lv, &b.Left)    the field Left, in a template with lv bennu.Ctx and b *Board
-func statePath(call *ast.CallExpr, caller, callee Template) *Path {
+//	cellPanel(lv, &b.Left)        the field Left
+//	cellPanel(lv, b.Right)        the pointer field Right
+//	cellPanel(lv, &b.Mid.Deep)    the field Mid, then its field Deep
+func statePath(call typecheck.TemplateCall, caller, callee Template) *Path {
 	ctx, hasCtx := caller.Ctx()
 	state, hasState := caller.State()
 	if _, ok := callee.State(); !ok || !hasCtx || !hasState || len(call.Args) < 2 {
 		return nil
 	}
-	if arg, ok := call.Args[0].(*ast.Ident); !ok || arg.Name != ctx.name {
+	if !call.Args[0].IsParam(ctx.name) || !call.Args[1].IsFieldOf(state.name) {
 		return nil
 	}
-	addr, ok := call.Args[1].(*ast.UnaryExpr)
-	if !ok || addr.Op != token.AND {
-		return nil
+	var steps []Step
+	for _, name := range call.Args[1].FieldNames() {
+		steps = append(steps, NewFieldStep(name))
 	}
-	sel, ok := addr.X.(*ast.SelectorExpr)
-	if !ok {
-		return nil
-	}
-	if of, ok := sel.X.(*ast.Ident); !ok || of.Name != state.name {
-		return nil
-	}
-	path := NewPath(NewFieldStep(sel.Sel.Name))
+	path := NewPath(steps...)
 	return &path
 }
