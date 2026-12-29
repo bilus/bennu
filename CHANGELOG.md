@@ -28,9 +28,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - An actor may define `Init(lv bennu.Ctx) error`, which runs once after its factory; a Ref has no `Init`.
 - `bennu.Params` holds a mount's request data: `PathValue`, `Session`, `URL` and `Connected`.
 - `bennu.NewParams(pattern, url, session, connected)` creates `Params`, so a test can call a mount.
+- `bennu.WithBus(b)` makes a topic's broadcasts reach the subscribers in every process on the bus.
+- `bus.Network(transport)` in `bennu/pkg/bus` sends broadcasts as JSON over a `bus.Transport`, such as NATS.
+- A broadcast's arguments must have a JSON form on such a bus; a `bennu.PID` has none.
+- `test.NewTransport()` and its `Peer()` connect several apps inside one test.
+- The example `examples/counters-nats` runs two replicas that share counters over NATS.
 
 ### Changed
 
 - **Breaking:** a mount is `func(bennu.Params) (*T, error)`; it took `bennu.Ctx` before.
 - **Breaking:** a mount only builds the state; load data, call actors, subscribe and warn in `Init`.
 - **Breaking:** `bennu.WithDevTools` takes a mount with the new signature.
+- **Breaking:** `<Interface>Topic{Name: name}.Method(lv, args)` returns `error` alone; it returned a subscriber count before.
