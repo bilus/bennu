@@ -153,6 +153,119 @@
     - want: "1"
       in: "#right .count"
 
+- name: a click reaches a component whose state is a pointer field
+  skip: the state argument has another form than &state.Field
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Cell struct{ Count int }
+
+    func (c *Cell) Inc(lv bennu.Ctx) { c.Count++ }
+
+    type Board struct {
+      Left  Cell
+      Right *Cell
+    }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ cellPanel(lv bennu.Ctx, c *Cell) {
+      <span class="count">{ c.Count }</span>
+      <button phx-click={ c.Inc }>+</button>
+    }
+
+    templ page(lv bennu.Ctx, b *Board) {
+      <div id="left">
+        @cellPanel(lv, &b.Left)
+      </div>
+      <div id="right">
+        @cellPanel(lv, b.Right)
+      </div>
+    }
+  new: "&Board{Right: &Cell{}}"
+  steps:
+    - click: "#right button"
+    - want: "1"
+      in: "#right .count"
+    - want: "0"
+      in: "#left .count"
+
+- name: a click reaches the right one of two components whose states are fields of the same name
+  skip: the state argument has another form than &state.Field
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Cell struct{ Count int }
+
+    func (c *Cell) Inc(lv bennu.Ctx) { c.Count++ }
+
+    type Side struct{ Inner Cell }
+
+    type Board struct{ Left, Right Side }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ cellPanel(lv bennu.Ctx, c *Cell) {
+      <span class="count">{ c.Count }</span>
+      <button phx-click={ c.Inc }>+</button>
+    }
+
+    templ page(lv bennu.Ctx, b *Board) {
+      <div id="left">
+        @cellPanel(lv, &b.Left.Inner)
+      </div>
+      <div id="right">
+        @cellPanel(lv, &b.Right.Inner)
+      </div>
+    }
+  new: "&Board{}"
+  steps:
+    - click: "#right button"
+    - want: "1"
+      in: "#right .count"
+    - want: "0"
+      in: "#left .count"
+    - click: "#left button"
+    - click: "#left button"
+    - want: "2"
+      in: "#left .count"
+    - want: "1"
+      in: "#right .count"
+
+- name: a click reaches a component whose state is a field in parentheses
+  skip: the state argument has another form than &state.Field
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Cell struct{ Count int }
+
+    func (c *Cell) Inc(lv bennu.Ctx) { c.Count++ }
+
+    type Board struct{ Left, Right Cell }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ cellPanel(lv bennu.Ctx, c *Cell) {
+      <span class="count">{ c.Count }</span>
+      <button phx-click={ c.Inc }>+</button>
+    }
+
+    templ page(lv bennu.Ctx, b *Board) {
+      <div id="left">
+        @cellPanel(lv, &(b.Left))
+      </div>
+      <div id="right">
+        @cellPanel(lv, &(b.Right))
+      </div>
+    }
+  new: "&Board{}"
+  steps:
+    - click: "#right button"
+    - want: "1"
+      in: "#right .count"
+    - want: "0"
+      in: "#left .count"
+
 - name: a click reaches the handler method of a field of the component's state
   state: |
     import "github.com/bilus/bennu"
