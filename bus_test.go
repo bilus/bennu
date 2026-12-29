@@ -1,11 +1,15 @@
 package bennu_test
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/internal/actortest"
+	"github.com/bilus/bennu/livegen"
 	"github.com/bilus/bennu/pkg/bus"
 	"github.com/bilus/bennu/test"
 )
@@ -30,5 +34,97 @@ func TestWithBus_broadcastReachesActorOfAnotherApp(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the listener of the other app heard nothing")
+	}
+}
+
+// twoApps returns two apps on one transport, as two processes of an application are.
+func twoApps() (here, there bennu.App) {
+	transport := test.NewTransport()
+	return bennu.NewApp(bennu.WithBus(bus.Network(transport))), bennu.NewApp(bennu.WithBus(bus.Network(transport.Peer())))
+}
+
+// tallyIn starts a tally in the app and returns its Ref.
+func tallyIn(t *testing.T, app bennu.App) actortest.TallyRef {
+	t.Helper()
+	pid, err := bennu.Spawn(app.Ctx(t.Context()), func() (*actortest.Tally, error) { return actortest.NewTally("t1", nil), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return actortest.TallyRef{PID: pid}
+}
+
+func TestWithBus_callReachesActorOfAnotherApp(t *testing.T) {
+	here, there := twoApps()
+	lv, far := here.Ctx(t.Context()), tallyIn(t, there)
+	if total, err := far.Add(lv, 2); total != 2 || err != nil {
+		t.Fatalf("Add = %d, %v; want 2", total, err)
+	}
+	if err := far.Reset(lv); err != nil {
+		t.Fatalf("Reset = %v", err)
+	}
+	if total, err := far.Add(lv, 3); total != 3 || err != nil {
+		t.Fatalf("Add after Reset = %d, %v; want 3", total, err)
+	}
+	absent := actortest.TallyRef{PID: bennu.PID{Node: far.PID.Node, ID: far.PID.ID + 1000}}
+	if _, err := absent.Add(lv, 1); !errors.Is(err, bennu.ErrNoProcess) {
+		t.Fatalf("Add on a PID without a process = %v; want ErrNoProcess", err)
+	}
+}
+
+func TestWithBus_callReachesViewOfAnotherApp(t *testing.T) {
+	transport := test.NewTransport()
+	here := bennu.NewApp(bennu.WithBus(bus.Network(transport)))
+	_, conn, page := openDesk(t, bennu.WithBus(bus.Network(transport.Peer())))
+	lv := here.Ctx(t.Context())
+	if before, err := livegen.Call[string](lv, page, "Rename", "new"); before != "old" || err != nil {
+		t.Fatalf("Rename = %q, %v; want the label before, old", before, err)
+	}
+	if _, update, err := conn.ReadMessage(); err != nil || !strings.Contains(string(update), "label new") {
+		t.Fatalf("the view's update, read with %v, lacks the new label:\n%s", err, update)
+	}
+	kept, err := livegen.Call[string](lv, page, "Rename", "")
+	if kept != "new" || err == nil || !strings.HasSuffix(err.Error(), errNoLabel.Error()) {
+		t.Fatalf("Rename without a label = %q, %v; want the kept label new beside the text of the handler's error", kept, err)
+	}
+	if _, err := livegen.Call[string](lv, page, "Vanish"); !errors.Is(err, bus.ErrBadCall) {
+		t.Fatalf("a call of a method that the view lacks = %v; want ErrBadCall", err)
+	}
+}
+
+func TestWithBus_pidFromTopicMessageIsCallable(t *testing.T) {
+	here, there := twoApps()
+	type addition struct {
+		total int
+		err   error
+	}
+	added := make(chan addition, 1)
+	if _, err := bennu.Spawn(there.Ctx(t.Context()), func() (*actortest.Clerk, error) {
+		return actortest.NewClerk("d1", func(total int, err error) { added <- addition{total, err} }), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	lv, near := here.Ctx(t.Context()), tallyIn(t, here)
+	if err := (actortest.TallyOpeningsTopic{Name: "d1"}).Opened(lv, near.PID); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-added:
+		if got.total != 1 || got.err != nil {
+			t.Fatalf("the clerk of the other app added %d, %v; want 1", got.total, got.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the clerk of the other app called nothing")
+	}
+	if total, err := near.Total(lv); total != 1 || err != nil {
+		t.Fatalf("Total = %d, %v; want the clerk's addition", total, err)
+	}
+}
+
+func TestWithBus_callTimeoutForDeadNode(t *testing.T) {
+	here, _ := twoApps()
+	lv := here.Ctx(t.Context()).WithActorCallTimeout(20 * time.Millisecond)
+	gone := actortest.TallyRef{PID: bennu.PID{Node: "gone", ID: 1}}
+	if _, err := gone.Add(lv, 1); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Add on a node that left = %v; want the deadline's error", err)
 	}
 }
