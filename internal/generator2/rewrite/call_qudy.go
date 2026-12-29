@@ -23,11 +23,17 @@ func emitHandlerCall(h info.HandlerAttribute, witnessed string) {
 }
 
 // emitPathCtx writes the Ctx of the component at the end of a path that
-// starts at ctx, one call for each step.
+// starts at ctx, one call for each step. It writes ctx in parentheses when
+// parenthesized is set.
 //
 //	lv.WithField("Left")
-func emitPathCtx(ctx string, path info.Path) error {
-	//`~ctx\
+//	(*&lv).WithField("Left")
+func emitPathCtx(ctx string, parenthesized bool, path info.Path) error {
+	if parenthesized {
+		//`(~ctx)\
+	} else {
+		//`~ctx\
+	}
 	for _, s := range path.Steps() {
 		switch s := s.(type) {
 		case info.FieldStep:

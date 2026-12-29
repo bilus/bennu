@@ -145,14 +145,14 @@ func withPathCtx(call string, path info.Path) (string, error) {
 		return "", fmt.Errorf("internal error: %s is no call with a Ctx argument", call)
 	}
 	from, to := int(expr.Args[0].Pos())-1, int(expr.Args[0].End())-1
-	written := call[from:to]
+	// A method call has higher precedence than unary * and &.
+	parenthesized := false
 	switch expr.Args[0].(type) {
 	case *ast.StarExpr, *ast.UnaryExpr:
-		// A method call has higher precedence than unary * and &.
-		written = "(" + written + ")"
+		parenthesized = true
 	}
 	var emitErr error
-	ctx := qudyCapture(func() { emitErr = emitPathCtx(written, path) })
+	ctx := qudyCapture(func() { emitErr = emitPathCtx(call[from:to], parenthesized, path) })
 	if emitErr != nil {
 		return "", emitErr
 	}

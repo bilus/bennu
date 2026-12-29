@@ -29,20 +29,29 @@ func emitHandlerCall(h info.HandlerAttribute, witnessed string) {
 }
 
 // emitPathCtx writes the Ctx of the component at the end of a path that
-// starts at ctx, one call for each step.
+// starts at ctx, one call for each step. It writes ctx in parentheses when
+// parenthesized is set.
 //
 //	lv.WithField("Left")
-func emitPathCtx(ctx string, path info.Path) error {
+//	(*&lv).WithField("Left")
+func emitPathCtx(ctx string, parenthesized bool, path info.Path) error {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line call_qudy.go:30
-	qudyOut(`%v`, ctx)
-//line call_qudy.go:31
+//line call_qudy.go:32
+	if parenthesized {
+//line call_qudy.go:33
+		qudyOut(`(%v)`, ctx)
+//line call_qudy.go:34
+	} else {
+//line call_qudy.go:35
+		qudyOut(`%v`, ctx)
+//line call_qudy.go:36
+	}
 	for _, s := range path.Steps() {
 		switch s := s.(type) {
 		case info.FieldStep:
-//line call_qudy.go:34
+//line call_qudy.go:40
 			qudyOut(`.WithField(%q)`, fmt.Sprint(s.Name()))
-//line call_qudy.go:35
+//line call_qudy.go:41
 		default:
 			return fmt.Errorf("internal error: a step of the kind %T has no call of the Ctx", s)
 		}
