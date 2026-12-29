@@ -29,6 +29,13 @@ type MethodCall struct {
 	Args   []Expression
 }
 
+// TemplateCall holds the arguments of a call or conversion after @.
+//
+//	cellPanel(lv, &b.Left)    arguments lv and &b.Left
+type TemplateCall struct {
+	Args []Expression
+}
+
 // Name returns the method's name.
 func (m MethodValue) Name() string {
 	if m.method == nil {
@@ -158,20 +165,30 @@ func newMethodCall(pkg *packages.Package, at excerpt, value MethodValue, args []
 	return call
 }
 
+// newTemplateCall collects the arguments of a call or conversion after @.
+func newTemplateCall(pkg *packages.Package, at excerpt, args []ast.Expr) *TemplateCall {
+	call := TemplateCall{Args: make([]Expression, 0, len(args))}
+	for _, a := range args {
+		call.Args = append(call.Args, newExpression(pkg, at, a))
+	}
+	return &call
+}
+
 // newExpression returns the part x of a checked expression.
 //
 //	c.Other of c.Other.Inc
 func newExpression(pkg *packages.Package, at excerpt, x ast.Expr) Expression {
 	root, fields := fieldPath(pkg.TypesInfo, x)
 	part := Expression{
-		Expr:        at.of(x),
-		Type:        Type{Type: nil, Fragment: "", Results: nil},
-		Imports:     collectImportsInNodes(pkg, x),
-		Func:        nil,
-		MethodValue: nil,
-		MethodCall:  nil,
-		root:        root,
-		fields:      fields,
+		Expr:         at.of(x),
+		Type:         Type{Type: nil, Fragment: "", Results: nil},
+		Imports:      collectImportsInNodes(pkg, x),
+		Func:         nil,
+		MethodValue:  nil,
+		MethodCall:   nil,
+		TemplateCall: nil,
+		root:         root,
+		fields:       fields,
 	}
 	if t := pkg.TypesInfo.TypeOf(x); t != nil {
 		part.Type = typeOf(pkg, t)

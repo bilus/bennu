@@ -192,6 +192,46 @@ func TestMethodValue_IsVariadic(t *testing.T) {
 	}
 }
 
+func TestDefinitions_LookupExpression_templateCall(t *testing.T) {
+	const head = "package main\n\nimport \"github.com/bilus/bennu\"\n\n"
+	state := head + "type Cell struct{ Count int }\n\ntype Board struct{ Left Cell }\n"
+	templ := head + "templ cellPanel(lv bennu.Ctx, c *Cell) {\n\t<span>{ c.Count }</span>\n}\n\ntempl page(lv bennu.Ctx, b *Board) {\n\t@cellPanel(lv, &b.Left)\n}\n"
+	decls, _, trees := runTypeCheck(t, map[string]string{"state.go": state, "page.templ": templ})
+	defs, err := decls.ParseDefinitions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var element *parser.TemplElementExpression
+	for _, n := range findTemplate(t, trees["page.templ"], "page").Children {
+		if found, ok := n.(*parser.TemplElementExpression); ok {
+			element = found
+		}
+	}
+	if element == nil {
+		t.Fatal("page has no template element")
+	}
+	call := lookupExpression(t, defs, &element.Expression).TemplateCall
+	if call == nil || len(call.Args) != 2 {
+		t.Fatalf("got the call %+v, want a call with two arguments", call)
+	}
+	if got := call.Args[0]; got.Expr.Value != "lv" || !got.IsParam("lv") {
+		t.Errorf("the first argument is %q, want the parameter lv", got.Expr.Value)
+	}
+	if got := call.Args[1]; got.Expr.Value != "&b.Left" || !got.IsFieldOf("b") {
+		t.Errorf("the second argument is %q, want a field of the parameter b", got.Expr.Value)
+	}
+	for _, n := range findTemplate(t, trees["page.templ"], "cellPanel").Children {
+		span, ok := n.(*parser.Element)
+		if !ok {
+			continue
+		}
+		text := &span.Children[0].(*parser.StringExpression).Expression
+		if got := lookupExpression(t, defs, text).TemplateCall; got != nil {
+			t.Errorf("a text expression has the template call %+v, want none", got)
+		}
+	}
+}
+
 func TestExpression_FieldNames(t *testing.T) {
 	const state = "type Counter struct {\n\tCount int\n\tMid   Middle\n}\n\ntype Middle struct{ Deep *Counter }\n\nfunc (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }\n\nfunc (m *Middle) Inc(lv bennu.Ctx) {}\n"
 	cases := []struct {

@@ -31,6 +31,9 @@ type Expression struct {
 	MethodValue *MethodValue
 	// MethodCall is set for an event attribute that is a method call.
 	MethodCall *MethodCall
+	// TemplateCall describes a call or conversion after @. It is nil for
+	// any other expression and for a part.
+	TemplateCall *TemplateCall
 
 	root   *types.Var   // the variable at its root; nil for another root, such as f()
 	fields []*types.Var // the fields selected after the root
@@ -479,16 +482,21 @@ func (d *Definitions) addExpressions(pkg *packages.Package, declared declaringPa
 		if e.kind == handlerExpression {
 			value, call = methodOf(pkg, *e.expr, expr)
 		}
+		var templateCall *TemplateCall
+		if c, ok := expr.(*ast.CallExpr); ok && e.kind == elementExpression {
+			templateCall = newTemplateCall(pkg, newExcerpt(*e.expr, expr), c.Args)
+		}
 		root, fields := fieldPath(pkg.TypesInfo, expr)
 		d.expressions[e.expr] = Expression{
-			Expr:        *e.expr,
-			Type:        typ,
-			Imports:     collectImportsInNodes(pkg, expr),
-			Func:        declared.lookupNamed(pkg, named, templates),
-			MethodValue: value,
-			MethodCall:  call,
-			root:        root,
-			fields:      fields,
+			Expr:         *e.expr,
+			Type:         typ,
+			Imports:      collectImportsInNodes(pkg, expr),
+			Func:         declared.lookupNamed(pkg, named, templates),
+			MethodValue:  value,
+			MethodCall:   call,
+			TemplateCall: templateCall,
+			root:         root,
+			fields:       fields,
 		}
 	}
 }
