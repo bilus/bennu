@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,6 +22,16 @@ type courier struct {
 
 func (*courier) Carry(_ livectx.Ctx, done chan struct{}) error {
 	close(done)
+	return nil
+}
+
+var errNoParcel = errors.New("the courier holds no parcel")
+
+// Deliver is a handler whose only result is an error.
+func (*courier) Deliver(_ livectx.Ctx, parcels int) error {
+	if parcels == 0 {
+		return errNoParcel
+	}
 	return nil
 }
 
@@ -147,5 +158,20 @@ func TestActorSystem_Send_reachesActorOfAnotherSystem(t *testing.T) {
 	}
 	if got, err := here.Call(t.Context(), far, add(1)); got != 5 || err != nil {
 		t.Fatalf("Call after Send = %v, %v; want 5, the note and the addition", got, err)
+	}
+}
+
+func TestActorSystem_Call_returnsErrorOfHandlerWithErrorAloneOfAnotherSystem(t *testing.T) {
+	here, there := twoSystems(t)
+	far := spawned(t, there, newCourier)
+	deliver := func(parcels int) actorsys.Message {
+		return actorsys.Message{Name: "Deliver", Args: []any{parcels}, ResultType: reflect.TypeFor[any]()}
+	}
+	if got, err := here.Call(t.Context(), far, deliver(1)); got != nil || err != nil {
+		t.Fatalf("Call = %v, %v; want no value and no error", got, err)
+	}
+	_, err := here.Call(t.Context(), far, deliver(0))
+	if err == nil || !strings.HasSuffix(err.Error(), errNoParcel.Error()) {
+		t.Fatalf("Call = %v; want the text of the handler's error", err)
 	}
 }
