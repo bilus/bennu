@@ -192,6 +192,31 @@ func TestMethodValue_IsVariadic(t *testing.T) {
 	}
 }
 
+func TestExpression_FieldNames(t *testing.T) {
+	const state = "type Counter struct {\n\tCount int\n\tMid   Middle\n}\n\ntype Middle struct{ Deep *Counter }\n\nfunc (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }\n\nfunc (m *Middle) Inc(lv bennu.Ctx) {}\n"
+	cases := []struct {
+		name    string
+		handler string
+		want    []string // the field names of the method value's receiver
+	}{
+		{name: "a field of a field", handler: "c.Mid.Deep.Inc", want: []string{"Mid", "Deep"}},
+		{name: "the address of a field in parentheses", handler: "(&c.Mid).Inc", want: []string{"Mid"}},
+		{name: "the parameter itself", handler: "c.Inc", want: []string{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			defs, _, attr := handlerPage(t, state, c.handler)
+			value := lookupExpression(t, defs, attr).MethodValue
+			if value == nil {
+				t.Fatal("got no method value")
+			}
+			if got := value.Receiver.FieldNames(); !slices.Equal(got, c.want) {
+				t.Errorf("got the field names %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
 func TestDefinitions_LookupExpression_MethodCallPlaces(t *testing.T) {
 	const state = "type Counter struct{ Count int }\n\nfunc (c *Counter) Add(lv bennu.Ctx, n int) { c.Count += n }\n"
 	defs, _, attr := handlerPage(t, state, "/* c */ c.Add(lv, c.Count + 5)")

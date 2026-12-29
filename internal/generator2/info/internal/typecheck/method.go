@@ -60,6 +60,18 @@ func (e Expression) IsFieldOf(name string) bool {
 	return len(e.fields) > 0 && isParam(e.root, name)
 }
 
+// FieldNames returns the names of the fields after the root, in source
+// order.
+//
+//	&b.Mid.Deep    Mid, Deep
+func (e Expression) FieldNames() []string {
+	names := make([]string, 0, len(e.fields))
+	for _, f := range e.fields {
+		names = append(names, f.Name())
+	}
+	return names
+}
+
 // IsLocal reports whether the expression starts at a local variable of that
 // name.
 //
