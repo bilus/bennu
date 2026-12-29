@@ -293,6 +293,94 @@
     - page_templ.go
     - page_live.go
 
+- name: a handler that is a method of a local variable with the state's name
+  skip: the error does not say that a local variable hides the state
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Inner struct{ N int }
+
+    func (i *Inner) Inc(lv bennu.Ctx) { i.N++ }
+
+    type Counter struct{ Other Inner }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      {{ c := &c.Other }}
+      <button phx-click={ c.Inc }>+</button>
+    }
+  error: "page.templ:7:23: c.Inc must have the state c as its receiver; a local variable hides c here"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a handler that is a method of a field of a local variable with the state's name
+  skip: the error does not say that a local variable hides the state
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Inner struct{ N int }
+
+    func (i *Inner) Inc(lv bennu.Ctx) { i.N++ }
+
+    type Counter struct{ Other Inner }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      {{ c := c }}
+      <button phx-click={ c.Other.Inc }>+</button>
+    }
+  error: "page.templ:7:23: c.Other.Inc must have the state c as its receiver; a local variable hides c here"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a handler that is a method of a loop variable with the state's name
+  skip: the error does not say that a local variable hides the state
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Inner struct{ N int }
+
+    func (i *Inner) Inc(lv bennu.Ctx) { i.N++ }
+
+    type Counter struct{ Items []*Inner }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      for _, c := range c.Items {
+        <button phx-click={ c.Inc }>+</button>
+      }
+    }
+  error: "page.templ:7:25: c.Inc must have the state c as its receiver; a local variable hides c here"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a handler that is a method of a local variable with another name
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Inner struct{ N int }
+
+    func (i *Inner) Inc(lv bennu.Ctx) { i.N++ }
+
+    type Counter struct{ Other Inner }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Counter) {
+      {{ o := &c.Other }}
+      <button phx-click={ o.Inc }>+</button>
+    }
+  error: "page.templ:7:23: o.Inc must have the state c as its receiver"
+  absent:
+    - page_templ.go
+    - page_live.go
+
 - name: a handler that is a method of the Ctx
   state: |
     type Counter struct{ Count int }
