@@ -3,7 +3,8 @@
 // Each replica runs its own NATS server and joins the others, so no separate
 // server is needed. A click in a page of one replica shows in the pages of all.
 //
-// Start two replicas, then open http://127.0.0.1:4020/ and the same counter on port 4021:
+// Run "make run" to start two replicas and open one counter in a page of each.
+// By hand, start them and open http://127.0.0.1:4020/ and the same counter on port 4021:
 //
 //	go run . -addr 127.0.0.1:4020 -cluster 127.0.0.1:4320
 //	go run . -addr 127.0.0.1:4021 -cluster 127.0.0.1:4321 -peers 127.0.0.1:4320
