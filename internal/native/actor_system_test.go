@@ -270,9 +270,9 @@ func TestActorSystem_Spawn_goroutineEnds(t *testing.T) {
 	if _, err := sys.Call(ctx, a2, actorsys.Message{Name: "Quit", Args: nil}); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("the call that ended the actor's goroutine = %v; want ErrNoProcess", err)
 	}
-	want = "native: send Bump to <n.2>: " + actorsys.ErrNoProcess.Error()
-	if err := sys.Send(ctx, a2, actorsys.Message{Name: "Bump", Args: nil}); err == nil || err.Error() != want {
-		t.Fatalf("a send to the ended actor = %v; want %q, since the system removed the actor", err, want)
+	want = "native: cast Bump to <n.2>: " + actorsys.ErrNoProcess.Error()
+	if err := sys.Cast(ctx, a2, actorsys.Message{Name: "Bump", Args: nil}); err == nil || err.Error() != want {
+		t.Fatalf("a cast to the ended actor = %v; want %q, since the system removed the actor", err, want)
 	}
 }
 
@@ -339,23 +339,23 @@ func TestActorSystem_Call_errorOnUnknownPIDHandlerOrArgument(t *testing.T) {
 	}
 }
 
-func TestActorSystem_Send_doesNotWaitForHandler(t *testing.T) {
+func TestActorSystem_Cast_doesNotWaitForHandler(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	defer close(b.vault)
-	if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Park", Args: nil}); err != nil {
+	if err := sys.Cast(t.Context(), a1, actorsys.Message{Name: "Park", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
-	<-b.waiting // Send has returned, and the actor is inside Park
+	<-b.waiting // Cast has returned, and the actor is inside Park
 }
 
-func TestActorSystem_Send_orderedWithCalls(t *testing.T) {
+func TestActorSystem_Cast_orderedWithCalls(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{5}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Reset", Args: nil}); err != nil {
+	if err := sys.Cast(t.Context(), a1, actorsys.Message{Name: "Reset", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{2}}); got != 2 || err != nil {
@@ -363,13 +363,13 @@ func TestActorSystem_Send_orderedWithCalls(t *testing.T) {
 	}
 }
 
-func TestActorSystem_Send_concurrentSenders(t *testing.T) {
+func TestActorSystem_Cast_concurrentSenders(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	var callers sync.WaitGroup
 	for range 20 {
 		callers.Go(func() {
-			if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Bump", Args: nil}); err != nil {
+			if err := sys.Cast(t.Context(), a1, actorsys.Message{Name: "Bump", Args: nil}); err != nil {
 				t.Error(err)
 			}
 			if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{1}}); err != nil {
@@ -383,7 +383,7 @@ func TestActorSystem_Send_concurrentSenders(t *testing.T) {
 	}
 }
 
-func TestActorSystem_Send_errorOnHandlerWithResult(t *testing.T) {
+func TestActorSystem_Cast_errorOnHandlerWithResult(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	cases := []struct {
@@ -391,14 +391,14 @@ func TestActorSystem_Send_errorOnHandlerWithResult(t *testing.T) {
 		method string
 		want   string
 	}{
-		{a1, "Deposit", "native: send Deposit to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"},
-		{a1, "Withdraw", "native: send Withdraw to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"},
-		{a1, "Close", "native: send Close to " + accounts + " <n.1>: actor spec " + accounts + " has no handler Close"},
-		{at(9), "Reset", "native: send Reset to <n.9>: no process"},
+		{a1, "Deposit", "native: cast Deposit to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"},
+		{a1, "Withdraw", "native: cast Withdraw to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"},
+		{a1, "Close", "native: cast Close to " + accounts + " <n.1>: actor spec " + accounts + " has no handler Close"},
+		{at(9), "Reset", "native: cast Reset to <n.9>: no process"},
 	}
 	for _, c := range cases {
-		if err := sys.Send(t.Context(), c.to, actorsys.Message{Name: c.method, Args: nil}); err == nil || err.Error() != c.want {
-			t.Errorf("Send(%v, %s) = %v; want %q", c.to, c.method, err, c.want)
+		if err := sys.Cast(t.Context(), c.to, actorsys.Message{Name: c.method, Args: nil}); err == nil || err.Error() != c.want {
+			t.Errorf("Cast(%v, %s) = %v; want %q", c.to, c.method, err, c.want)
 		}
 	}
 }
@@ -408,12 +408,12 @@ func withFullMailbox(t *testing.T, sys *native.ActorSystem, b *bank) actorsys.PI
 	t.Helper()
 	a1 := opened(t, sys, b, "a1")
 	t.Cleanup(func() { close(b.vault) })
-	if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Park", Args: nil}); err != nil {
+	if err := sys.Cast(t.Context(), a1, actorsys.Message{Name: "Park", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
 	<-b.waiting // the actor reads no further call
 	for range 64 {
-		if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Reset", Args: nil}); err != nil {
+		if err := sys.Cast(t.Context(), a1, actorsys.Message{Name: "Reset", Args: nil}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -430,24 +430,24 @@ func TestActorSystem_Call_timeoutWhenMailboxFull(t *testing.T) {
 	}
 }
 
-func TestActorSystem_Send_timeoutWhenMailboxFull(t *testing.T) {
+func TestActorSystem_Cast_timeoutWhenMailboxFull(t *testing.T) {
 	sys, b := start(t)
 	a1 := withFullMailbox(t, sys, b)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
-	err := sys.Send(ctx, a1, actorsys.Message{Name: "Reset", Args: nil})
-	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: send Reset to "+accounts+" <n.1>: context deadline exceeded" {
+	err := sys.Cast(ctx, a1, actorsys.Message{Name: "Reset", Args: nil})
+	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: cast Reset to "+accounts+" <n.1>: context deadline exceeded" {
 		t.Fatalf("err = %v", err)
 	}
 }
 
-func TestActorSystem_Send_panicKeepsActorRunning(t *testing.T) {
+func TestActorSystem_Cast_panicKeepsActorRunning(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{3}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := sys.Send(t.Context(), a1, actorsys.Message{Name: "Trip", Args: nil}); err != nil {
+	if err := sys.Cast(t.Context(), a1, actorsys.Message{Name: "Trip", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 4 || err != nil {
@@ -478,7 +478,7 @@ func TestActorSystem_Call_timeoutDuringInit(t *testing.T) {
 	}
 }
 
-func TestActorSystem_Send_queuesDuringInit(t *testing.T) {
+func TestActorSystem_Cast_queuesDuringInit(t *testing.T) {
 	sys, b := start(t)
 	spawned := make(chan error, 1)
 	go func() {
@@ -488,19 +488,19 @@ func TestActorSystem_Send_queuesDuringInit(t *testing.T) {
 	slow := <-b.early // the actor is inside its Init
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
-	if err := sys.Send(ctx, slow, actorsys.Message{Name: "Bump", Args: nil}); err != nil {
-		t.Fatalf("a send to an actor inside its Init = %v; want nil, before Init ends", err)
+	if err := sys.Cast(ctx, slow, actorsys.Message{Name: "Bump", Args: nil}); err != nil {
+		t.Fatalf("a cast to an actor inside its Init = %v; want nil, before Init ends", err)
 	}
-	want := "native: send Deposit to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"
-	if err := sys.Send(ctx, slow, actorsys.Message{Name: "Deposit", Args: nil}); err == nil || err.Error() != want {
-		t.Fatalf("a send of a handler with a result = %v; want %q", err, want)
+	want := "native: cast Deposit to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"
+	if err := sys.Cast(ctx, slow, actorsys.Message{Name: "Deposit", Args: nil}); err == nil || err.Error() != want {
+		t.Fatalf("a cast of a handler with a result = %v; want %q", err, want)
 	}
 	close(b.vault) // Init returns
 	if err := <-spawned; err != nil {
 		t.Fatal(err)
 	}
 	if got, err := sys.Call(t.Context(), slow, actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 1 || err != nil {
-		t.Fatalf("the balance after Init = %v, %v; want 1, from the send that waited", got, err)
+		t.Fatalf("the balance after Init = %v, %v; want 1, from the cast that waited", got, err)
 	}
 }
 
@@ -517,7 +517,7 @@ func TestActorSystem_Call_fromInsideHandler(t *testing.T) {
 func TestActorSystem_Broadcast_skipsFullMailbox(t *testing.T) {
 	sys, b := start(t)
 	listener := opened(t, sys, b, "listener")
-	if err := sys.Send(t.Context(), listener, actorsys.Message{Name: "Park", Args: nil}); err != nil {
+	if err := sys.Cast(t.Context(), listener, actorsys.Message{Name: "Park", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
 	<-b.waiting // the actor reads no further message

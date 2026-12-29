@@ -25,7 +25,7 @@ func (w *codeEmitter) emitRef(actor, ref, pid string, methods []proxyMethod) {
 		case m.queued:
 			//`// ~{m.name} queues the handler ~{m.name} and returns before it runs.
 			//`func (~{m.receiver} ~ref) ~{m.name}(~{m.params}) error {
-			//`	return livegen.Send(~{m.args})
+			//`	return livegen.Cast(~{m.args})
 			//`}
 		case m.reply != "":
 			//`// ~{m.name} runs the handler ~{m.name} and returns its reply.

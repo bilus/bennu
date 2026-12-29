@@ -283,8 +283,8 @@ func (w *topicWorker) Params(method string) ([]reflect.Type, bool) {
 	return w.interp.HandlerParams(method)
 }
 
-// Send queues the message as Deliver does and returns an error for a view that took none.
-func (w *topicWorker) Send(_ context.Context, m actorsys.Message) error {
+// Cast queues the message as Deliver does and returns an error for a view that took none.
+func (w *topicWorker) Cast(_ context.Context, m actorsys.Message) error {
 	if !w.Deliver(m) {
 		return errViewTookNone
 	}

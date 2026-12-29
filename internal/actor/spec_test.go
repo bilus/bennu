@@ -82,7 +82,7 @@ func TestSpec_DispatchMode_perHandler(t *testing.T) {
 	cases := map[string]actor.DispatchMode{
 		"Count":   actor.DispatchCall, // (R, error): the caller waits for the reply
 		"Store":   actor.DispatchCall, // error: the caller waits
-		"Clear":   actor.DispatchSend, // no result: queued
+		"Clear":   actor.DispatchCast, // no result: queued
 		"String":  actor.DispatchNone, // takes no ctx
 		"Rename":  actor.DispatchNone, // takes a string first
 		"Missing": actor.DispatchNone,

@@ -36,8 +36,8 @@ func TestActorSystem_Call_errNoProcessWhenViewCrashesWithFullMonitor(t *testing.
 	a.conn.Deliver(eventOf("lv:monitor"))
 	<-monitor.entered // the monitor reads no further message
 	for n := range 64 {
-		if err := a.sys.Send(context.Background(), monitor.PID(), actorsys.Message{Name: "Added", Args: []any{n}}); err != nil {
-			t.Fatalf("send %d to the monitor: %v", n+1, err)
+		if err := a.sys.Cast(context.Background(), monitor.PID(), actorsys.Message{Name: "Added", Args: []any{n}}); err != nil {
+			t.Fatalf("cast %d to the monitor: %v", n+1, err)
 		}
 	}
 
@@ -65,7 +65,7 @@ func TestActorSystem_Call_timeoutWhenViewBusyOrMailboxFull(t *testing.T) {
 		t.Fatalf("a call that waits for the busy view's reply returned %v; want the deadline's error", err)
 	}
 	for {
-		if err := a.sys.Send(context.Background(), busy.PID(), actorsys.Message{Name: "Added", Args: []any{0}}); err != nil {
+		if err := a.sys.Cast(context.Background(), busy.PID(), actorsys.Message{Name: "Added", Args: []any{0}}); err != nil {
 			break
 		}
 	}
@@ -109,8 +109,8 @@ func TestActorSystem_Call_errNoProcessWhenViewCrashesWithFullOutbox(t *testing.T
 	if err := crash(t, sys, b); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("the call to the crashed view returned %v; want ErrNoProcess", err)
 	}
-	want := "native: send Added to " + b.PID().String() + ": the view took no message, since its mailbox is full or it has ended"
-	if err := sys.Send(context.Background(), b.PID(), actorsys.Message{Name: "Added", Args: []any{1}}); err == nil || err.Error() != want {
-		t.Fatalf("a send to the crashed view = %v; want %q", err, want)
+	want := "native: cast Added to " + b.PID().String() + ": the view took no message, since its mailbox is full or it has ended"
+	if err := sys.Cast(context.Background(), b.PID(), actorsys.Message{Name: "Added", Args: []any{1}}); err == nil || err.Error() != want {
+		t.Fatalf("a cast to the crashed view = %v; want %q", err, want)
 	}
 }

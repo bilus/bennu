@@ -25,20 +25,20 @@ type tallyPageRef struct {
 
 // Add queues the handler Add and returns before it runs.
 func (ref_qd1 tallyPageRef) Add(lv_qd2 bennu.Ctx) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Add")
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Add")
 }
 
 // Ping queues the handler Ping and returns before it runs.
 func (ref_qd1 tallyPageRef) Ping(lv_qd2 bennu.Ctx) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Ping")
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Ping")
 }
 
 // Pinged queues the handler Pinged and returns before it runs.
 func (ref_qd1 tallyPageRef) Pinged(lv_qd2 bennu.Ctx) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Pinged")
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Pinged")
 }
 
 // Added queues the handler Added and returns before it runs.
 func (ref_qd1 tallyPageRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Added", total_qd3)
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Added", total_qd3)
 }

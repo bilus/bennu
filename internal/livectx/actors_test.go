@@ -20,7 +20,7 @@ func (c *clock) Call(ctx context.Context, _ actorsys.PID, _ actorsys.Message) (a
 	return nil, nil //nolint:nilnil // the test reads the wait alone
 }
 
-func (*clock) Send(context.Context, actorsys.PID, actorsys.Message) error { return nil }
+func (*clock) Cast(context.Context, actorsys.PID, actorsys.Message) error { return nil }
 
 func (*clock) Broadcast(actorsys.TopicAddress, actorsys.Message) error { return nil }
 

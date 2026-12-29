@@ -43,7 +43,7 @@ type Ctx struct {
 	// targets holds the states the last render recorded by component id.
 	targets *targets
 
-	// actors runs the actors that Call and Send reach; nil outside an engine.
+	// actors runs the actors that Call and Cast reach; nil outside an engine.
 	actors actorSystem //exhaustruct:optional
 
 	// callTimeout bounds a call to an actor; zero stands for DefaultCallTimeout.

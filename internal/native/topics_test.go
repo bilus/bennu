@@ -24,7 +24,7 @@ type listener struct {
 
 func (l *listener) String() string { return l.self.String() }
 
-func (l *listener) Send(_ context.Context, m actorsys.Message) error {
+func (l *listener) Cast(_ context.Context, m actorsys.Message) error {
 	if !l.Deliver(m) {
 		return errListenerFull
 	}
@@ -172,18 +172,18 @@ func TestActorSystem_RegisterView_nonZeroPID(t *testing.T) {
 	}
 }
 
-func TestActorSystem_Send_toView(t *testing.T) {
+func TestActorSystem_Cast_toView(t *testing.T) {
 	s := native.NewActorSystem()
 	open, full := &listener{full: false, calls: nil}, &listener{full: true, calls: nil}
 	view, busy := s.RegisterView(open), s.RegisterView(full)
 	full.self = busy
 	rename := actorsys.Message{Name: "Renamed", Args: []any{"fresh"}}
-	if err := s.Send(t.Context(), view, rename); err != nil || !slices.Equal(open.calls, []string{"Renamed[fresh]"}) {
-		t.Fatalf("Send = %v, the view took %v; want the one message", err, open.calls)
+	if err := s.Cast(t.Context(), view, rename); err != nil || !slices.Equal(open.calls, []string{"Renamed[fresh]"}) {
+		t.Fatalf("Cast = %v, the view took %v; want the one message", err, open.calls)
 	}
-	want := "native: send Renamed to " + busy.String() + ": the listener is full"
-	if err := s.Send(t.Context(), busy, rename); err == nil || err.Error() != want {
-		t.Fatalf("Send to a full view = %v; want %q", err, want)
+	want := "native: cast Renamed to " + busy.String() + ": the listener is full"
+	if err := s.Cast(t.Context(), busy, rename); err == nil || err.Error() != want {
+		t.Fatalf("Cast to a full view = %v; want %q", err, want)
 	}
 	if got, err := s.Call(t.Context(), view, rename); got != "reply to Renamed" || err != nil {
 		t.Fatalf("Call = %v, %v; want the view's reply", got, err)

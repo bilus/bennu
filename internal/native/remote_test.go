@@ -128,7 +128,7 @@ func TestActorSystem_Call_localPIDStaysOffTheBus(t *testing.T) {
 	if got, err := sys.Call(t.Context(), near, add(2)); got != 2 || err != nil {
 		t.Fatalf("Call = %v, %v; want 2", got, err)
 	}
-	if err := sys.Send(t.Context(), near, actorsys.Message{Name: "Note", Args: []any{1}}); err != nil {
+	if err := sys.Cast(t.Context(), near, actorsys.Message{Name: "Note", Args: []any{1}}); err != nil {
 		t.Fatal(err)
 	}
 	if transport.published != 0 {
@@ -150,14 +150,14 @@ func TestActorSystem_Call_valueWithoutJSONFormWorksLocallyAndFailsRemotely(t *te
 	}
 }
 
-func TestActorSystem_Send_reachesActorOfAnotherSystem(t *testing.T) {
+func TestActorSystem_Cast_reachesActorOfAnotherSystem(t *testing.T) {
 	here, there := twoSystems(t)
 	far := spawned(t, there, newTally)
-	if err := here.Send(t.Context(), far, actorsys.Message{Name: "Note", Args: []any{4}}); err != nil {
+	if err := here.Cast(t.Context(), far, actorsys.Message{Name: "Note", Args: []any{4}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := here.Call(t.Context(), far, add(1)); got != 5 || err != nil {
-		t.Fatalf("Call after Send = %v, %v; want 5, the note and the addition", got, err)
+		t.Fatalf("Call after Cast = %v, %v; want 5, the note and the addition", got, err)
 	}
 }
 

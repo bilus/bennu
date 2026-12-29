@@ -14,26 +14,26 @@ import (
 )
 
 // Receiver is the actor system of a node, as a bus needs it to hand over
-// the messages that other nodes send to the node's processes.
+// the messages that other nodes cast to the node's processes.
 type Receiver interface {
 	// Params returns the parameter types of the process's method.
 	// It returns ErrNoProcess for an unknown PID and ErrBadCall for a method that the process lacks.
 	Params(to PID, method string) ([]reflect.Type, error)
-	// Send queues the message for the process and returns before its handler runs.
-	Send(to PID, m Message) error
+	// Cast queues the message for the process and returns before its handler runs.
+	Cast(to PID, m Message) error
 	// Call runs the message's handler in the process and returns its result.
 	Call(ctx context.Context, to PID, m Message) (any, error)
 }
 
 var (
-	// ErrNoProcess is the error of a call or send to a PID that no process runs under.
+	// ErrNoProcess is the error of a call or cast to a PID that no process runs under.
 	ErrNoProcess = errors.New("no process")
 	// ErrBadCall is the error of a call whose method or arguments the process does not take.
 	ErrBadCall = errors.New("the call does not fit the process")
 )
 
-func (local) Send(to PID, m Message) error {
-	return fmt.Errorf("bus: send %s to %v: %w", m.Name, to, ErrNoProcess)
+func (local) Cast(to PID, m Message) error {
+	return fmt.Errorf("bus: cast %s to %v: %w", m.Name, to, ErrNoProcess)
 }
 
 func (local) Call(_ context.Context, to PID, m Message, _ reflect.Type) (any, error) {
@@ -42,9 +42,9 @@ func (local) Call(_ context.Context, to PID, m Message, _ reflect.Type) (any, er
 
 func (local) Serve(string, Receiver) (func(), error) { return func() {}, nil }
 
-func (n *network) Send(to PID, m Message) error {
+func (n *network) Cast(to PID, m Message) error {
 	if err := n.request(to, m, 0, "", 0); err != nil {
-		return fmt.Errorf("bus: send %s to %v: %w", m.Name, to, err)
+		return fmt.Errorf("bus: cast %s to %v: %w", m.Name, to, err)
 	}
 	return nil
 }
@@ -207,7 +207,7 @@ func (n *network) receive(r Receiver, payload []byte) {
 	m, err := q.message(r)
 	if q.Call == 0 {
 		if err == nil {
-			err = r.Send(q.To, m)
+			err = r.Cast(q.To, m)
 		}
 		if err != nil {
 			log.Printf("bus: the message %s for %v from another node: %v", q.Name, q.To, err)

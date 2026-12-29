@@ -116,21 +116,21 @@ func (s *ActorSystem) callHere(ctx context.Context, to actorsys.PID, m actorsys.
 	return v, nil
 }
 
-// Send enqueues the message to the actor's handler. The handler method on the actor type
+// Cast enqueues the message to the actor's handler. The handler method on the actor type
 // must have no return value (use Call for those). The method blocks if the recipient's
 // mailbox is full, until ctx ends; a view with a full mailbox refuses the message.
 // An actor inside its start takes the message and handles it after Init.
-// A send to a process of another node returns once the bus took the message.
-func (s *ActorSystem) Send(ctx context.Context, to actorsys.PID, m actorsys.Message) error {
+// A cast to a process of another node returns once the bus took the message.
+func (s *ActorSystem) Cast(ctx context.Context, to actorsys.PID, m actorsys.Message) error {
 	if to.Node != s.node {
-		return s.bus.Send(to, bus.Message{Name: m.Name, Args: m.Args}) //nolint:wrapcheck // the bus names the send
+		return s.bus.Cast(to, bus.Message{Name: m.Name, Args: m.Args}) //nolint:wrapcheck // the bus names the cast
 	}
 	running, ok := s.process(to)
 	if !ok {
-		return fmt.Errorf("native: send %s to %v: %w", m.Name, to, actorsys.ErrNoProcess)
+		return fmt.Errorf("native: cast %s to %v: %w", m.Name, to, actorsys.ErrNoProcess)
 	}
-	if err := running.Send(ctx, m); err != nil {
-		return fmt.Errorf("native: send %s to %s: %w", m.Name, running, err)
+	if err := running.Cast(ctx, m); err != nil {
+		return fmt.Errorf("native: cast %s to %s: %w", m.Name, running, err)
 	}
 	return nil
 }
@@ -155,7 +155,7 @@ func (s *ActorSystem) process(self actorsys.PID) (actorsys.Process, bool) {
 	return running, ok
 }
 
-// incoming hands a system the messages that other nodes send to its processes.
+// incoming hands a system the messages that other nodes cast to its processes.
 type incoming struct {
 	system *ActorSystem
 }
@@ -172,14 +172,14 @@ func (in incoming) Params(to actorsys.PID, method string) ([]reflect.Type, error
 	return params, nil
 }
 
-// Send queues the message without waiting, so a full mailbox does not hold up the node's other messages.
-func (in incoming) Send(to actorsys.PID, m bus.Message) error {
+// Cast queues the message without waiting, so a full mailbox does not hold up the node's other messages.
+func (in incoming) Cast(to actorsys.PID, m bus.Message) error {
 	running, ok := in.system.process(to)
 	if !ok {
-		return fmt.Errorf("native: send %s to %v: %w", m.Name, to, actorsys.ErrNoProcess)
+		return fmt.Errorf("native: cast %s to %v: %w", m.Name, to, actorsys.ErrNoProcess)
 	}
 	if !running.Deliver(actorsys.Message{Name: m.Name, Args: m.Args}) {
-		return fmt.Errorf("native: send %s to %s: %w", m.Name, running, errTookNone)
+		return fmt.Errorf("native: cast %s to %s: %w", m.Name, running, errTookNone)
 	}
 	return nil
 }
@@ -231,14 +231,14 @@ func (p *actorProcess) Call(ctx context.Context, m actorsys.Message) (any, error
 	}
 }
 
-// Send queues the named handler without waiting for the actor's start, and waits for room until ctx ends.
+// Cast queues the named handler without waiting for the actor's start, and waits for room until ctx ends.
 // NOTE: The handler runs after Init, and a failed start drops the message.
-func (p *actorProcess) Send(ctx context.Context, m actorsys.Message) error {
+func (p *actorProcess) Cast(ctx context.Context, m actorsys.Message) error {
 	mode, err := p.mode(m.Name)
 	if err != nil {
 		return err
 	}
-	if mode != actor.DispatchSend {
+	if mode != actor.DispatchCast {
 		return errNeedsCall
 	}
 	select {
@@ -252,7 +252,7 @@ func (p *actorProcess) Send(ctx context.Context, m actorsys.Message) error {
 	case <-p.ended:
 		return actorsys.ErrNoProcess
 	case <-ctx.Done():
-		return ctx.Err() //nolint:wrapcheck // the actor system names the send
+		return ctx.Err() //nolint:wrapcheck // the actor system names the cast
 	}
 }
 
@@ -281,7 +281,7 @@ func (p *actorProcess) mode(method string) (actor.DispatchMode, error) {
 // Params returns the parameter types of the named handler of the actor's spec.
 func (p *actorProcess) Params(method string) ([]reflect.Type, bool) { return p.spec.Params(method) }
 
-// Deliver queues a topic's message as a send; a full inbox refuses it.
+// Deliver queues a topic's message as a cast; a full inbox refuses it.
 func (p *actorProcess) Deliver(m actorsys.Message) bool {
 	select {
 	case p.inbox <- m:
@@ -329,7 +329,7 @@ func (s *ActorSystem) run(p *actorProcess) {
 		case m.ExpectsReply():
 			m.Reply(value, err)
 		case err != nil:
-			log.Printf("native: send %s to %s: %v", m.Name, p, err)
+			log.Printf("native: cast %s to %s: %v", m.Name, p, err)
 		}
 	}
 }

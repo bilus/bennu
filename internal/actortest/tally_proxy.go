@@ -24,12 +24,12 @@ func (ref_qd1 TallyRef) Total(lv_qd2 bennu.Ctx) (int, error) {
 
 // Reset queues the handler Reset and returns before it runs.
 func (ref_qd1 TallyRef) Reset(lv_qd2 bennu.Ctx) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Reset")
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Reset")
 }
 
 // Pause queues the handler Pause and returns before it runs.
 func (ref_qd1 TallyRef) Pause(lv_qd2 bennu.Ctx) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Pause")
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Pause")
 }
 
 // Announce runs the handler Announce and returns its reply.

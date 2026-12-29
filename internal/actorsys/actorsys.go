@@ -9,7 +9,7 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// ErrNoProcess is the error of a call or send to a PID that no process runs under.
+// ErrNoProcess is the error of a call or cast to a PID that no process runs under.
 var ErrNoProcess = bus.ErrNoProcess
 
 // PID identifies one running process, such as a view, on any node of the application.
@@ -61,8 +61,8 @@ func (m Message) Result() <-chan Result { return m.result }
 type Process interface {
 	// String names the process in errors and the log.
 	fmt.Stringer
-	// Send queues the message for its handler; an actor waits for room until ctx ends, a full view refuses.
-	Send(ctx context.Context, m Message) error
+	// Cast queues the message for its handler; an actor waits for room until ctx ends, a full view refuses.
+	Cast(ctx context.Context, m Message) error
 	// Deliver queues the message without waiting and reports whether the process took it.
 	Deliver(m Message) bool
 	// Call runs the message's handler and returns its result, or ErrNoProcess once the process has ended.

@@ -44,7 +44,7 @@ func (*shop) Params(to bus.PID, method string) ([]reflect.Type, error) {
 	return nil, fmt.Errorf("shop: %w: the till has no method %s", bus.ErrBadCall, method)
 }
 
-func (s *shop) Send(_ bus.PID, m bus.Message) error {
+func (s *shop) Cast(_ bus.PID, m bus.Message) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.notes = append(s.notes, fmt.Sprint(m.Name, m.Args))
@@ -174,20 +174,20 @@ func TestNetwork_Call_lateReplyReachesNoLaterCall(t *testing.T) {
 	}
 }
 
-func TestNetwork_Send_reachesProcess(t *testing.T) {
+func TestNetwork_Cast_reachesProcess(t *testing.T) {
 	caller, s, stop := served(t)
-	if err := caller.Send(till, bus.Message{Name: "Note", Args: []any{"late"}}); err != nil {
+	if err := caller.Cast(till, bus.Message{Name: "Note", Args: []any{"late"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.noted(); len(got) != 1 || got[0] != "Note[late]" {
 		t.Fatalf("the shop took %v; want the one note", got)
 	}
 	stop()
-	if err := caller.Send(till, bus.Message{Name: "Note", Args: []any{"later"}}); err != nil || len(s.noted()) != 1 {
-		t.Fatalf("Send after stop = %v with the notes %v; want no error and no new note", err, s.noted())
+	if err := caller.Cast(till, bus.Message{Name: "Note", Args: []any{"later"}}); err != nil || len(s.noted()) != 1 {
+		t.Fatalf("Cast after stop = %v with the notes %v; want no error and no new note", err, s.noted())
 	}
-	if err := caller.Send(bus.PID{}, bus.Message{Name: "Note", Args: nil}); !errors.Is(err, bus.ErrNoProcess) {
-		t.Fatalf("Send to the zero PID = %v; want ErrNoProcess", err)
+	if err := caller.Cast(bus.PID{}, bus.Message{Name: "Note", Args: nil}); !errors.Is(err, bus.ErrNoProcess) {
+		t.Fatalf("Cast to the zero PID = %v; want ErrNoProcess", err)
 	}
 }
 
@@ -201,7 +201,7 @@ func TestLocal_Call_errNoProcess(t *testing.T) {
 	if _, err := local.Call(t.Context(), till, bus.Message{Name: "Audit", Args: nil}, nil); !errors.Is(err, bus.ErrNoProcess) {
 		t.Errorf("Call = %v; want ErrNoProcess, since a local bus reaches no other node", err)
 	}
-	if err := local.Send(till, bus.Message{Name: "Note", Args: nil}); !errors.Is(err, bus.ErrNoProcess) {
-		t.Errorf("Send = %v; want ErrNoProcess", err)
+	if err := local.Cast(till, bus.Message{Name: "Note", Args: nil}); !errors.Is(err, bus.ErrNoProcess) {
+		t.Errorf("Cast = %v; want ErrNoProcess", err)
 	}
 }

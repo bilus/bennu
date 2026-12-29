@@ -14,5 +14,5 @@ type ListenerRef struct {
 
 // Added queues the handler Added and returns before it runs.
 func (ref_qd1 ListenerRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Added", total_qd3)
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Added", total_qd3)
 }

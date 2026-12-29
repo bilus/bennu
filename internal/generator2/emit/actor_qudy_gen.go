@@ -35,7 +35,7 @@ type %v struct {
 //line actor_qudy.go:26
 			w.emit(`// %v queues the handler %v and returns before it runs.
 func (%v %v) %v(%v) error {
-	return livegen.Send(%v)
+	return livegen.Cast(%v)
 }
 `, /*line actor_qudy.go:26*/ m.name, m.name /*line actor_qudy.go:27*/, m.receiver, ref, m.name, m.params /*line actor_qudy.go:28*/, m.args)
 //line actor_qudy.go:30

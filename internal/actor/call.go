@@ -23,7 +23,7 @@ func Call[R any](lv livectx.Ctx, to actorsys.PID, method string, args []any) (R,
 	return reply, err //nolint:wrapcheck // the actor system names the call
 }
 
-// Send queues the named handler of the process to and returns before it runs.
-func Send(lv livectx.Ctx, to actorsys.PID, method string, args []any) error {
-	return livectx.Send(lv, to, actorsys.Message{Name: method, Args: args}) //nolint:wrapcheck // the actor system names the call
+// Cast queues the named handler of the process to and returns before it runs.
+func Cast(lv livectx.Ctx, to actorsys.PID, method string, args []any) error {
+	return livectx.Cast(lv, to, actorsys.Message{Name: method, Args: args}) //nolint:wrapcheck // the actor system names the call
 }

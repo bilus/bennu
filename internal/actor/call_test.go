@@ -25,8 +25,8 @@ func (d *desk) Call(_ context.Context, to actorsys.PID, m actorsys.Message) (any
 	return d.reply, d.err
 }
 
-func (d *desk) Send(_ context.Context, to actorsys.PID, m actorsys.Message) error {
-	d.asked = append(d.asked, fmt.Sprint("send ", to, " ", m.Name))
+func (d *desk) Cast(_ context.Context, to actorsys.PID, m actorsys.Message) error {
+	d.asked = append(d.asked, fmt.Sprint("cast ", to, " ", m.Name))
 	return d.err
 }
 
@@ -80,10 +80,10 @@ func TestCall_errorOnReplyTypeMismatch(t *testing.T) {
 
 func TestSend_queuesOnProcess(t *testing.T) {
 	d := &desk{reply: nil, asked: nil}
-	if err := actor.Send(ctxAt(d), at(5), "Clear", nil); err != nil {
+	if err := actor.Cast(ctxAt(d), at(5), "Clear", nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(d.asked) != 1 || d.asked[0] != "send <n.5> Clear" {
+	if len(d.asked) != 1 || d.asked[0] != "cast <n.5> Clear" {
 		t.Fatalf("the actor system got %v", d.asked)
 	}
 }
@@ -94,7 +94,7 @@ func TestCall_errorWithoutActorSystem(t *testing.T) {
 	if _, err := actor.Call[int](bare, at(4), "Count", nil); err == nil || err.Error() != want {
 		t.Fatalf("Call = %v; want %s", err, want)
 	}
-	if err := actor.Send(bare, at(5), "Clear", nil); err == nil || err.Error() != want {
-		t.Fatalf("Send = %v; want %s", err, want)
+	if err := actor.Cast(bare, at(5), "Clear", nil); err == nil || err.Error() != want {
+		t.Fatalf("Cast = %v; want %s", err, want)
 	}
 }

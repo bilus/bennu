@@ -10,7 +10,7 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// WithActors returns lv with the actor system that Call and Send reach.
+// WithActors returns lv with the actor system that Call and Cast reach.
 func WithActors(lv Ctx, actors actorSystem) Ctx {
 	lv.actors = actors
 	return lv
@@ -38,12 +38,12 @@ func Call(lv Ctx, to actorsys.PID, m actorsys.Message) (any, error) {
 	return lv.actors.Call(ctx, to, m) //nolint:wrapcheck // the actor system names the call
 }
 
-// Send queues the named handler of the process to and returns before it runs.
-func Send(lv Ctx, to actorsys.PID, m actorsys.Message) error {
+// Cast queues the named handler of the process to and returns before it runs.
+func Cast(lv Ctx, to actorsys.PID, m actorsys.Message) error {
 	if lv.actors == nil {
 		return errNoActors
 	}
-	return lv.actors.Send(lv.Context, to, m) //nolint:wrapcheck // the actor system names the call
+	return lv.actors.Cast(lv.Context, to, m) //nolint:wrapcheck // the actor system names the call
 }
 
 // Broadcast queues the message for each subscriber of the topic.
@@ -65,7 +65,7 @@ func Subscribe(lv Ctx, topic bus.Topic, sub actorsys.PID) error {
 // actorSystem is what a context needs from the engine that runs actors.
 type actorSystem interface {
 	Call(ctx context.Context, to actorsys.PID, m actorsys.Message) (any, error)
-	Send(ctx context.Context, to actorsys.PID, m actorsys.Message) error
+	Cast(ctx context.Context, to actorsys.PID, m actorsys.Message) error
 	Broadcast(topic actorsys.TopicAddress, m actorsys.Message) error
 	Subscribe(topic bus.Topic, sub actorsys.PID) error
 }

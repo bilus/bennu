@@ -26,7 +26,7 @@ type DispatchMode int
 // The modes of dispatch.
 const (
 	DispatchNone DispatchMode = iota // no handler of this name
-	DispatchSend                     // queued: the caller does not wait
+	DispatchCast                     // queued: the caller does not wait
 	DispatchCall                     // the caller waits for the handler's result
 )
 
@@ -111,7 +111,7 @@ type handler struct {
 	fn     reflect.Value
 	params []reflect.Type
 	reply  reflect.Type // nil for a handler that returns only an error, or nothing
-	mode   DispatchMode // DispatchSend for a handler without a result
+	mode   DispatchMode // DispatchCast for a handler without a result
 }
 
 var errorType = reflect.TypeFor[error]()
@@ -147,7 +147,7 @@ func isNilable(t reflect.Type) bool {
 // call runs the handler on self and returns its reply and its error.
 func (h handler) call(self, lv reflect.Value, args []reflect.Value) (any, error) {
 	out := h.fn.Call(append([]reflect.Value{self, lv}, args...))
-	if h.mode == DispatchSend {
+	if h.mode == DispatchCast {
 		return nil, nil
 	}
 	err, _ := out[len(out)-1].Interface().(error)
@@ -173,7 +173,7 @@ func handlerOf(m reflect.Method) (handler, error) {
 	}
 	switch {
 	case t.NumOut() == 0:
-		h.mode = DispatchSend
+		h.mode = DispatchCast
 	case t.NumOut() == 1 && t.Out(0) == errorType:
 	case t.NumOut() == 2 && t.Out(1) == errorType:
 		h.reply = t.Out(0)

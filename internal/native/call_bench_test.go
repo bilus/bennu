@@ -75,12 +75,12 @@ func BenchmarkActorSystem_Call_localFromManyCallers(b *testing.B) {
 	})
 }
 
-func BenchmarkActorSystem_Send_local(b *testing.B) {
+func BenchmarkActorSystem_Cast_local(b *testing.B) {
 	sys := native.NewActorSystem()
 	tallies := crowd(b, sys)
 	note := actorsys.Message{Name: "Note", Args: []any{1}}
 	for i := 0; b.Loop(); i++ {
-		if err := sys.Send(b.Context(), tallies[i%len(tallies)], note); err != nil {
+		if err := sys.Cast(b.Context(), tallies[i%len(tallies)], note); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -14,7 +14,7 @@ type ClerkRef struct {
 
 // Opened queues the handler Opened and returns before it runs.
 func (ref_qd1 ClerkRef) Opened(lv_qd2 bennu.Ctx, tally_qd3 bennu.PID) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Opened", tally_qd3)
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Opened", tally_qd3)
 }
 
 // TallyOpeningsTopic addresses the TallyOpenings topic at Name.

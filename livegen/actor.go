@@ -29,7 +29,7 @@ func Subscribe[T any](lv livectx.Ctx, name string, state HasActor) error {
 	return actor.Subscribe[T](lv, name, state) //nolint:wrapcheck // the actor system names the call
 }
 
-// Send queues the named handler of the process to and returns before it runs.
-func Send(lv livectx.Ctx, to PID, method string, args ...any) error {
-	return actor.Send(lv, to, method, args) //nolint:wrapcheck // the actor system names the call
+// Cast queues the named handler of the process to and returns before it runs.
+func Cast(lv livectx.Ctx, to PID, method string, args ...any) error {
+	return actor.Cast(lv, to, method, args) //nolint:wrapcheck // the actor system names the call
 }

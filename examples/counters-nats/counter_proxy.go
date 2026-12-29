@@ -29,12 +29,12 @@ func (ref_qd1 CounterRef) Reset(lv_qd2 bennu.Ctx) (Count, error) {
 
 // Changed queues the handler Changed and returns before it runs.
 func (ref_qd1 CounterRef) Changed(lv_qd2 bennu.Ctx, count_qd3 Count) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Changed", count_qd3)
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Changed", count_qd3)
 }
 
 // Joined queues the handler Joined and returns before it runs.
 func (ref_qd1 CounterRef) Joined(lv_qd2 bennu.Ctx) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Joined")
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Joined")
 }
 
 // CounterEventsTopic addresses the CounterEvents topic at Name.

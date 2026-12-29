@@ -48,7 +48,7 @@ func TestSpawn_actorCallableOutsidePage(t *testing.T) {
 			t.Fatalf("Next = %q, %v; want %q", got, err, want)
 		}
 	}
-	if err := livegen.Send(lv, home, "Forget"); err != nil {
+	if err := livegen.Cast(lv, home, "Forget"); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := livegen.Call[string](lv, home, "Next"); got != "home 1" || err != nil {

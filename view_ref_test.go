@@ -68,8 +68,8 @@ func openDesk(t *testing.T, options ...bennu.AppOption) (bennu.Ctx, *websocket.C
 func TestSend_toViewRendersView(t *testing.T) {
 	lv, conn, page := openDesk(t)
 
-	if err := livegen.Send(lv, page, "Renamed", "fresh"); err != nil {
-		t.Fatalf("Send to the view = %v", err)
+	if err := livegen.Cast(lv, page, "Renamed", "fresh"); err != nil {
+		t.Fatalf("Cast to the view = %v", err)
 	}
 	if _, update, err := conn.ReadMessage(); err != nil || !strings.Contains(string(update), "label fresh") {
 		t.Fatalf("the view's update, read with %v, lacks the new label:\n%s", err, update)
@@ -77,8 +77,8 @@ func TestSend_toViewRendersView(t *testing.T) {
 
 	_ = conn.Close()
 	test.AssertEventually(t, func() bool {
-		return errors.Is(livegen.Send(lv, page, "Renamed", "late"), bennu.ErrNoProcess)
-	}, "ErrNoProcess from a send to the ended view")
+		return errors.Is(livegen.Cast(lv, page, "Renamed", "late"), bennu.ErrNoProcess)
+	}, "ErrNoProcess from a cast to the ended view")
 }
 
 func TestCall_toViewRendersView(t *testing.T) {

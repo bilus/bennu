@@ -14,20 +14,20 @@ type counterViewRef struct {
 
 // Inc queues the handler Inc and returns before it runs.
 func (ref_qd1 counterViewRef) Inc(lv_qd2 bennu.Ctx) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Inc")
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Inc")
 }
 
 // Dec queues the handler Dec and returns before it runs.
 func (ref_qd1 counterViewRef) Dec(lv_qd2 bennu.Ctx) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Dec")
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Dec")
 }
 
 // Reset queues the handler Reset and returns before it runs.
 func (ref_qd1 counterViewRef) Reset(lv_qd2 bennu.Ctx) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Reset")
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Reset")
 }
 
 // Changed queues the handler Changed and returns before it runs.
 func (ref_qd1 counterViewRef) Changed(lv_qd2 bennu.Ctx, count_qd3 Count) error {
-	return livegen.Send(lv_qd2, ref_qd1.PID, "Changed", count_qd3)
+	return livegen.Cast(lv_qd2, ref_qd1.PID, "Changed", count_qd3)
 }
