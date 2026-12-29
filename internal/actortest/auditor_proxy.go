@@ -12,8 +12,14 @@ type AuditorRef struct {
 	PID livegen.PID
 }
 
-// Added queues the handler Added and returns before it runs.
+// Added runs the handler Added and returns after it.
 func (ref_qd1 AuditorRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
+	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Added", total_qd3)
+	return err_qd4
+}
+
+// CastAdded queues the handler Added and returns before it runs.
+func (ref_qd1 AuditorRef) CastAdded(lv_qd2 bennu.Ctx, total_qd3 int) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Added", total_qd3)
 }
 

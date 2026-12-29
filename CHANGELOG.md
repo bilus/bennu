@@ -11,16 +11,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `bennu.Actor`: embed it in a struct to make the struct an actor with message handlers.
 - `bennu.Topic`: embed it in an interface to declare a typed topic for broadcasts.
 - The `bennu` command writes `<file>_proxy.go` with a `<Struct>Ref` per actor and an `<Interface>Topic` per topic.
-- `<Struct>Ref{PID: pid}.Method(lv, args)` calls or sends to the actor that runs as that process.
-- A call or send to a PID without a process returns `bennu.ErrNoProcess`.
+- `<Struct>Ref{PID: pid}.Method(lv, args)` calls the actor that runs as that process and waits for the method.
+- `<Struct>Ref{PID: pid}.CastMethod(lv, args)` queues a method without a result and returns before it runs.
+- A call or cast to a PID without a process returns `bennu.ErrNoProcess`.
 - `test.AssertEventually(t, cond, msg...)` fails a test unless the condition turns true within 2 seconds.
-- A send or call through a Ref with a view's PID runs the method on the view's state and redraws the view.
+- A cast or call through a Ref with a view's PID runs the method on the view's state and redraws the view.
 - A call to a view returns the method's result; the method's error goes to the caller and the view goes on.
 - `<Interface>Topic{Name: name}.Method(lv, args)` broadcasts to the topic's subscribers.
 - `<Interface>Topic{Name: name}.Subscribe(lv, state)` in `Init` subscribes a view or actor whose state embeds `bennu.Actor`.
 - `PID()` of a struct that embeds `bennu.Actor` returns its running process, zero before it runs.
 - `bennu.Spawn(lv, factory)` starts an actor from `func() (*T, error)` and returns its `bennu.PID` after `Init`.
-- A send to an actor inside its `Init` returns at once; the method runs after `Init`.
+- A cast to an actor inside its `Init` returns at once; the method runs after `Init`.
 - A call waits 5 seconds for its reply; `lv.WithActorCallTimeout(d)` returns a context with another wait.
 - A view redraws after a topic's message runs a method of its state.
 - `App.Ctx(ctx)` returns a context for calls and broadcasts from code outside a view.

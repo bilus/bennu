@@ -27,13 +27,25 @@ func (ref_qd1 CounterRef) Reset(lv_qd2 bennu.Ctx) (Count, error) {
 	return livegen.Call[Count](lv_qd2, ref_qd1.PID, "Reset")
 }
 
-// Changed queues the handler Changed and returns before it runs.
+// Changed runs the handler Changed and returns after it.
 func (ref_qd1 CounterRef) Changed(lv_qd2 bennu.Ctx, count_qd3 Count) error {
+	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Changed", count_qd3)
+	return err_qd4
+}
+
+// CastChanged queues the handler Changed and returns before it runs.
+func (ref_qd1 CounterRef) CastChanged(lv_qd2 bennu.Ctx, count_qd3 Count) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Changed", count_qd3)
 }
 
-// Joined queues the handler Joined and returns before it runs.
+// Joined runs the handler Joined and returns after it.
 func (ref_qd1 CounterRef) Joined(lv_qd2 bennu.Ctx) error {
+	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Joined")
+	return err_qd3
+}
+
+// CastJoined queues the handler Joined and returns before it runs.
+func (ref_qd1 CounterRef) CastJoined(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Joined")
 }
 

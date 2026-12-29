@@ -30,12 +30,12 @@ func TestLoadActorsAndTopics_actorHandlers(t *testing.T) {
 		if reply, ok := h.Reply(); ok {
 			line += " replies " + reply.String()
 		}
-		if h.IsQueued() {
-			line += " queued"
+		if cast, ok := h.CastName(); ok {
+			line += " and " + cast
 		}
 		found = append(found, line)
 	}
-	want := []string{"Add(bennu.Ctx; item string, n int) replies int", "Check(bennu.Ctx; )", "Clear(bennu.Ctx; ) queued"}
+	want := []string{"Add(bennu.Ctx; item string, n int) replies int", "Check(bennu.Ctx; )", "Clear(bennu.Ctx; ) and CastClear"}
 	if !slices.Equal(found, want) {
 		t.Fatalf("the handlers are\n%s\nwant\n%s", strings.Join(found, "\n"), strings.Join(want, "\n"))
 	}
@@ -49,6 +49,7 @@ func TestLoadActorsAndTopics_errorOnInvalidHandler(t *testing.T) {
 		"shop/cart.go:18:16: the handler Size of Cart must return (R, error), error or nothing",
 		"shop/cart.go:19:16: the handler Pair of Cart must return (R, error), error or nothing",
 		"shop/cart.go:20:16: the PID method of Cart conflicts with the generated field of CartRef",
+		"shop/cart.go:21:16: the handler CastClear of Cart conflicts with the method that CartRef generates for Clear",
 	}, "\n")
 	if err == nil || generr.RelativePaths(dir, err).Error() != want {
 		t.Fatalf("LoadActorsAndTopics = %v\nwant\n%s", err, want)

@@ -23,22 +23,46 @@ type tallyPageRef struct {
 	PID livegen.PID
 }
 
-// Add queues the handler Add and returns before it runs.
+// Add runs the handler Add and returns after it.
 func (ref_qd1 tallyPageRef) Add(lv_qd2 bennu.Ctx) error {
+	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Add")
+	return err_qd3
+}
+
+// CastAdd queues the handler Add and returns before it runs.
+func (ref_qd1 tallyPageRef) CastAdd(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Add")
 }
 
-// Ping queues the handler Ping and returns before it runs.
+// Ping runs the handler Ping and returns after it.
 func (ref_qd1 tallyPageRef) Ping(lv_qd2 bennu.Ctx) error {
+	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Ping")
+	return err_qd3
+}
+
+// CastPing queues the handler Ping and returns before it runs.
+func (ref_qd1 tallyPageRef) CastPing(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Ping")
 }
 
-// Pinged queues the handler Pinged and returns before it runs.
+// Pinged runs the handler Pinged and returns after it.
 func (ref_qd1 tallyPageRef) Pinged(lv_qd2 bennu.Ctx) error {
+	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Pinged")
+	return err_qd3
+}
+
+// CastPinged queues the handler Pinged and returns before it runs.
+func (ref_qd1 tallyPageRef) CastPinged(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Pinged")
 }
 
-// Added queues the handler Added and returns before it runs.
+// Added runs the handler Added and returns after it.
 func (ref_qd1 tallyPageRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
+	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Added", total_qd3)
+	return err_qd4
+}
+
+// CastAdded queues the handler Added and returns before it runs.
+func (ref_qd1 tallyPageRef) CastAdded(lv_qd2 bennu.Ctx, total_qd3 int) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Added", total_qd3)
 }

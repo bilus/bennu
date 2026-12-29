@@ -12,12 +12,24 @@ type chartViewRef struct {
 	PID livegen.PID
 }
 
-// More queues the handler More and returns before it runs.
+// More runs the handler More and returns after it.
 func (ref_qd1 chartViewRef) More(lv_qd2 bennu.Ctx) error {
+	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "More")
+	return err_qd3
+}
+
+// CastMore queues the handler More and returns before it runs.
+func (ref_qd1 chartViewRef) CastMore(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "More")
 }
 
-// Changed queues the handler Changed and returns before it runs.
+// Changed runs the handler Changed and returns after it.
 func (ref_qd1 chartViewRef) Changed(lv_qd2 bennu.Ctx, c_qd3 Chart) error {
+	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Changed", c_qd3)
+	return err_qd4
+}
+
+// CastChanged queues the handler Changed and returns before it runs.
+func (ref_qd1 chartViewRef) CastChanged(lv_qd2 bennu.Ctx, c_qd3 Chart) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Changed", c_qd3)
 }

@@ -12,8 +12,14 @@ type ClerkRef struct {
 	PID livegen.PID
 }
 
-// Opened queues the handler Opened and returns before it runs.
+// Opened runs the handler Opened and returns after it.
 func (ref_qd1 ClerkRef) Opened(lv_qd2 bennu.Ctx, tally_qd3 bennu.PID) error {
+	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Opened", tally_qd3)
+	return err_qd4
+}
+
+// CastOpened queues the handler Opened and returns before it runs.
+func (ref_qd1 ClerkRef) CastOpened(lv_qd2 bennu.Ctx, tally_qd3 bennu.PID) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Opened", tally_qd3)
 }
 

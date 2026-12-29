@@ -48,16 +48,39 @@ func TestTallyRef_Add_returnsResult(t *testing.T) {
 	}
 }
 
-func TestTallyRef_Reset_queued(t *testing.T) {
+func TestTallyRef_Reset_returnsAfterHandler(t *testing.T) {
 	f := startApp(t)
 	ref := f.spawnTally(t, "a")
 	if _, err := ref.Add(f.lv, 4); err != nil {
 		t.Fatal(err)
 	}
-	if err := ref.Pause(f.lv); err != nil { // returns while the tally waits at the gate
+	if err := ref.Reset(f.lv); err != nil {
 		t.Fatal(err)
 	}
-	if err := ref.Reset(f.lv); err != nil {
+	if total, err := ref.Total(f.lv); err != nil || total != 0 {
+		t.Fatalf("Total after Reset = %d, %v; want 0", total, err)
+	}
+	if err := ref.CastPause(f.lv); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if err := ref.Reset(f.lv.WithContext(ctx)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Reset behind Pause = %v; want the deadline, since Reset waits for its handler", err)
+	}
+	close(f.gate)
+}
+
+func TestTallyRef_CastReset_returnsBeforeHandler(t *testing.T) {
+	f := startApp(t)
+	ref := f.spawnTally(t, "a")
+	if _, err := ref.Add(f.lv, 4); err != nil {
+		t.Fatal(err)
+	}
+	if err := ref.CastPause(f.lv); err != nil { // returns while the tally waits at the gate
+		t.Fatal(err)
+	}
+	if err := ref.CastReset(f.lv); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)

@@ -15,8 +15,9 @@ type Echo struct {
 }
 
 // Ping tells the view that the ping arrived.
+// NOTE: the view waits for Ping in its own handler, so a call of Pinged would wait for the view in turn.
 func (e *Echo) Ping(lv bennu.Ctx, view bennu.PID) error {
-	return tallyPageRef{PID: view}.Pinged(lv)
+	return tallyPageRef{PID: view}.CastPinged(lv)
 }
 
 // tallies holds the one tally of each key, which the first page of the key spawns.

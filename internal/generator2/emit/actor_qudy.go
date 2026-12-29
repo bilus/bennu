@@ -13,6 +13,12 @@ package emit
 //	func (ref_qd1 TallyRef) Add(lv_qd2 bennu.Ctx, n_qd3 int) (int, error) {
 //		return livegen.Call[int](lv_qd2, ref_qd1.PID, "Add", n_qd3)
 //	}
+//
+// A handler without a result gets a second method, which does not wait:
+//
+//	func (ref_qd1 TallyRef) CastReset(lv_qd2 bennu.Ctx) error {
+//		return livegen.Cast(lv_qd2, ref_qd1.PID, "Reset")
+//	}
 func (w *codeEmitter) emitRef(actor, ref, pid string, methods []proxyMethod) {
 	//`
 	//`// ~ref addresses the ~actor that runs as the process ~pid.
@@ -22,15 +28,21 @@ func (w *codeEmitter) emitRef(actor, ref, pid string, methods []proxyMethod) {
 	for _, m := range methods {
 		//`
 		switch {
-		case m.queued:
-			//`// ~{m.name} queues the handler ~{m.name} and returns before it runs.
-			//`func (~{m.receiver} ~ref) ~{m.name}(~{m.params}) error {
-			//`	return livegen.Cast(~{m.args})
-			//`}
 		case m.reply != "":
 			//`// ~{m.name} runs the handler ~{m.name} and returns its reply.
 			//`func (~{m.receiver} ~ref) ~{m.name}(~{m.params}) (~{m.reply}, error) {
 			//`	return livegen.Call[~{m.reply}](~{m.args})
+			//`}
+		case m.cast != "":
+			//`// ~{m.name} runs the handler ~{m.name} and returns after it.
+			//`func (~{m.receiver} ~ref) ~{m.name}(~{m.params}) error {
+			//`	_, ~{m.err} := livegen.Call[any](~{m.args})
+			//`	return ~{m.err}
+			//`}
+			//`
+			//`// ~{m.cast} queues the handler ~{m.name} and returns before it runs.
+			//`func (~{m.receiver} ~ref) ~{m.cast}(~{m.params}) error {
+			//`	return livegen.Cast(~{m.args})
 			//`}
 		default:
 			//`// ~{m.name} runs the handler ~{m.name} and returns its error.

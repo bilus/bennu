@@ -12,22 +12,46 @@ type counterViewRef struct {
 	PID livegen.PID
 }
 
-// Inc queues the handler Inc and returns before it runs.
+// Inc runs the handler Inc and returns after it.
 func (ref_qd1 counterViewRef) Inc(lv_qd2 bennu.Ctx) error {
+	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Inc")
+	return err_qd3
+}
+
+// CastInc queues the handler Inc and returns before it runs.
+func (ref_qd1 counterViewRef) CastInc(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Inc")
 }
 
-// Dec queues the handler Dec and returns before it runs.
+// Dec runs the handler Dec and returns after it.
 func (ref_qd1 counterViewRef) Dec(lv_qd2 bennu.Ctx) error {
+	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Dec")
+	return err_qd3
+}
+
+// CastDec queues the handler Dec and returns before it runs.
+func (ref_qd1 counterViewRef) CastDec(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Dec")
 }
 
-// Reset queues the handler Reset and returns before it runs.
+// Reset runs the handler Reset and returns after it.
 func (ref_qd1 counterViewRef) Reset(lv_qd2 bennu.Ctx) error {
+	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Reset")
+	return err_qd3
+}
+
+// CastReset queues the handler Reset and returns before it runs.
+func (ref_qd1 counterViewRef) CastReset(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Reset")
 }
 
-// Changed queues the handler Changed and returns before it runs.
+// Changed runs the handler Changed and returns after it.
 func (ref_qd1 counterViewRef) Changed(lv_qd2 bennu.Ctx, count_qd3 Count) error {
+	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Changed", count_qd3)
+	return err_qd4
+}
+
+// CastChanged queues the handler Changed and returns before it runs.
+func (ref_qd1 counterViewRef) CastChanged(lv_qd2 bennu.Ctx, count_qd3 Count) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Changed", count_qd3)
 }

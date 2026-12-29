@@ -32,6 +32,8 @@ func main() {
 	fmt.Println(cart.Wait(lv, "late", 3))
 	fmt.Println(cart.Audit(lv), shop.IdleRef{PID: bennu.PID{Node: "n", ID: 7}}.PID)
 	fmt.Println(cart.Later(lv, time.Second))
+	fmt.Println(cart.CastClear(lv))
+	fmt.Println(cart.Add(lv, "rice", 1))
 	news := shop.NewsTopic{Name: "front"}
 	fmt.Println(news.Subscribe(lv, nil))
 	fmt.Println(news.Added(lv, "tea", 2))

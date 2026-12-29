@@ -89,7 +89,7 @@ type proxyMethod struct {
 	args     string // the arguments of the runtime's call
 	reply    string // the type of the reply; empty without one
 	err      string // the name of the error inside the method
-	queued   bool
+	cast     string // the name of the method that does not wait; empty for a handler with a result
 }
 
 // newProxyMethod returns the method that reaches the handler, on a receiver with the address in a field.
@@ -100,7 +100,7 @@ type proxyMethod struct {
 func newProxyMethod(h info.ActorHandler, receiver, field string) proxyMethod {
 	defer qudyScope()()
 	receiver, lv := qudyGensym(receiver), qudyGensym("lv")
-	m := proxyMethod{name: h.Name(), receiver: receiver, params: lv + " " + h.Ctx().Type().String(), args: fmt.Sprintf("%s, %s.%s, %q", lv, receiver, field, h.Name()), reply: "", err: "", queued: h.IsQueued()}
+	m := proxyMethod{name: h.Name(), receiver: receiver, params: lv + " " + h.Ctx().Type().String(), args: fmt.Sprintf("%s, %s.%s, %q", lv, receiver, field, h.Name()), reply: "", err: "", cast: ""}
 	for _, a := range h.Args() {
 		name := a.Name()
 		if name == "" || name == "_" {
@@ -113,6 +113,9 @@ func newProxyMethod(h info.ActorHandler, receiver, field string) proxyMethod {
 	m.err = qudyGensym("err")
 	if reply, ok := h.Reply(); ok {
 		m.reply = reply.String()
+	}
+	if cast, ok := h.CastName(); ok {
+		m.cast = cast
 	}
 	return m
 }

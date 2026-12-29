@@ -15,6 +15,9 @@ import (
 // RefPIDField is the name of a Ref's field for the actor's process.
 const RefPIDField = "PID"
 
+// castPrefix starts the name of a Ref method that queues a handler without a result.
+const castPrefix = "Cast"
+
 // Actor tells the proxy generator which Ref type a struct marked with bennu.Actor needs.
 type Actor struct {
 	decl typecheck.ActorDecl
@@ -131,9 +134,12 @@ func (h ActorHandler) Args() []Param {
 	return xslices.Map(h.decl.Params[1:], newParam)
 }
 
-// IsQueued reports a handler without a result, whose caller does not wait.
-func (h ActorHandler) IsQueued() bool {
-	return len(h.decl.Results) == 0
+// CastName returns the name of the Ref method that queues the handler (false for a handler with a result).
+func (h ActorHandler) CastName() (string, bool) {
+	if len(h.decl.Results) > 0 {
+		return "", false
+	}
+	return castPrefix + h.Name(), true
 }
 
 // Reply returns the type of the handler's reply (false for a handler that returns an error alone or nothing).
@@ -161,8 +167,17 @@ func (a Actor) check() error {
 		// TODO(bilus): Write a Ref type with the actor's type parameters.
 		errs = append(errs, generr.NewGoError(a.decl.Pos, "the actor %s has type parameters, which is not supported", name))
 	}
+	casts := map[string]string{} // the handler behind each generated Cast method
+	for _, h := range a.Handlers() {
+		if cast, ok := h.CastName(); ok {
+			casts[cast] = h.Name()
+		}
+	}
 	for _, h := range a.Handlers() {
 		errs = append(errs, h.check(name, a.RefName()))
+		if queued, ok := casts[h.Name()]; ok {
+			errs = append(errs, generr.NewGoError(h.decl.Pos, "the handler %s of %s conflicts with the method that %s generates for %s", h.Name(), name, a.RefName(), queued))
+		}
 	}
 	declared := map[string]bool{}
 	for _, m := range a.decl.Methods {

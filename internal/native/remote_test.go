@@ -175,3 +175,14 @@ func TestActorSystem_Call_returnsErrorOfHandlerWithErrorAloneOfAnotherSystem(t *
 		t.Fatalf("Call = %v; want the text of the handler's error", err)
 	}
 }
+
+func TestActorSystem_Call_runsHandlerWithoutResultOfAnotherSystem(t *testing.T) {
+	here, there := twoSystems(t)
+	far := spawned(t, there, newTally)
+	if got, err := here.Call(t.Context(), far, actorsys.Message{Name: "Note", Args: []any{4}}); got != nil || err != nil {
+		t.Fatalf("Call = %v, %v; want no value and no error", got, err)
+	}
+	if got, err := here.Call(t.Context(), far, add(1)); got != 5 || err != nil {
+		t.Fatalf("Call after Note = %v, %v; want 5", got, err)
+	}
+}
