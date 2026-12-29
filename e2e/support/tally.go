@@ -57,7 +57,7 @@ type tallyPage struct {
 
 // mount creates the page of the tally that the path names.
 func (ts *tallies) mount(p bennu.Params) (*tallyPage, error) {
-	return &tallyPage{Total: 0, Reached: "no", key: p.PathValue("key"), tallies: ts, tally: actortest.TallyRef{PID: 0}}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
+	return &tallyPage{Total: 0, Reached: "no", key: p.PathValue("key"), tallies: ts, tally: actortest.TallyRef{PID: bennu.PID{}}}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
 // Init subscribes to the tally's events and then reads its total.

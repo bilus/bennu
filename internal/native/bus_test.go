@@ -3,7 +3,6 @@ package native_test
 import (
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/bilus/bennu/internal/actorsys"
@@ -49,24 +48,17 @@ func TestActorSystem_Broadcast_reachesLaterSubscriberOfEmptiedTopicOnce(t *testi
 	}
 }
 
-func TestActorSystem_Broadcast_errorOnPIDForOtherProcesses(t *testing.T) {
+func TestActorSystem_Broadcast_sendsPIDToOtherProcess(t *testing.T) {
 	here, there := twoSystems()
-	alone := native.NewActorSystem()
-	local, remote, single := new(listener), new(listener), new(listener)
-	subscribe(t, here, added, local)
+	local, remote := new(listener), new(listener)
+	started := subscribe(t, here, added, local)[0]
 	subscribe(t, there, added, remote)
-	subscribe(t, alone, added, single)
-	m := actorsys.Message{Name: "Started", Args: []any{actorsys.PID(7)}}
-	err := here.Broadcast(added, m)
-	const want = "the PID <7> names no process outside its own program"
-	if err == nil || !strings.Contains(err.Error(), want) {
-		t.Fatalf("Broadcast on a network bus = %v; want an error with %q", err, want)
+	if err := here.Broadcast(added, actorsys.Message{Name: "Started", Args: []any{started}}); err != nil {
+		t.Fatal(err)
 	}
-	if len(local.calls) != 1 || len(remote.calls) != 0 {
-		t.Fatalf("the listeners took %v here and %v in the other process; want one message and none", local.calls, remote.calls)
-	}
-	if err := alone.Broadcast(added, m); err != nil || len(single.calls) != 1 {
-		t.Fatalf("Broadcast on a local bus = %v with the calls %v; want one call", err, single.calls)
+	arrived := []string{"Started[" + started.String() + "]"}
+	if !slices.Equal(local.calls, arrived) || !slices.Equal(remote.calls, arrived) {
+		t.Fatalf("the listeners took %v here and %v in the other process; want %v each", local.calls, remote.calls, arrived)
 	}
 }
 

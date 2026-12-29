@@ -3,6 +3,7 @@ package native //nolint:revive // native.go holds the package comment
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log"
@@ -21,7 +22,9 @@ type ActorSystem struct {
 	mu sync.Mutex //exhaustruct:optional
 	// processes holds what runs under each PID: a view or an actor.
 	processes map[actorsys.PID]actorsys.Process
-	lastPID   actorsys.PID //exhaustruct:optional the newest PID
+	// node names this system in the PIDs of its processes.
+	node   string
+	lastID uint64 //exhaustruct:optional the ID of the newest PID
 	// topics holds the processes that subscribed; no entry for a topic without subscribers.
 	// NOTE: detach drops a PID, so each PID here has an entry in processes.
 	topics map[actorsys.TopicAddress]map[actorsys.PID]struct{}
@@ -36,8 +39,11 @@ type ActorSystem struct {
 func NewActorSystem() *ActorSystem { return NewActorSystemWith(bus.Local()) }
 
 // NewActorSystemWith returns an actor system whose topics also reach the other processes on the bus.
-func NewActorSystemWith(on bus.Bus) *ActorSystem {
+func NewActorSystemWith(on bus.Bus) *ActorSystem { return newActorSystem(rand.Text()[:nodeLength], on) }
+
+func newActorSystem(node string, on bus.Bus) *ActorSystem {
 	return &ActorSystem{
+		node:      node,
 		processes: map[actorsys.PID]actorsys.Process{},
 		topics:    map[actorsys.TopicAddress]map[actorsys.PID]struct{}{},
 		bus:       on,
@@ -49,8 +55,7 @@ func NewActorSystemWith(on bus.Bus) *ActorSystem {
 // A failed start returns its error and leaves no process and no subscription.
 func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 	s.mu.Lock()
-	s.lastPID++
-	self := s.lastPID
+	self := s.nextPID()
 	p := &actorProcess{
 		spec:  spec,
 		self:  self,
@@ -66,7 +71,7 @@ func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 	})
 	<-p.ready
 	if p.err != nil {
-		return 0, p.err
+		return actorsys.PID{}, p.err
 	}
 	return self, nil
 }
@@ -110,8 +115,17 @@ var (
 	errGoroutineEnded = errors.New("the actor's goroutine ended")
 )
 
+// nodeLength is the number of random characters in a node's name: 60 bits.
+const nodeLength = 12
+
 // inboxSize bounds the waiting calls of one actor; callers of a full actor wait for room.
 const inboxSize = 64
+
+// nextPID returns an unused PID of this node; the caller holds mu.
+func (s *ActorSystem) nextPID() actorsys.PID {
+	s.lastID++
+	return actorsys.PID{Node: s.node, ID: s.lastID}
+}
 
 // actorProcess is one actor: its handlers run in turn on the goroutine that reads inbox.
 type actorProcess struct {

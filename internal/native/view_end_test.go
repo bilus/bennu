@@ -79,8 +79,8 @@ func TestConn_Spawn_noopAfterClose(t *testing.T) {
 	a.conn.Close()
 	late := &page{} //nolint:exhaustruct_v5 // a page without a script
 	a.conn.Spawn(interpreter.New(late), joinOf("lv:late", "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}))
-	if next := a.sys.RegisterView(new(listener)); next != 1 {
-		t.Fatalf("the next view got the PID %v; want <1>, since the closed connection started none", next)
+	if next := a.sys.RegisterView(new(listener)); next.ID != 1 {
+		t.Fatalf("the next view got the PID %v; want the ID 1, since the closed connection started none", next)
 	}
 	if late.joins() != 0 {
 		t.Fatal("the closed connection mounted a view")
@@ -109,7 +109,7 @@ func TestActorSystem_Call_errNoProcessWhenViewCrashesWithFullOutbox(t *testing.T
 	if err := crash(t, sys, b); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("the call to the crashed view returned %v; want ErrNoProcess", err)
 	}
-	want := "native: send Added to <1>: the view took no message, since its mailbox is full or it has ended"
+	want := "native: send Added to " + b.PID().String() + ": the view took no message, since its mailbox is full or it has ended"
 	if err := sys.Send(context.Background(), b.PID(), actorsys.Message{Name: "Added", Args: []any{1}}); err == nil || err.Error() != want {
 		t.Fatalf("a send to the crashed view = %v; want %q", err, want)
 	}

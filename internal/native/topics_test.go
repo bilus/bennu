@@ -136,7 +136,7 @@ func TestActorSystem_UnregisterView_removesAllSubscriptions(t *testing.T) {
 }
 
 func TestActorSystem_Subscribe_errorOnInvalidTopicOrPID(t *testing.T) {
-	s := native.NewActorSystem()
+	s := native.NewActorSystemWithNode("n", bus.Local())
 	gone := s.RegisterView(new(listener))
 	s.UnregisterView(gone)
 	for name, c := range map[string]struct {
@@ -144,9 +144,9 @@ func TestActorSystem_Subscribe_errorOnInvalidTopicOrPID(t *testing.T) {
 		sub   actorsys.PID
 		want  string
 	}{
-		"no such view":     {added, 9, "native: subscribe: no process 9"},
-		"a detached view":  {added, gone, "native: subscribe: no process 1"},
-		"no address":       {added, 0, "native: subscribe: no process 0"},
+		"no such view":     {added, at(9), "native: subscribe: no process <n.9>"},
+		"a detached view":  {added, gone, "native: subscribe: no process <n.1>"},
+		"no address":       {added, actorsys.PID{}, "native: subscribe: no process <.0>"},
 		"topic of no type": {actorsys.TopicAddress{Type: "", Name: "c1"}, gone, "native: subscribe: the topic has no type"},
 	} {
 		if err := s.Subscribe(bus.NewTopic(c.topic, nil), c.sub); err == nil || err.Error() != c.want {
@@ -161,8 +161,8 @@ func TestActorSystem_Subscribe_errorOnInvalidTopicOrPID(t *testing.T) {
 
 func TestActorSystem_RegisterView_nonZeroPID(t *testing.T) {
 	s := native.NewActorSystem()
-	if view := s.RegisterView(new(listener)); view.IsZero() || !actorsys.PID(0).IsZero() {
-		t.Fatalf("RegisterView returned the PID %d; want a PID that is not zero, and zero alone as no process", view)
+	if view := s.RegisterView(new(listener)); view.IsZero() {
+		t.Fatalf("RegisterView returned the PID %v; want a PID that is not zero", view)
 	}
 }
 
@@ -175,7 +175,7 @@ func TestActorSystem_Send_toView(t *testing.T) {
 	if err := s.Send(t.Context(), view, rename); err != nil || !slices.Equal(open.calls, []string{"Renamed[fresh]"}) {
 		t.Fatalf("Send = %v, the view took %v; want the one message", err, open.calls)
 	}
-	want := "native: send Renamed to <2>: the listener is full"
+	want := "native: send Renamed to " + busy.String() + ": the listener is full"
 	if err := s.Send(t.Context(), busy, rename); err == nil || err.Error() != want {
 		t.Fatalf("Send to a full view = %v; want %q", err, want)
 	}

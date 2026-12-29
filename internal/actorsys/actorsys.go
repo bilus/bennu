@@ -11,19 +11,8 @@ import (
 // ErrNoProcess is the error of a call or send to a PID that no process runs under.
 var ErrNoProcess = errors.New("no process")
 
-// PID identifies one running process, such as a view, so an actor system can reach it.
-type PID uint64
-
-// String returns the PID in angle brackets, such as <7>.
-func (p PID) String() string { return fmt.Sprintf("<%d>", uint64(p)) }
-
-// IsZero reports whether p identifies no process.
-func (p PID) IsZero() bool { return p == 0 }
-
-// MarshalJSON does not encode PID, because it can only be used locally.
-func (p PID) MarshalJSON() ([]byte, error) {
-	return nil, fmt.Errorf("the PID %s names no process outside its own program", p)
-}
+// PID identifies one running process, such as a view, on any node of the application.
+type PID = bus.PID
 
 // TopicAddress identifies a pub/sub topic.
 type TopicAddress = bus.TopicAddress

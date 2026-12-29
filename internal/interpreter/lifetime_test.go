@@ -110,15 +110,16 @@ func (v *badgeView) Render(_ livectx.Ctx, state any) (*tree.Tree, error) {
 
 func TestInterpreter_Handle_actorBoundAtJoinAlone(t *testing.T) {
 	var seen []actorsys.PID
+	joined := actorsys.PID{Node: "n", ID: 7}
 	v := &badgeView{lifetimePage: lifetimePage{}, seen: &seen}
 	u, _ := url.Parse("http://bennu.test/")
 	if _, report := interpreter.DeadRender(v, livectx.New(t.Context(), "/", u, nil, false)); report != nil {
 		t.Fatalf("the dead render failed: %+v", report)
 	}
-	if _, dead := interpreter.New(v).Handle(event.Join{Self: 7}); dead {
+	if _, dead := interpreter.New(v).Handle(event.Join{Self: joined}); dead {
 		t.Fatal("the join crashed")
 	}
-	if want := []actorsys.PID{0, 7}; !slices.Equal(seen, want) {
+	if want := []actorsys.PID{{}, joined}; !slices.Equal(seen, want) {
 		t.Fatalf("Init saw the processes %v; want %v, none in the dead render and the join's own", seen, want)
 	}
 }

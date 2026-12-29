@@ -5,6 +5,7 @@ package interpreter
 import (
 	"log"
 
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/livectx"
 )
@@ -18,7 +19,7 @@ func DeadRender(v View, lv livectx.Ctx) (string, *effect.CrashReport) {
 	var html string
 	err := guard(func() error {
 		var err error
-		if state, err = start(v, lv, 0); err != nil {
+		if state, err = start(v, lv, actorsys.PID{}); err != nil {
 			return err
 		}
 		t, err := render(v, lv, state)

@@ -95,7 +95,7 @@ func TestSpec_DispatchMode_perHandler(t *testing.T) {
 }
 
 func TestSpec_New_dispatchesHandlers(t *testing.T) {
-	a, err := shelfSpec(t).New(ctx{}, 0)
+	a, err := shelfSpec(t).New(ctx{}, actorsys.PID{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,8 +121,8 @@ func TestSpec_New_dispatchesHandlers(t *testing.T) {
 
 func TestSpec_New_isolatedStatePerActor(t *testing.T) {
 	s := shelfSpec(t)
-	a, _ := s.New(ctx{}, 0)
-	b, _ := s.New(ctx{}, 0)
+	a, _ := s.New(ctx{}, actorsys.PID{})
+	b, _ := s.New(ctx{}, actorsys.PID{})
 	if _, err := a(ctx{}, actorsys.Message{Name: "Store", Args: []any{"dune"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestSpec_New_isolatedStatePerActor(t *testing.T) {
 }
 
 func TestSpec_New_dispatchErrorOnSignatureMismatch(t *testing.T) {
-	a, err := shelfSpec(t).New(ctx{}, 0)
+	a, err := shelfSpec(t).New(ctx{}, actorsys.PID{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,11 +155,11 @@ func TestSpec_New_dispatchErrorOnSignatureMismatch(t *testing.T) {
 }
 
 func TestSpec_New_errorOnFactoryFailureOrNilActor(t *testing.T) {
-	if _, err := shelfSpecOf(t, "").New(ctx{}, 0); !errors.Is(err, errNoShelf) {
+	if _, err := shelfSpecOf(t, "").New(ctx{}, actorsys.PID{}); !errors.Is(err, errNoShelf) {
 		t.Errorf("New without a name = %v; want the factory's error", err)
 	}
 	want := "actor spec " + pkg + "shelf: the factory returned a nil actor"
-	if _, err := shelfSpecOf(t, "nil").New(ctx{}, 0); err == nil || err.Error() != want {
+	if _, err := shelfSpecOf(t, "nil").New(ctx{}, actorsys.PID{}); err == nil || err.Error() != want {
 		t.Errorf("New(nil) = %v; want %q", err, want)
 	}
 }
@@ -167,10 +167,10 @@ func TestSpec_New_errorOnFactoryFailureOrNilActor(t *testing.T) {
 func TestSpec_New_errorOnContextTypeMismatch(t *testing.T) {
 	s := shelfSpec(t)
 	want := "actor spec " + pkg + "shelf: the context is a string, not a actor_test.ctx"
-	if _, err := s.New("ann", 0); err == nil || err.Error() != want {
+	if _, err := s.New("ann", actorsys.PID{}); err == nil || err.Error() != want {
 		t.Errorf("New = %v; want %q", err, want)
 	}
-	shelf, err := s.New(ctx{}, 0)
+	shelf, err := s.New(ctx{}, actorsys.PID{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestSpec_New_dispatchAcceptsInterfaceArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := spec.New(ctx{}, 0)
+	a, err := spec.New(ctx{}, actorsys.PID{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,14 +282,14 @@ func TestSpec_New_runsInitAfterFactory(t *testing.T) {
 	if s.DispatchMode("Init") != actor.DispatchNone {
 		t.Error("Init is a handler; want none, since the start runs it")
 	}
-	dispatch, err := s.New(ctx{user: "ann"}, 7)
+	dispatch, err := s.New(ctx{user: "ann"}, at(7))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := dispatch(ctx{}, actorsys.Message{Name: "Started", Args: nil}); err != nil || got != "process <7> user ann" {
-		t.Errorf("Init recorded %v, %v; want the process <7> and the user ann", got, err)
+	if got, err := dispatch(ctx{}, actorsys.Message{Name: "Started", Args: nil}); err != nil || got != "process <n.7> user ann" {
+		t.Errorf("Init recorded %v, %v; want the process <n.7> and the user ann", got, err)
 	}
-	if _, err := clerkSpec(t, true).New(ctx{}, 8); !errors.Is(err, errNoShelf) {
+	if _, err := clerkSpec(t, true).New(ctx{}, at(8)); !errors.Is(err, errNoShelf) {
 		t.Errorf("New with a failed Init = %v; want the error of Init", err)
 	}
 }

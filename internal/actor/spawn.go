@@ -12,11 +12,11 @@ import (
 func Spawn[T HasActor](lv livectx.Ctx, factory func() (*T, error)) (actorsys.PID, error) {
 	sys, ok := livectx.System(lv).(spawner)
 	if !ok {
-		return 0, errors.New("actor: spawn: the context has no actor system")
+		return actorsys.PID{}, errors.New("actor: spawn: the context has no actor system")
 	}
 	spec, err := NewSpec[livectx.Ctx](factory)
 	if err != nil {
-		return 0, err
+		return actorsys.PID{}, err
 	}
 	return sys.Spawn(spec) //nolint:wrapcheck // the actor system names the spawn
 }

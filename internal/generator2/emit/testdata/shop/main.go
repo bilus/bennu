@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/bilus/bennu"
@@ -19,13 +20,14 @@ func main() {
 	}
 	cart := shop.CartRef{PID: pid}
 	fmt.Println(cart.Add(lv, "tea", 2))
-	fmt.Println(cart.Check(lv))
+	// A node gets a new name in each run, so the program prints n in its place.
+	fmt.Println(strings.ReplaceAll(fmt.Sprint(cart.Check(lv)), pid.Node, "n"))
 	fmt.Println(cart.Clear(lv))
 	fmt.Println(cart.Add(lv, "milk", 1))
 	fmt.Println(cart.Hold(lv, time.Second, 1))
 	fmt.Println(cart.Tag(lv, "gift"))
 	fmt.Println(cart.Wait(lv, "late", 3))
-	fmt.Println(cart.Audit(lv), shop.IdleRef{PID: 7}.PID)
+	fmt.Println(cart.Audit(lv), shop.IdleRef{PID: bennu.PID{Node: "n", ID: 7}}.PID)
 	fmt.Println(cart.Later(lv, time.Second))
 	news := shop.NewsTopic{Name: "front"}
 	fmt.Println(news.Subscribe(lv, nil))

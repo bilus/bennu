@@ -11,9 +11,9 @@ import (
 func (s *ActorSystem) RegisterView(p actorsys.Process) actorsys.PID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.lastPID++
-	s.processes[s.lastPID] = p
-	return s.lastPID
+	view := s.nextPID()
+	s.processes[view] = p
+	return view
 }
 
 // UnregisterView removes the view with its subscriptions, so no later message reaches it.
@@ -77,7 +77,7 @@ func (s *ActorSystem) Subscribe(topic bus.Topic, sub actorsys.PID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.processes[sub]; !ok {
-		return fmt.Errorf("native: subscribe: no process %d", sub)
+		return fmt.Errorf("native: subscribe: no process %v", sub)
 	}
 	if err := s.feed(topic); err != nil {
 		return err

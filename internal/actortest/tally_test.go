@@ -70,7 +70,7 @@ func TestTallyRef_Reset_queued(t *testing.T) {
 
 func TestTallyRef_Total_errNoProcess(t *testing.T) {
 	f := startApp(t)
-	ref := actortest.TallyRef{PID: 99}
+	ref := actortest.TallyRef{PID: bennu.PID{Node: "elsewhere", ID: 99}}
 	if _, err := ref.Total(f.lv); !errors.Is(err, bennu.ErrNoProcess) {
 		t.Fatalf("Total = %v; want ErrNoProcess", err)
 	}

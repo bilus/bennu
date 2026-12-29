@@ -140,17 +140,20 @@ func (a *account) Init(lv livectx.Ctx) error {
 // accounts is the spec name of account.
 const accounts = "github.com/bilus/bennu/internal/native_test.account"
 
+// at returns the PID with that ID on the node n, the node of start's system.
+func at(id uint64) actorsys.PID { return actorsys.PID{Node: "n", ID: id} }
+
 func start(t *testing.T) (*native.ActorSystem, *bank) {
 	t.Helper()
 	b := &bank{waiting: make(chan struct{}, 1), vault: make(chan struct{}), early: make(chan actorsys.PID, 1)}
-	return native.NewActorSystem(), b
+	return native.NewActorSystemWithNode("n", bus.Local()), b
 }
 
 // spawn starts the account with that name.
 func (b *bank) spawn(sys *native.ActorSystem, name string) (actorsys.PID, error) {
 	spec, err := actor.NewSpec[livectx.Ctx](b.open(name))
 	if err != nil {
-		return 0, err
+		return actorsys.PID{}, err
 	}
 	return sys.Spawn(spec) //nolint:wrapcheck // the test reads the error as it is
 }
@@ -215,7 +218,7 @@ func TestActorSystem_Call_returnsHandlerErrorWithValue(t *testing.T) {
 	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
 	_, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Withdraw", Args: []any{1}})
-	if !errors.Is(err, errOverdrawn) || err.Error() != "native: call Withdraw on "+accounts+" <1>: overdrawn" {
+	if !errors.Is(err, errOverdrawn) || err.Error() != "native: call Withdraw on "+accounts+" <n.1>: overdrawn" {
 		t.Fatalf("err = %v", err)
 	}
 	if _, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{3}}); err != nil {
@@ -230,10 +233,10 @@ func TestActorSystem_Spawn_noProcessAfterFailedStart(t *testing.T) {
 	sys, b := start(t)
 	b.closed.Store(true)
 	_, err := b.spawn(sys, "a1")
-	if !errors.Is(err, errNoAccount) || err.Error() != "native: start actor "+accounts+" <1>: no account" {
+	if !errors.Is(err, errNoAccount) || err.Error() != "native: start actor "+accounts+" <n.1>: no account" {
 		t.Fatalf("err = %v", err)
 	}
-	_, err = sys.Call(t.Context(), 1, actorsys.Message{Name: "Deposit", Args: []any{1}})
+	_, err = sys.Call(t.Context(), at(1), actorsys.Message{Name: "Deposit", Args: []any{1}})
 	if !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("a call to the PID of the failed spawn = %v; want ErrNoProcess", err)
 	}
@@ -251,7 +254,7 @@ func TestActorSystem_Spawn_goroutineEnds(t *testing.T) {
 		_, err := b.spawn(sys, "goexit")
 		spawned <- err
 	}()
-	want := "native: start actor " + accounts + " <1>: the actor's goroutine ended"
+	want := "native: start actor " + accounts + " <n.1>: the actor's goroutine ended"
 	select {
 	case err := <-spawned:
 		if err == nil || err.Error() != want {
@@ -267,7 +270,7 @@ func TestActorSystem_Spawn_goroutineEnds(t *testing.T) {
 	if _, err := sys.Call(ctx, a2, actorsys.Message{Name: "Quit", Args: nil}); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("the call that ended the actor's goroutine = %v; want ErrNoProcess", err)
 	}
-	want = "native: send Bump to <2>: " + actorsys.ErrNoProcess.Error()
+	want = "native: send Bump to <n.2>: " + actorsys.ErrNoProcess.Error()
 	if err := sys.Send(ctx, a2, actorsys.Message{Name: "Bump", Args: nil}); err == nil || err.Error() != want {
 		t.Fatalf("a send to the ended actor = %v; want %q, since the system removed the actor", err, want)
 	}
@@ -303,7 +306,7 @@ func TestActorSystem_Call_timeoutWhenHandlerBusy(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 	_, err := sys.Call(ctx, a1, actorsys.Message{Name: "Deposit", Args: []any{1}}) // waits behind Wait
-	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: call Deposit on "+accounts+" <1>: context deadline exceeded" {
+	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: call Deposit on "+accounts+" <n.1>: context deadline exceeded" {
 		t.Fatalf("err = %v", err)
 	}
 	select {
@@ -322,16 +325,16 @@ func TestActorSystem_Call_errorOnUnknownPIDHandlerOrArgument(t *testing.T) {
 		args   []any
 		want   string
 	}{
-		{9, "Deposit", []any{1}, "native: call Deposit on <9>: no process"},
-		{a1, "Close", nil, "native: call Close on " + accounts + " <1>: actor spec " + accounts + " has no handler Close"},
-		{a1, "Deposit", []any{"one"}, "native: call Deposit on " + accounts + " <1>: actor spec " + accounts + ": handler Deposit takes a int as argument 1, not a string"},
+		{at(9), "Deposit", []any{1}, "native: call Deposit on <n.9>: no process"},
+		{a1, "Close", nil, "native: call Close on " + accounts + " <n.1>: actor spec " + accounts + " has no handler Close"},
+		{a1, "Deposit", []any{"one"}, "native: call Deposit on " + accounts + " <n.1>: actor spec " + accounts + ": handler Deposit takes a int as argument 1, not a string"},
 	}
 	for _, c := range cases {
 		if _, err := sys.Call(t.Context(), c.to, actorsys.Message{Name: c.method, Args: c.args}); err == nil || err.Error() != c.want {
 			t.Errorf("Call(%v, %s) = %v; want %q", c.to, c.method, err, c.want)
 		}
 	}
-	if _, err := sys.Call(t.Context(), 9, actorsys.Message{Name: "Deposit", Args: nil}); !errors.Is(err, actorsys.ErrNoProcess) {
+	if _, err := sys.Call(t.Context(), at(9), actorsys.Message{Name: "Deposit", Args: nil}); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Errorf("a call to an unknown PID = %v; want ErrNoProcess", err)
 	}
 }
@@ -388,10 +391,10 @@ func TestActorSystem_Send_errorOnHandlerWithResult(t *testing.T) {
 		method string
 		want   string
 	}{
-		{a1, "Deposit", "native: send Deposit to " + accounts + " <1>: the handler returns a result, so its caller must use Call"},
-		{a1, "Withdraw", "native: send Withdraw to " + accounts + " <1>: the handler returns a result, so its caller must use Call"},
-		{a1, "Close", "native: send Close to " + accounts + " <1>: actor spec " + accounts + " has no handler Close"},
-		{9, "Reset", "native: send Reset to <9>: no process"},
+		{a1, "Deposit", "native: send Deposit to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"},
+		{a1, "Withdraw", "native: send Withdraw to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"},
+		{a1, "Close", "native: send Close to " + accounts + " <n.1>: actor spec " + accounts + " has no handler Close"},
+		{at(9), "Reset", "native: send Reset to <n.9>: no process"},
 	}
 	for _, c := range cases {
 		if err := sys.Send(t.Context(), c.to, actorsys.Message{Name: c.method, Args: nil}); err == nil || err.Error() != c.want {
@@ -433,7 +436,7 @@ func TestActorSystem_Send_timeoutWhenMailboxFull(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 	err := sys.Send(ctx, a1, actorsys.Message{Name: "Reset", Args: nil})
-	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: send Reset to "+accounts+" <1>: context deadline exceeded" {
+	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: send Reset to "+accounts+" <n.1>: context deadline exceeded" {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -463,7 +466,7 @@ func TestActorSystem_Call_timeoutDuringInit(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 	_, err := sys.Call(ctx, slow, actorsys.Message{Name: "Deposit", Args: []any{1}})
-	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: call Deposit on "+accounts+" <1>: context deadline exceeded" {
+	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: call Deposit on "+accounts+" <n.1>: context deadline exceeded" {
 		t.Fatalf("err = %v", err)
 	}
 	close(b.vault) // Init returns
@@ -488,7 +491,7 @@ func TestActorSystem_Send_queuesDuringInit(t *testing.T) {
 	if err := sys.Send(ctx, slow, actorsys.Message{Name: "Bump", Args: nil}); err != nil {
 		t.Fatalf("a send to an actor inside its Init = %v; want nil, before Init ends", err)
 	}
-	want := "native: send Deposit to " + accounts + " <1>: the handler returns a result, so its caller must use Call"
+	want := "native: send Deposit to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"
 	if err := sys.Send(ctx, slow, actorsys.Message{Name: "Deposit", Args: nil}); err == nil || err.Error() != want {
 		t.Fatalf("a send of a handler with a result = %v; want %q", err, want)
 	}

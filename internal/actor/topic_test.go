@@ -33,11 +33,11 @@ func TestBroadcast_addressesTopicByType(t *testing.T) {
 func TestSubscribe_registersBoundProcess(t *testing.T) {
 	d := &desk{reply: nil, asked: nil}
 	r := new(reader)
-	actor.Bind(r, 7)
+	actor.Bind(r, at(7))
 	if err := actor.Subscribe[shelfNews](ctxAt(d), "n1", r); err != nil {
 		t.Fatal(err)
 	}
-	if len(d.asked) != 1 || d.asked[0] != "subscribe "+pkg+"shelfNews/n1 as <7>" {
+	if len(d.asked) != 1 || d.asked[0] != "subscribe "+pkg+"shelfNews/n1 as <n.7>" {
 		t.Fatalf("the actor system got %v", d.asked)
 	}
 	d.err = errors.New("the topic is closed")
@@ -67,10 +67,10 @@ func (*plain) Stored(ctx, string) {}
 
 func TestBind_noopWithoutActor(t *testing.T) {
 	r, p := new(reader), new(plain)
-	actor.Bind(p, 7)
-	actor.Bind(r, 7)
-	if got := r.PID(); got != 7 || *p != (plain{}) {
-		t.Fatalf("after Bind the reader's process is %d and the plain state is %v; want 7 and no change", got, *p)
+	actor.Bind(p, at(7))
+	actor.Bind(r, at(7))
+	if got := r.PID(); got != at(7) || *p != (plain{}) {
+		t.Fatalf("after Bind the reader's process is %v and the plain state is %v; want 7 and no change", got, *p)
 	}
 }
 

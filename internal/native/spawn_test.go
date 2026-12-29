@@ -96,8 +96,10 @@ func TestActorSystem_Spawn_noSubscriberAfterFailedInit(t *testing.T) {
 	}
 }
 
-func TestPID_String_angleBrackets(t *testing.T) {
-	if got := actorsys.PID(7).String(); got != "<7>" {
-		t.Errorf("PID(7) = %s; want <7>", got)
+
+func TestNewActorSystem_nodesDiffer(t *testing.T) {
+	first, second := native.NewActorSystem().RegisterView(new(listener)), native.NewActorSystem().RegisterView(new(listener))
+	if first.Node == "" || first.Node == second.Node || first.ID != second.ID {
+		t.Fatalf("the first views of two systems are %v and %v; want the same ID on two named nodes", first, second)
 	}
 }
