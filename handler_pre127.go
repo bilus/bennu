@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"reflect"
 
-	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/tree"
 )
 
@@ -49,8 +48,8 @@ func (app App) Handler(pattern string, page any, mount any, options ...Option) (
 		}
 		return out[0].Interface().(*tree.Tree), err
 	}
-	mountFn := func(lv Ctx) (any, error) {
-		out := mv.Call([]reflect.Value{reflect.ValueOf(livectx.ParamsOf(lv))})
+	mountFn := func(p Params) (any, error) {
+		out := mv.Call([]reflect.Value{reflect.ValueOf(p)})
 		var err error
 		if !out[1].IsNil() {
 			err = out[1].Interface().(error)

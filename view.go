@@ -11,6 +11,7 @@ import (
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/event"
+	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/tree"
 )
 
@@ -19,14 +20,14 @@ type view struct {
 	// name identifies the view in signed tokens. For pages, it is the route
 	// pattern used to reconstruct path values during a join.
 	name   string
-	mount  func(Ctx) (any, error)
+	mount  func(Params) (any, error)
 	render func(lv Ctx, state any) (*tree.Tree, error)
 	// session is the WithSession read, or nil.
 	session func(*http.Request) (map[string]string, error)
 }
 
 // newView creates a named view with render and mount callbacks.
-func newView(name string, render func(lv Ctx, state any) (*tree.Tree, error), mount func(Ctx) (any, error)) *view {
+func newView(name string, render func(lv Ctx, state any) (*tree.Tree, error), mount func(Params) (any, error)) *view {
 	return &view{name: name, mount: mount, render: render}
 }
 
@@ -39,9 +40,9 @@ func (v *view) readSession(r *http.Request) (map[string]string, error) {
 	return v.session(r)
 }
 
-// Mount calls the view's mount function with the connected context.
+// Mount calls the view's mount function with the request's data that lv holds.
 func (v *view) Mount(lv Ctx) (any, error) {
-	state, err := v.mount(lv)
+	state, err := v.mount(livectx.ParamsOf(lv))
 	if err != nil {
 		return nil, fmt.Errorf("mount: %w", err)
 	}

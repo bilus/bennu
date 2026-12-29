@@ -19,7 +19,7 @@ func newViewHandler(
 	app App,
 	name string,
 	render func(lv Ctx, state any) (*tree.Tree, error),
-	mount func(Ctx) (any, error),
+	mount func(Params) (any, error),
 	options []Option,
 ) (string, http.Handler) {
 	view := newView(name, render, mount)

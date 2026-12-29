@@ -7,7 +7,6 @@ package bennu
 import (
 	"net/http"
 
-	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/tree"
 )
 
@@ -26,6 +25,6 @@ func (app App) Handler[T any](
 ) (string, http.Handler) {
 	return newViewHandler(app, pattern,
 		func(lv Ctx, state any) (*tree.Tree, error) { return page(lv, state.(*T)) },
-		func(lv Ctx) (any, error) { return mount(livectx.ParamsOf(lv)) },
+		func(p Params) (any, error) { return mount(p) },
 		options)
 }

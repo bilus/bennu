@@ -33,7 +33,6 @@ import (
 	"strings"
 
 	"github.com/bilus/bennu/internal/engine"
-	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/tree"
 	"github.com/bilus/bennu/pkg/bus"
 )
@@ -94,7 +93,7 @@ func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), moun
 	return func(o *appOptions) {
 		o.devtools = newView(devtoolsName,
 			func(lv Ctx, state any) (*tree.Tree, error) { return render(lv, state.(*T)) },
-			func(lv Ctx) (any, error) { return mount(livectx.ParamsOf(lv)) })
+			func(p Params) (any, error) { return mount(p) })
 	}
 }
 
