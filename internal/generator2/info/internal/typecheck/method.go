@@ -74,6 +74,14 @@ func (r Receiver) IsFieldOf(name string) bool {
 	return len(r.fields) > 0 && isParam(r.root, name)
 }
 
+// IsLocal reports whether the receiver starts at a local variable of that
+// name.
+//
+//	c, c.Other    true for c when c is local
+func (r Receiver) IsLocal(name string) bool {
+	return r.root != nil && r.root.Kind() == types.LocalVar && r.root.Name() == name
+}
+
 // IsParam reports whether the argument is the parameter of that name.
 //
 //	lv    true for lv

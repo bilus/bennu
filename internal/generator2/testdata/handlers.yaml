@@ -294,7 +294,6 @@
     - page_live.go
 
 - name: a handler that is a method of a local variable with the state's name
-  skip: the error does not say that a local variable hides the state
   state: |
     import "github.com/bilus/bennu"
 
@@ -316,7 +315,6 @@
     - page_live.go
 
 - name: a handler that is a method of a field of a local variable with the state's name
-  skip: the error does not say that a local variable hides the state
   state: |
     import "github.com/bilus/bennu"
 
@@ -338,7 +336,6 @@
     - page_live.go
 
 - name: a handler that is a method of a loop variable with the state's name
-  skip: the error does not say that a local variable hides the state
   state: |
     import "github.com/bilus/bennu"
 

@@ -115,6 +115,8 @@ func handlerError(method *typecheck.MethodValue, call *typecheck.MethodCall, t T
 	case method.Receiver.IsFieldOf(state.Name()):
 		// TODO(bilus): Add support for a handler of a field of the state.
 		return generr.NewSyntaxError(e.Range.From, "handlers on fields of the state are not supported")
+	case method.Receiver.IsLocal(state.Name()):
+		return generr.NewSyntaxError(e.Range.From, "%s must have the state %s as its receiver; a local variable hides %s here", name, state.Name(), state.Name())
 	case !method.Receiver.IsParam(state.Name()):
 		return generr.NewSyntaxError(e.Range.From, "%s must have the state %s as its receiver", name, state.Name())
 	case method.IsVariadic():
