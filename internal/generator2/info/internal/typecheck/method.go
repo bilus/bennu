@@ -171,6 +171,15 @@ func newMethodCall(info *types.Info, at excerpt, value MethodValue, args []ast.E
 //
 //	c.A.B    the root c, with the fields A and B
 func newReceiver(info *types.Info, at excerpt, x ast.Expr) Receiver {
+	root, fields := fieldPath(info, x)
+	return Receiver{Expr: at.of(x), root: root, fields: fields}
+}
+
+// fieldPath ignores parentheses, * and &. It returns the root variable
+// and the fields in source order, with nil for a root such as f().
+//
+//	&c.A.B    c, with the fields A and B
+func fieldPath(info *types.Info, x ast.Expr) (*types.Var, []*types.Var) {
 	var fields []*types.Var
 	root := pointee(x)
 	for {
@@ -186,7 +195,7 @@ func newReceiver(info *types.Info, at excerpt, x ast.Expr) Receiver {
 		root = pointee(sel.X)
 	}
 	slices.Reverse(fields)
-	return Receiver{Expr: at.of(x), root: variableOf(info, root), fields: fields}
+	return variableOf(info, root), fields
 }
 
 // newArgument returns the argument written as x.
