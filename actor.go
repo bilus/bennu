@@ -16,7 +16,7 @@ type Actor = actor.Actor
 // PID identifies one running actor or view.
 type PID = actorsys.PID
 
-// ErrNoProcess is the error of a call or send to a PID that no process runs under.
+// ErrNoProcess is the error of a call or cast to a PID that no process runs under.
 var ErrNoProcess = actorsys.ErrNoProcess
 
 // Topic marks the interface that embeds it as a topic.
