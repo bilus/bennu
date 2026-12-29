@@ -14,8 +14,7 @@ import (
 type Topic any
 
 // Broadcast queues the named method for each subscriber of the topic of type T at name.
-// It returns how many subscribers took the message.
-func Broadcast[T any](lv livectx.Ctx, name, method string, args []any) (int, error) {
+func Broadcast[T any](lv livectx.Ctx, name, method string, args []any) error {
 	return livectx.Broadcast(lv, topicOf[T](name), actorsys.Message{Name: method, Args: args}) //nolint:wrapcheck // the actor system names the call
 }
 

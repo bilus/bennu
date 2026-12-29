@@ -8,7 +8,7 @@ type TallyEvents interface {
 	Added(lv bennu.Ctx, total int)
 }
 
-// Announce broadcasts the total and returns the number of subscribers.
+// Announce broadcasts the total and returns it.
 func (t *Tally) Announce(lv bennu.Ctx) (int, error) {
-	return TallyEventsTopic{Name: t.name}.Added(lv, t.total)
+	return t.total, TallyEventsTopic{Name: t.name}.Added(lv, t.total)
 }

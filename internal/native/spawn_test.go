@@ -55,9 +55,10 @@ func TestActorSystem_Spawn_returnsAfterInit(t *testing.T) {
 	if err != nil || first.IsZero() {
 		t.Fatalf("Spawn = %v, %v; want a PID", first, err)
 	}
-	if reached, _ := sys.Broadcast(chimes, actorsys.Message{Name: "Ring", Args: nil}); reached != 1 {
-		t.Fatalf("a broadcast right after Spawn reached %d; want 1, since Init has subscribed", reached)
+	if err := sys.Broadcast(chimes, actorsys.Message{Name: "Ring", Args: nil}); err != nil {
+		t.Fatal(err)
 	}
+	// NOTE: The actor rings because Init has subscribed it before Spawn returned.
 	if rang := <-rings; rang != first {
 		t.Fatalf("the actor %v rang; want %v, the PID that Spawn returned", rang, first)
 	}
@@ -65,13 +66,17 @@ func TestActorSystem_Spawn_returnsAfterInit(t *testing.T) {
 	if err != nil || second == first {
 		t.Fatalf("a second Spawn = %v, %v; want another PID than %v", second, err, first)
 	}
-	if reached, _ := sys.Broadcast(chimes, actorsys.Message{Name: "Ring", Args: nil}); reached != 2 {
-		t.Fatalf("a broadcast after two Spawns reached %d; want 2", reached)
+	if err := sys.Broadcast(chimes, actorsys.Message{Name: "Ring", Args: nil}); err != nil {
+		t.Fatal(err)
+	}
+	if a, b := <-rings, <-rings; a == b || (a != first && a != second) || (b != first && b != second) {
+		t.Fatalf("the actors %v and %v rang; want %v and %v", a, b, first, second)
 	}
 }
 
 func TestActorSystem_Spawn_noSubscriberAfterFailedInit(t *testing.T) {
-	sys := native.NewActorSystem()
+	metered := &meteredBus{Bus: bus.Local(), open: 0}
+	sys := native.NewActorSystemWith(metered)
 	factories := map[string]func() (*bell, error){
 		"a failed factory": func() (*bell, error) { return nil, errNoOre },
 		"a failed Init": func() (*bell, error) {
@@ -84,8 +89,9 @@ func TestActorSystem_Spawn_noSubscriberAfterFailedInit(t *testing.T) {
 		if !errors.Is(err, wants[name]) || !pid.IsZero() {
 			t.Errorf("%s: Spawn = %v, %v; want the zero PID and %v", name, pid, err, wants[name])
 		}
-		if reached, _ := sys.Broadcast(chimes, actorsys.Message{Name: "Ring", Args: nil}); reached != 0 {
-			t.Errorf("%s: a broadcast reached %d; want 0", name, reached)
+		// NOTE: The system holds a subscription at its bus for each topic with a subscriber.
+		if metered.open != 0 {
+			t.Errorf("%s: the system holds %d subscriptions at its bus; want 0", name, metered.open)
 		}
 	}
 }

@@ -16,8 +16,8 @@ func TestSpawn_actorHearsTopic(t *testing.T) {
 	if err != nil || pid.IsZero() {
 		t.Fatalf("Spawn = %v, %v; want a PID", pid, err)
 	}
-	if reached, err := (actortest.TallyEventsTopic{Name: "t1"}).Added(lv, 5); err != nil || reached != 1 {
-		t.Fatalf("Added = %d, %v; want 1, the spawned listener", reached, err)
+	if err := (actortest.TallyEventsTopic{Name: "t1"}).Added(lv, 5); err != nil {
+		t.Fatal(err)
 	}
 	if total := <-heard; total != 5 {
 		t.Fatalf("the listener heard %d; want 5", total)

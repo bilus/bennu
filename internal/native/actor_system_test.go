@@ -514,18 +514,19 @@ func TestActorSystem_Call_fromInsideHandler(t *testing.T) {
 func TestActorSystem_Broadcast_skipsFullMailbox(t *testing.T) {
 	sys, b := start(t)
 	listener := opened(t, sys, b, "listener")
-	defer close(b.vault)
 	if err := sys.Send(t.Context(), listener, actorsys.Message{Name: "Park", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
 	<-b.waiting // the actor reads no further message
-	bump := actorsys.Message{Name: "Bump", Args: nil}
-	for n := range 64 {
-		if reached, err := sys.Broadcast(rates, bump); reached != 1 || err != nil {
-			t.Fatalf("broadcast %d = %d, %v; want 1, the listener", n+1, reached, err)
+	// NOTE: One broadcast more than a mailbox holds.
+	for n := range 65 {
+		if err := sys.Broadcast(rates, actorsys.Message{Name: "Bump", Args: nil}); err != nil {
+			t.Fatalf("broadcast %d = %v", n+1, err)
 		}
 	}
-	if reached, err := sys.Broadcast(rates, bump); reached != 0 || err != nil {
-		t.Fatalf("a broadcast to the full inbox = %d, %v; want 0", reached, err)
+	close(b.vault) // the actor reads its mailbox again
+	balance, err := sys.Call(t.Context(), listener, actorsys.Message{Name: "Deposit", Args: []any{0}})
+	if balance != 64 || err != nil {
+		t.Fatalf("the balance after 65 broadcast Bumps = %v, %v; want 64, since the full mailbox dropped one", balance, err)
 	}
 }

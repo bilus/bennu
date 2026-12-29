@@ -22,7 +22,7 @@ func (c *clock) Call(ctx context.Context, _ actorsys.PID, _ actorsys.Message) (a
 
 func (*clock) Send(context.Context, actorsys.PID, actorsys.Message) error { return nil }
 
-func (*clock) Broadcast(actorsys.TopicAddress, actorsys.Message) (int, error) { return 0, nil }
+func (*clock) Broadcast(actorsys.TopicAddress, actorsys.Message) error { return nil }
 
 func (*clock) Subscribe(bus.Topic, actorsys.PID) error { return nil }
 

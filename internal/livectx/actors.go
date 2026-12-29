@@ -46,10 +46,10 @@ func Send(lv Ctx, to actorsys.PID, m actorsys.Message) error {
 	return lv.actors.Send(lv.Context, to, m) //nolint:wrapcheck // the actor system names the call
 }
 
-// Broadcast queues the message for each subscriber of the topic and returns how many took it.
-func Broadcast(lv Ctx, topic actorsys.TopicAddress, m actorsys.Message) (int, error) {
+// Broadcast queues the message for each subscriber of the topic.
+func Broadcast(lv Ctx, topic actorsys.TopicAddress, m actorsys.Message) error {
 	if lv.actors == nil {
-		return 0, errNoActors
+		return errNoActors
 	}
 	return lv.actors.Broadcast(topic, m) //nolint:wrapcheck // the actor system names the call
 }
@@ -66,7 +66,7 @@ func Subscribe(lv Ctx, topic bus.Topic, sub actorsys.PID) error {
 type actorSystem interface {
 	Call(ctx context.Context, to actorsys.PID, m actorsys.Message) (any, error)
 	Send(ctx context.Context, to actorsys.PID, m actorsys.Message) error
-	Broadcast(topic actorsys.TopicAddress, m actorsys.Message) (int, error)
+	Broadcast(topic actorsys.TopicAddress, m actorsys.Message) error
 	Subscribe(topic bus.Topic, sub actorsys.PID) error
 }
 

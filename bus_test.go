@@ -20,9 +20,8 @@ func TestWithBus_broadcastReachesActorOfAnotherApp(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	reached, err := (actortest.TallyEventsTopic{Name: "t1"}).Added(here.Ctx(t.Context()), 5)
-	if err != nil || reached != 0 {
-		t.Fatalf("Added = %d, %v; want 0, since this app has no subscriber", reached, err)
+	if err := (actortest.TallyEventsTopic{Name: "t1"}).Added(here.Ctx(t.Context()), 5); err != nil {
+		t.Fatal(err)
 	}
 	select {
 	case total := <-heard:

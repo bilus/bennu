@@ -30,9 +30,9 @@ func (d *desk) Send(_ context.Context, to actorsys.PID, m actorsys.Message) erro
 	return d.err
 }
 
-func (d *desk) Broadcast(topic actorsys.TopicAddress, m actorsys.Message) (int, error) {
+func (d *desk) Broadcast(topic actorsys.TopicAddress, m actorsys.Message) error {
 	d.asked = append(d.asked, "broadcast "+topic.Type+"/"+topic.Name+" "+m.Name)
-	return 3, d.err
+	return d.err
 }
 
 func (d *desk) Subscribe(topic bus.Topic, sub actorsys.PID) error {

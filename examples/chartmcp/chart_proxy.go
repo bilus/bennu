@@ -35,7 +35,7 @@ func (topic_qd1 ChartEventsTopic) Subscribe(lv_qd2 bennu.Ctx, state_qd3 interfac
 	return livegen.Subscribe[ChartEvents](lv_qd2, topic_qd1.Name, state_qd3)
 }
 
-// Changed queues the method Changed for each subscriber and returns how many took it.
-func (topic_qd1 ChartEventsTopic) Changed(lv_qd2 bennu.Ctx, c_qd3 Chart) (int, error) {
+// Changed queues the method Changed for each subscriber.
+func (topic_qd1 ChartEventsTopic) Changed(lv_qd2 bennu.Ctx, c_qd3 Chart) error {
 	return livegen.Broadcast[ChartEvents](lv_qd2, topic_qd1.Name, "Changed", c_qd3)
 }

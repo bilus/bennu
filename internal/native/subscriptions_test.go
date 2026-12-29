@@ -110,14 +110,22 @@ func (a arena) open(t *testing.T, topic string, b *board) {
 	test.AssertEventually(t, func() bool { return len(a.in.got()) > before }, "the join's reply")
 }
 
-// score broadcasts one Added call and returns how many views took it.
-func (a arena) score(t *testing.T, points int) int {
+// score broadcasts one Added call.
+func (a arena) score(t *testing.T, points int) {
 	t.Helper()
-	reached, err := a.sys.Broadcast(scores, actorsys.Message{Name: "Added", Args: []any{points}})
-	if err != nil {
+	if err := a.sys.Broadcast(scores, actorsys.Message{Name: "Added", Args: []any{points}}); err != nil {
 		t.Fatal(err)
 	}
-	return reached
+}
+
+// idle fails the test if the board applies a call in the next 20 milliseconds.
+func (b *board) idle(t *testing.T) {
+	t.Helper()
+	select {
+	case call := <-b.calls:
+		t.Fatalf("the ended view applied %+v", call)
+	case <-time.After(20 * time.Millisecond):
+	}
 }
 
 func TestActorSystem_Broadcast_reachesViewsOfAllConnections(t *testing.T) {
@@ -128,9 +136,7 @@ func TestActorSystem_Broadcast_reachesViewsOfAllConnections(t *testing.T) {
 	a.open(t, "lv:1", b1)
 	arena{sys: a.sys, conn: other, in: collect(other)}.open(t, "lv:1", b2)
 
-	if reached := a.score(t, 5); reached != 2 {
-		t.Fatalf("the broadcast reached %d views; want 2", reached)
-	}
+	a.score(t, 5)
 	want := actorsys.Message{Name: "Added", Args: []any{5}}
 	for n, b := range []*board{b1, b2} {
 		if got := b.applied(t); !reflect.DeepEqual(got, want) {
@@ -141,46 +147,46 @@ func TestActorSystem_Broadcast_reachesViewsOfAllConnections(t *testing.T) {
 
 func TestActorSystem_Broadcast_afterViewEnd(t *testing.T) {
 	cases := map[string]struct {
-		end  func(t *testing.T, a arena, b *board)
-		want int // the views that a later broadcast reaches
+		// end ends the view of b and returns the view that replaces it, if one does.
+		end func(t *testing.T, a arena, b *board) *board
 	}{
-		"its session closes":    {func(_ *testing.T, a arena, _ *board) { a.conn.CloseSession("lv:1") }, 0},
-		"its connection closes": {func(_ *testing.T, a arena, _ *board) { a.conn.Close() }, 0},
-		"its view crashes": {func(_ *testing.T, a arena, b *board) {
+		"its session closes": {func(_ *testing.T, a arena, _ *board) *board {
+			a.conn.CloseSession("lv:1")
+			return nil
+		}},
+		"its connection closes": {func(_ *testing.T, a arena, _ *board) *board {
+			a.conn.Close()
+			return nil
+		}},
+		"its view crashes": {func(_ *testing.T, a arena, b *board) *board {
 			b.breaks = true
 			a.conn.Deliver(eventOf("lv:1"))
-		}, 0},
-		"a rejoin replaces it": {func(t *testing.T, a arena, _ *board) { a.open(t, "lv:1", newBoard()) }, 1},
+			return nil
+		}},
+		"a rejoin replaces it": {func(t *testing.T, a arena, _ *board) *board {
+			replacement := newBoard()
+			a.open(t, "lv:1", replacement)
+			return replacement
+		}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			a := newArena(t)
 			b := newBoard()
 			a.open(t, "lv:1", b)
-			if reached := a.score(t, 1); reached != 1 {
-				t.Fatalf("before the end, the broadcast reached %d views; want 1", reached)
-			}
+			a.score(t, 1)
 			b.applied(t)
 			old := b.PID()
-			c.end(t, a, b)
+			replacement := c.end(t, a, b)
 			// NOTE: An ended view refuses every message, so the broadcasts below cannot show that the system removed it.
 			test.AssertEventually(t, func() bool { return a.sys.Subscribe(bus.NewTopic(scores, nil), old) != nil }, "the ended view's removal")
-			// NOTE: Fewer broadcasts than a mailbox holds, so a full mailbox of the ended view cannot pass for its removal.
-			reached := -1
-			for range 30 {
-				if reached = a.score(t, 2); reached == c.want {
-					break
+			a.score(t, 2)
+			if replacement != nil {
+				if got := replacement.applied(t); got.Args[0] != 2 {
+					t.Fatalf("the view that replaced it applied %+v; want the call with 2", got)
 				}
-				time.Sleep(10 * time.Millisecond)
 			}
-			if reached != c.want {
-				t.Fatalf("after the end, a broadcast reached %d views; want %d", reached, c.want)
-			}
-			select {
-			case call := <-b.calls:
-				t.Fatalf("the ended view applied %+v", call)
-			case <-time.After(20 * time.Millisecond):
-			}
+			b.idle(t)
 		})
 	}
 }
@@ -191,16 +197,16 @@ func TestActorSystem_Subscribe_errorForEndedView(t *testing.T) {
 	a.open(t, "lv:1", b)
 	b.breaks = true
 	a.conn.Deliver(eventOf("lv:1"))
-	test.AssertEventually(t, func() bool { return a.score(t, 1) == 0 }, "the crashed view's removal")
+	old := b.PID()
+	test.AssertEventually(t, func() bool { return a.sys.Subscribe(bus.NewTopic(scores, nil), old) != nil }, "the crashed view's removal")
 
 	err := livectx.Subscribe(b.lv, bus.NewTopic(scores, nil), b.PID())
 
 	if err == nil || !strings.HasPrefix(err.Error(), "native: subscribe: no process ") {
 		t.Fatalf("Subscribe of the crashed view returned %v; want the error of a view that is gone", err)
 	}
-	if reached := a.score(t, 2); reached != 0 {
-		t.Fatalf("a broadcast reached %d views; want 0, since the one view crashed", reached)
-	}
+	a.score(t, 2)
+	b.idle(t)
 }
 
 func TestActorSystem_Broadcast_dropsForFullViewAlone(t *testing.T) {
@@ -216,14 +222,10 @@ func TestActorSystem_Broadcast_dropsForFullViewAlone(t *testing.T) {
 	<-busy.entered // the busy view reads no further message
 
 	for n := range 64 {
-		if reached := a.score(t, n); reached != 2 {
-			t.Fatalf("broadcast %d reached %d views; want 2", n+1, reached)
-		}
+		a.score(t, n)
 		idle.applied(t)
 	}
-	if reached := a.score(t, 64); reached != 1 {
-		t.Fatalf("the broadcast to a full mailbox reached %d views; want 1, the idle view", reached)
-	}
+	a.score(t, 64) // the mailbox of the busy view is full
 	if got := idle.applied(t); got.Args[0] != 64 {
 		t.Fatalf("the idle view applied %+v; want the call with 64", got)
 	}
@@ -238,7 +240,8 @@ func TestActorSystem_Broadcast_dropsForFullViewAlone(t *testing.T) {
 			t.Fatalf("the busy view applied %+v as call %d; want the call with %d", got, n+1, n)
 		}
 	}
-	if reached := a.score(t, 65); reached != 2 {
-		t.Fatalf("after the busy view caught up, the broadcast reached %d views; want 2", reached)
+	a.score(t, 65)
+	if got := busy.applied(t); got.Args[0] != 65 {
+		t.Fatalf("after it caught up, the busy view applied %+v; want the call with 65, since its full mailbox dropped 64", got)
 	}
 }

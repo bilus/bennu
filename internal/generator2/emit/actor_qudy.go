@@ -55,7 +55,7 @@ func (w *codeEmitter) emitRef(actor, ref, pid string, methods []proxyMethod) {
 //		return livegen.Subscribe[TallyEvents](lv_qd2, topic_qd1.Name, state_qd3)
 //	}
 //
-//	func (topic_qd1 TallyEventsTopic) Added(lv_qd2 bennu.Ctx, total_qd3 int) (int, error) {
+//	func (topic_qd1 TallyEventsTopic) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
 //		return livegen.Broadcast[TallyEvents](lv_qd2, topic_qd1.Name, "Added", total_qd3)
 //	}
 func (w *codeEmitter) emitTopic(iface, topic, ctx string, methods []proxyMethod) {
@@ -76,8 +76,8 @@ func (w *codeEmitter) emitTopic(iface, topic, ctx string, methods []proxyMethod)
 	//`}
 	for _, m := range methods {
 		//`
-		//`// ~{m.name} queues the method ~{m.name} for each subscriber and returns how many took it.
-		//`func (~{m.receiver} ~topic) ~{m.name}(~{m.params}) (int, error) {
+		//`// ~{m.name} queues the method ~{m.name} for each subscriber.
+		//`func (~{m.receiver} ~topic) ~{m.name}(~{m.params}) error {
 		//`	return livegen.Broadcast[~iface](~{m.args})
 		//`}
 	}

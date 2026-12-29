@@ -22,9 +22,8 @@ func (*reader) Stored(ctx, string) {}
 
 func TestBroadcast_addressesTopicByType(t *testing.T) {
 	d := &desk{reply: nil, asked: nil}
-	reached, err := actor.Broadcast[shelfNews](ctxAt(d), "n1", "Stored", []any{"dune"})
-	if reached != 3 || err != nil {
-		t.Fatalf("Broadcast = %d, %v; want 3, the count of the actor system", reached, err)
+	if err := actor.Broadcast[shelfNews](ctxAt(d), "n1", "Stored", []any{"dune"}); err != nil {
+		t.Fatal(err)
 	}
 	if len(d.asked) != 1 || d.asked[0] != "broadcast "+pkg+"shelfNews/n1 Stored" {
 		t.Fatalf("the actor system got %v", d.asked)

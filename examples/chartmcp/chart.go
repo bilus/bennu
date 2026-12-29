@@ -38,7 +38,7 @@ func (a *ChartActor) AddBar(lv bennu.Ctx, value int) (Chart, error) {
 // announce sends the chart to its pages and returns it.
 func (a *ChartActor) announce(lv bennu.Ctx) (Chart, error) {
 	c := copyOf(a.chart)
-	_, err := ChartEventsTopic{Name: a.id}.Changed(lv, c)
+	err := ChartEventsTopic{Name: a.id}.Changed(lv, c)
 	return c, err
 }
 

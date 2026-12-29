@@ -16,8 +16,7 @@ func Call[R any](lv livectx.Ctx, to PID, method string, args ...any) (R, error) 
 }
 
 // Broadcast queues the named method for each subscriber of the topic of type T at name.
-// It returns how many subscribers took the message.
-func Broadcast[T any](lv livectx.Ctx, name, method string, args ...any) (int, error) {
+func Broadcast[T any](lv livectx.Ctx, name, method string, args ...any) error {
 	return actor.Broadcast[T](lv, name, method, args)
 }
 

@@ -20,7 +20,7 @@ func (topic_qd1 TallyEventsTopic) Subscribe(lv_qd2 bennu.Ctx, state_qd3 interfac
 	return livegen.Subscribe[TallyEvents](lv_qd2, topic_qd1.Name, state_qd3)
 }
 
-// Added queues the method Added for each subscriber and returns how many took it.
-func (topic_qd1 TallyEventsTopic) Added(lv_qd2 bennu.Ctx, total_qd3 int) (int, error) {
+// Added queues the method Added for each subscriber.
+func (topic_qd1 TallyEventsTopic) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
 	return livegen.Broadcast[TallyEvents](lv_qd2, topic_qd1.Name, "Added", total_qd3)
 }

@@ -23,23 +23,22 @@ func (s *ActorSystem) UnregisterView(view actorsys.PID) {
 	s.unregister(view)
 }
 
-// Broadcast delivers the message to every subscriber of the topic and returns how many took it here.
-// A subscriber that joins during the call may miss it.
-// The message also reaches the other processes on the system's bus. An error of the bus
-// comes back with the count, after the subscribers here took the message.
-func (s *ActorSystem) Broadcast(topic actorsys.TopicAddress, m actorsys.Message) (int, error) {
+// Broadcast delivers the message to every subscriber of the topic, here and on the system's bus.
+// A subscriber that joins during the call may miss it, and one with a full mailbox does.
+// An error of the bus comes back after the subscribers here took the message.
+func (s *ActorSystem) Broadcast(topic actorsys.TopicAddress, m actorsys.Message) error {
 	if topic.Type == "" {
-		return 0, fmt.Errorf("native: broadcast %s: the topic has no type", m.Name)
+		return fmt.Errorf("native: broadcast %s: the topic has no type", m.Name)
 	}
-	reached := s.deliverLocal(topic, m)
+	s.deliverLocal(topic, m)
 	if err := s.bus.Publish(topic, bus.Message{Name: m.Name, Args: m.Args}); err != nil {
-		return reached, fmt.Errorf("native: broadcast %s to other processes: %w", m.Name, err)
+		return fmt.Errorf("native: broadcast %s to other processes: %w", m.Name, err)
 	}
-	return reached, nil
+	return nil
 }
 
-// deliverLocal gives the message to the topic's subscribers of this system and returns how many took it.
-func (s *ActorSystem) deliverLocal(topic actorsys.TopicAddress, m actorsys.Message) int {
+// deliverLocal gives the message to the topic's subscribers of this system.
+func (s *ActorSystem) deliverLocal(topic actorsys.TopicAddress, m actorsys.Message) {
 	s.mu.Lock()
 	subscribers := make([]actorsys.Process, 0, len(s.topics[topic]))
 	for sub := range s.topics[topic] {
@@ -47,13 +46,9 @@ func (s *ActorSystem) deliverLocal(topic actorsys.TopicAddress, m actorsys.Messa
 	}
 	s.mu.Unlock()
 	// Deliver runs outside the system's lock, so a subscriber may call the system.
-	reached := 0
 	for _, p := range subscribers {
-		if p.Deliver(m) {
-			reached++
-		}
+		p.Deliver(m)
 	}
-	return reached
 }
 
 // feed makes the bus deliver the topic's messages of other processes to this system; the caller holds s.mu.

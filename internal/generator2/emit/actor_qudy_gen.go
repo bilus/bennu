@@ -73,7 +73,7 @@ func (%v %v) %v(%v) error {
 //		return livegen.Subscribe[TallyEvents](lv_qd2, topic_qd1.Name, state_qd3)
 //	}
 //
-//	func (topic_qd1 TallyEventsTopic) Added(lv_qd2 bennu.Ctx, total_qd3 int) (int, error) {
+//	func (topic_qd1 TallyEventsTopic) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
 //		return livegen.Broadcast[TallyEvents](lv_qd2, topic_qd1.Name, "Added", total_qd3)
 //	}
 func (w *codeEmitter) emitTopic(iface, topic, ctx string, methods []proxyMethod) {
@@ -114,8 +114,8 @@ func (%v %v) Subscribe(%v %v, %v interface {
 	for _, m := range methods {
 //line actor_qudy.go:78
 		w.emit(`
-// %v queues the method %v for each subscriber and returns how many took it.
-func (%v %v) %v(%v) (int, error) {
+// %v queues the method %v for each subscriber.
+func (%v %v) %v(%v) error {
 	return livegen.Broadcast[%v](%v)
 }
 `, /*line actor_qudy.go:79*/ m.name, m.name /*line actor_qudy.go:80*/, m.receiver, topic, m.name, m.params /*line actor_qudy.go:81*/, iface, m.args)

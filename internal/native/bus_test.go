@@ -24,9 +24,8 @@ func TestActorSystem_Broadcast_reachesSubscribersOfOtherProcessOnce(t *testing.T
 	subscribe(t, here, added, local)
 	subscribe(t, there, added, remote, second)
 	subscribe(t, there, other, elsewhere)
-	reached, err := here.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}})
-	if err != nil || reached != 1 {
-		t.Fatalf("Broadcast = %d, %v; want 1, the subscriber of this process", reached, err)
+	if err := here.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}}); err != nil {
+		t.Fatal(err)
 	}
 	arrived := []string{"Added[5]"}
 	if !slices.Equal(local.calls, arrived) || !slices.Equal(remote.calls, arrived) || !slices.Equal(second.calls, arrived) {
@@ -42,7 +41,7 @@ func TestActorSystem_Broadcast_reachesLaterSubscriberOfEmptiedTopicOnce(t *testi
 	first, later := new(listener), new(listener)
 	there.UnregisterView(subscribe(t, there, added, first)[0])
 	subscribe(t, there, added, later)
-	if _, err := here.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}}); err != nil {
+	if err := here.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}}); err != nil {
 		t.Fatal(err)
 	}
 	if len(first.calls) != 0 || len(later.calls) != 1 {
@@ -58,16 +57,16 @@ func TestActorSystem_Broadcast_errorOnPIDForOtherProcesses(t *testing.T) {
 	subscribe(t, there, added, remote)
 	subscribe(t, alone, added, single)
 	m := actorsys.Message{Name: "Started", Args: []any{actorsys.PID(7)}}
-	reached, err := here.Broadcast(added, m)
+	err := here.Broadcast(added, m)
 	const want = "the PID <7> names no process outside its own program"
-	if reached != 1 || err == nil || !strings.Contains(err.Error(), want) {
-		t.Fatalf("Broadcast on a network bus = %d, %v; want 1 and an error with %q", reached, err, want)
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("Broadcast on a network bus = %v; want an error with %q", err, want)
 	}
 	if len(local.calls) != 1 || len(remote.calls) != 0 {
 		t.Fatalf("the listeners took %v here and %v in the other process; want one message and none", local.calls, remote.calls)
 	}
-	if reached, err := alone.Broadcast(added, m); err != nil || reached != 1 {
-		t.Fatalf("Broadcast on a local bus = %d, %v; want 1", reached, err)
+	if err := alone.Broadcast(added, m); err != nil || len(single.calls) != 1 {
+		t.Fatalf("Broadcast on a local bus = %v with the calls %v; want one call", err, single.calls)
 	}
 }
 
@@ -116,12 +115,13 @@ func TestActorSystem_UnregisterView_endsFeedOfTopicWithLastSubscriber(t *testing
 func TestActorSystem_Subscribe_errorOfBusLeavesNoSubscriber(t *testing.T) {
 	metered := &meteredBus{Bus: bus.Local(), open: 0, err: errors.New("the bus is closed")}
 	s := native.NewActorSystemWith(metered)
-	if err := s.Subscribe(bus.NewTopic(added, cartEvents), s.RegisterView(new(listener))); !errors.Is(err, metered.err) {
+	l := new(listener)
+	if err := s.Subscribe(bus.NewTopic(added, cartEvents), s.RegisterView(l)); !errors.Is(err, metered.err) {
 		t.Fatalf("Subscribe = %v; want the error of the bus", err)
 	}
 	metered.err = nil
-	if reached, err := s.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}}); reached != 0 || err != nil {
-		t.Fatalf("Broadcast = %d, %v; want 0, since the subscription failed", reached, err)
+	if err := s.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}}); err != nil || len(l.calls) != 0 {
+		t.Fatalf("Broadcast = %v with the calls %v; want no call, since the subscription failed", err, l.calls)
 	}
 }
 
@@ -131,8 +131,8 @@ func TestActorSystem_Broadcast_errorOfBusAfterLocalDelivery(t *testing.T) {
 	l := new(listener)
 	subscribe(t, s, added, l)
 	metered.err = errors.New("the bus is closed")
-	reached, err := s.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}})
-	if reached != 1 || !errors.Is(err, metered.err) || len(l.calls) != 1 {
-		t.Fatalf("Broadcast = %d, %v with %v delivered; want 1, the error of the bus and one message", reached, err, l.calls)
+	err := s.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}})
+	if !errors.Is(err, metered.err) || len(l.calls) != 1 {
+		t.Fatalf("Broadcast = %v with %v delivered; want the error of the bus and one message", err, l.calls)
 	}
 }

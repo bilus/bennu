@@ -48,16 +48,18 @@ func TestBroadcast_rendersSubscribedPage(t *testing.T) {
 	lv := app.Ctx(t.Context())
 
 	_, body := get(t, srv.URL+"/news")
-	if reached, err := livegen.Broadcast[deskNews](lv, "front", "Renamed", "early"); reached != 0 || err != nil {
-		t.Fatalf("after the HTTP render alone, Broadcast = %d, %v; want 0, since no page has joined", reached, err)
+	// NOTE: No page has joined yet, so the join below still shows the old label.
+	if err := livegen.Broadcast[deskNews](lv, "front", "Renamed", "early"); err != nil {
+		t.Fatal(err)
 	}
 
 	conn := join(t, srv.URL+"/news", body, "label old")
-	if reached, err := livegen.Broadcast[deskNews](lv, "front", "Renamed", "fresh"); reached != 1 || err != nil {
-		t.Fatalf("Broadcast = %d, %v; want 1, the joined page", reached, err)
+	// NOTE: The page subscribed to the name front alone, so its first update holds the label of the second broadcast.
+	if err := livegen.Broadcast[deskNews](lv, "back", "Renamed", "other"); err != nil {
+		t.Fatal(err)
 	}
-	if reached, err := livegen.Broadcast[deskNews](lv, "back", "Renamed", "other"); reached != 0 || err != nil {
-		t.Fatalf("Broadcast on another name = %d, %v; want 0", reached, err)
+	if err := livegen.Broadcast[deskNews](lv, "front", "Renamed", "fresh"); err != nil {
+		t.Fatal(err)
 	}
 	if _, update, err := conn.ReadMessage(); err != nil || !strings.Contains(string(update), "label fresh") {
 		t.Fatalf("the page's update, read with %v, lacks the new label:\n%s", err, update)
