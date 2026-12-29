@@ -225,7 +225,12 @@ func (p *actorProcess) Call(ctx context.Context, m actorsys.Message) (any, error
 	case res := <-call.Result():
 		return res.Value, res.Err
 	case <-p.ended:
-		return nil, actorsys.ErrNoProcess
+		select {
+		case res := <-call.Result(): // the handler replied and the actor ended after it
+			return res.Value, res.Err
+		default:
+			return nil, actorsys.ErrNoProcess
+		}
 	case <-ctx.Done():
 		return nil, ctx.Err() //nolint:wrapcheck // the actor system names the call
 	}
