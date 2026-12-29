@@ -2,6 +2,7 @@ package typecheck_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -213,6 +214,37 @@ func TestDefinitions_LookupExpression_MethodCallPlaces(t *testing.T) {
 		if p.part.Value != p.text || p.part.Range.From.Col != attr.Range.From.Col+p.offset {
 			t.Errorf("%s is %q at the column %d, want %q at the column %d", p.name, p.part.Value, p.part.Range.From.Col, p.text, attr.Range.From.Col+p.offset)
 		}
+	}
+}
+
+func TestDefinitions_LookupExpression_partsOfMethodCall(t *testing.T) {
+	const state = "type Counter struct{ Count int }\n\nfunc (c *Counter) Add(lv bennu.Ctx, n int) { c.Count += n }\n"
+	defs, _, attr := handlerPage(t, state, "c.Add(lv, c.Count + 5)")
+	call := lookupExpression(t, defs, attr).MethodCall
+	if call == nil || len(call.Args) != 2 {
+		t.Fatalf("got the call %+v, want a call with two arguments", call)
+	}
+	if got := call.Method.Receiver.Type.Fragment; got != "*Counter" {
+		t.Errorf("the receiver has the type %s, want *Counter", got)
+	}
+	if got := call.Args[0].Type; !typecheck.IsRuntimeCtx(got.Type) {
+		t.Errorf("the first argument has the type %s, want bennu.Ctx", got.Fragment)
+	}
+	if got := call.Args[1].Type.Fragment; got != "int" {
+		t.Errorf("the second argument has the type %s, want int", got)
+	}
+
+	defs, _, attr = handlerPage(t, state, "c.Add(bennu.Ctx{}, 5)")
+	call = lookupExpression(t, defs, attr).MethodCall
+	if call == nil || len(call.Args) != 2 {
+		t.Fatalf("got the call %+v, want a call with two arguments", call)
+	}
+	want := []typecheck.ImportReference{{Name: "", Path: "github.com/bilus/bennu"}}
+	if got := call.Args[0].Imports; !slices.Equal(got, want) {
+		t.Errorf("the first argument has the imports %v, want %v", got, want)
+	}
+	if got := call.Args[1].Imports; len(got) != 0 {
+		t.Errorf("the second argument has the imports %v, want none", got)
 	}
 }
 
