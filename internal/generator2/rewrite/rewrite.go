@@ -134,6 +134,7 @@ func templateCalls(nodes []parser.Node) []*parser.TemplElementExpression {
 // replaced by the Ctx at the path's end.
 //
 //	cellPanel(lv, &b.Left)    cellPanel(lv.WithField("Left"), &b.Left)
+//	cellPanel(*&lv, &b.Left)  cellPanel((*&lv).WithField("Left"), &b.Left)
 func withPathCtx(call string, path info.Path) (string, error) {
 	parsed, err := goparser.ParseExpr(call)
 	if err != nil {
@@ -144,8 +145,14 @@ func withPathCtx(call string, path info.Path) (string, error) {
 		return "", fmt.Errorf("internal error: %s is no call with a Ctx argument", call)
 	}
 	from, to := int(expr.Args[0].Pos())-1, int(expr.Args[0].End())-1
+	written := call[from:to]
+	switch expr.Args[0].(type) {
+	case *ast.StarExpr, *ast.UnaryExpr:
+		// A method call has higher precedence than unary * and &.
+		written = "(" + written + ")"
+	}
 	var emitErr error
-	ctx := qudyCapture(func() { emitErr = emitPathCtx(call[from:to], path) })
+	ctx := qudyCapture(func() { emitErr = emitPathCtx(written, path) })
 	if emitErr != nil {
 		return "", emitErr
 	}
