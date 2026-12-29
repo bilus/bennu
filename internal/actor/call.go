@@ -12,7 +12,7 @@ import (
 // R is any for a handler that returns an error alone.
 func Call[R any](lv livectx.Ctx, to actorsys.PID, method string, args []any) (R, error) {
 	var none R
-	v, err := livectx.Call(lv, to, actorsys.Message{Name: method, Args: args})
+	v, err := livectx.Call(lv, to, actorsys.Message{Name: method, Args: args, ResultType: reflect.TypeFor[R]()})
 	if v == nil {
 		return none, err //nolint:wrapcheck // the actor system names the call
 	}

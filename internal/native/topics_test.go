@@ -47,6 +47,12 @@ func (l *listener) Call(_ context.Context, m actorsys.Message) (any, error) {
 	return "reply to " + m.Name, nil
 }
 
+// Params returns the parameters of the cart's methods, as a view's state would name them.
+func (l *listener) Params(method string) ([]reflect.Type, bool) {
+	params, ok := cartEvents[method]
+	return params, ok
+}
+
 var errListenerFull = errors.New("the listener is full")
 
 var (

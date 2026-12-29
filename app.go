@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"reflect"
 	"strings"
 
 	"github.com/bilus/bennu/internal/engine"
@@ -91,7 +92,7 @@ const devtoolsName = "devtools"
 // Page processes forward their warnings to this view.
 func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Params) (*T, error)) AppOption {
 	return func(o *appOptions) {
-		o.devtools = newView(devtoolsName,
+		o.devtools = newView(devtoolsName, reflect.TypeFor[*T](),
 			func(lv Ctx, state any) (*tree.Tree, error) { return render(lv, state.(*T)) },
 			func(p Params) (any, error) { return mount(p) })
 	}

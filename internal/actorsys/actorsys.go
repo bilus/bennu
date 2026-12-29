@@ -3,13 +3,14 @@ package actorsys
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"reflect"
+
 	"github.com/bilus/bennu/pkg/bus"
 )
 
 // ErrNoProcess is the error of a call or send to a PID that no process runs under.
-var ErrNoProcess = errors.New("no process")
+var ErrNoProcess = bus.ErrNoProcess
 
 // PID identifies one running process, such as a view, on any node of the application.
 type PID = bus.PID
@@ -21,6 +22,8 @@ type TopicAddress = bus.TopicAddress
 type Message struct {
 	Name string
 	Args []any
+	// ResultType is the type that the caller of another node's process decodes the reply into; nil without a reply.
+	ResultType reflect.Type //exhaustruct:optional
 
 	result chan Result // nil unless the sender waits for the handler's result
 }
@@ -64,4 +67,6 @@ type Process interface {
 	Deliver(m Message) bool
 	// Call runs the message's handler and returns its result, or ErrNoProcess once the process has ended.
 	Call(ctx context.Context, m Message) (any, error)
+	// Params returns the parameter types of the named handler, and false for a process without it.
+	Params(method string) ([]reflect.Type, bool)
 }

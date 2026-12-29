@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"reflect"
 
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
@@ -64,6 +65,18 @@ func New(v View, opts ...Option) *Interpreter {
 		opt(s)
 	}
 	return s
+}
+
+// HandlerParams returns the parameter types of the named method of the view's state.
+// It returns false for a view that names no state type, and for a state without the method.
+func (s *Interpreter) HandlerParams(method string) ([]reflect.Type, bool) {
+	v, ok := s.view.(interface {
+		HandlerParams(method string) ([]reflect.Type, bool)
+	})
+	if !ok {
+		return nil, false
+	}
+	return v.HandlerParams(method)
 }
 
 // Handle processes m and returns its effects, along with a flag indicating

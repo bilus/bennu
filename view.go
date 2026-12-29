@@ -5,6 +5,7 @@ package bennu
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 
 	"github.com/a-h/templ"
 
@@ -19,7 +20,10 @@ import (
 type view struct {
 	// name identifies the view in signed tokens. For pages, it is the route
 	// pattern used to reconstruct path values during a join.
-	name   string
+	name string
+	// state is the type of the state that mount returns: a pointer to a struct.
+	// TODO(bilus): Consider unifying views and regular actors.
+	state  reflect.Type
 	mount  func(Params) (any, error)
 	render func(lv Ctx, state any) (*tree.Tree, error)
 	// session is the WithSession read, or nil.
@@ -27,8 +31,8 @@ type view struct {
 }
 
 // newView creates a named view with render and mount callbacks.
-func newView(name string, render func(lv Ctx, state any) (*tree.Tree, error), mount func(Params) (any, error)) *view {
-	return &view{name: name, mount: mount, render: render}
+func newView(name string, state reflect.Type, render func(lv Ctx, state any) (*tree.Tree, error), mount func(Params) (any, error)) *view {
+	return &view{name: name, state: state, mount: mount, render: render}
 }
 
 // readSession calls the configured session reader for the HTTP request.
@@ -68,6 +72,12 @@ type ServerEvent = event.ServerEvent
 // processes through HandleServerEvent.
 type serverEventHandler interface {
 	HandleServerEvent(lv Ctx, e ServerEvent)
+}
+
+// HandlerParams returns the parameter types of the state's method that a message names, after the context.
+// NOTE: HandleServerEvent runs that method, so both read it from the state's type.
+func (v *view) HandlerParams(method string) ([]reflect.Type, bool) {
+	return actor.HandlerParams[Ctx](v.state, method)
 }
 
 // HandleServerEvent runs the state's method that a message names.

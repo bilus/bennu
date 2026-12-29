@@ -56,5 +56,5 @@ func (app App) Handler(pattern string, page any, mount any, options ...Option) (
 		}
 		return out[0].Interface(), err
 	}
-	return newViewHandler(app, pattern, view, mountFn, options)
+	return newViewHandler(app, pattern, stateType, view, mountFn, options)
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"reflect"
 	"sync"
 
 	"github.com/bilus/bennu/internal/actor"
@@ -38,17 +39,22 @@ type ActorSystem struct {
 // NewActorSystem returns an actor system without processes.
 func NewActorSystem() *ActorSystem { return NewActorSystemWith(bus.Local()) }
 
-// NewActorSystemWith returns an actor system whose topics also reach the other processes on the bus.
+// NewActorSystemWith returns an actor system that reaches the topics and processes of other nodes on the bus.
 func NewActorSystemWith(on bus.Bus) *ActorSystem { return newActorSystem(rand.Text()[:nodeLength], on) }
 
 func newActorSystem(node string, on bus.Bus) *ActorSystem {
-	return &ActorSystem{
+	s := &ActorSystem{
 		node:      node,
 		processes: map[actorsys.PID]actorsys.Process{},
 		topics:    map[actorsys.TopicAddress]map[actorsys.PID]struct{}{},
 		bus:       on,
 		feeds:     map[actorsys.TopicAddress]func(){},
 	}
+	// The system serves its node until the program ends.
+	if _, err := on.Serve(node, incoming{system: s}); err != nil {
+		log.Printf("native: the node %s takes no message from other nodes: %v", node, err)
+	}
+	return s
 }
 
 // Spawn starts an actor by the spec and returns its PID after the factory and Init.
@@ -79,10 +85,17 @@ func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 // Call runs the named handler on the process to and returns its reply.
 // It returns the error of ctx when ctx ends before the handler's result.
 // After an error of ctx the handler may still run.
+// A process of another node gets the arguments, and returns the reply, in their JSON form.
 func (s *ActorSystem) Call(ctx context.Context, to actorsys.PID, m actorsys.Message) (any, error) {
-	s.mu.Lock()
-	running, ok := s.processes[to]
-	s.mu.Unlock()
+	if to.Node != s.node {
+		return s.bus.Call(ctx, to, bus.Message{Name: m.Name, Args: m.Args}, m.ResultType) //nolint:wrapcheck // the bus names the call
+	}
+	return s.callHere(ctx, to, m)
+}
+
+// callHere is Call for a process of this node.
+func (s *ActorSystem) callHere(ctx context.Context, to actorsys.PID, m actorsys.Message) (any, error) {
+	running, ok := s.process(to)
 	if !ok {
 		return nil, fmt.Errorf("native: call %s on %v: %w", m.Name, to, actorsys.ErrNoProcess)
 	}
@@ -97,10 +110,12 @@ func (s *ActorSystem) Call(ctx context.Context, to actorsys.PID, m actorsys.Mess
 // must have no return value (use Call for those). The method blocks if the recipient's
 // mailbox is full, until ctx ends; a view with a full mailbox refuses the message.
 // An actor inside its start takes the message and handles it after Init.
+// A send to a process of another node returns once the bus took the message.
 func (s *ActorSystem) Send(ctx context.Context, to actorsys.PID, m actorsys.Message) error {
-	s.mu.Lock()
-	running, ok := s.processes[to]
-	s.mu.Unlock()
+	if to.Node != s.node {
+		return s.bus.Send(to, bus.Message{Name: m.Name, Args: m.Args}) //nolint:wrapcheck // the bus names the send
+	}
+	running, ok := s.process(to)
 	if !ok {
 		return fmt.Errorf("native: send %s to %v: %w", m.Name, to, actorsys.ErrNoProcess)
 	}
@@ -113,6 +128,7 @@ func (s *ActorSystem) Send(ctx context.Context, to actorsys.PID, m actorsys.Mess
 var (
 	errNeedsCall      = errors.New("the handler returns a result, so its caller must use Call")
 	errGoroutineEnded = errors.New("the actor's goroutine ended")
+	errTookNone       = errors.New("the process took no message, since its mailbox is full or it has ended")
 )
 
 // nodeLength is the number of random characters in a node's name: 60 bits.
@@ -120,6 +136,47 @@ const nodeLength = 12
 
 // inboxSize bounds the waiting calls of one actor; callers of a full actor wait for room.
 const inboxSize = 64
+
+// process returns what runs under the PID on this node.
+func (s *ActorSystem) process(self actorsys.PID) (actorsys.Process, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	running, ok := s.processes[self]
+	return running, ok
+}
+
+// incoming hands a system the messages that other nodes send to its processes.
+type incoming struct {
+	system *ActorSystem
+}
+
+func (in incoming) Params(to actorsys.PID, method string) ([]reflect.Type, error) {
+	running, ok := in.system.process(to)
+	if !ok {
+		return nil, fmt.Errorf("native: %s for %v: %w", method, to, actorsys.ErrNoProcess)
+	}
+	params, ok := running.Params(method)
+	if !ok {
+		return nil, fmt.Errorf("native: %s has no handler %s: %w", running, method, bus.ErrBadCall)
+	}
+	return params, nil
+}
+
+// Send queues the message without waiting, so a full mailbox does not hold up the node's other messages.
+func (in incoming) Send(to actorsys.PID, m bus.Message) error {
+	running, ok := in.system.process(to)
+	if !ok {
+		return fmt.Errorf("native: send %s to %v: %w", m.Name, to, actorsys.ErrNoProcess)
+	}
+	if !running.Deliver(actorsys.Message{Name: m.Name, Args: m.Args}) {
+		return fmt.Errorf("native: send %s to %s: %w", m.Name, running, errTookNone)
+	}
+	return nil
+}
+
+func (in incoming) Call(ctx context.Context, to actorsys.PID, m bus.Message) (any, error) {
+	return in.system.callHere(ctx, to, actorsys.Message{Name: m.Name, Args: m.Args})
+}
 
 // nextPID returns an unused PID of this node; the caller holds mu.
 func (s *ActorSystem) nextPID() actorsys.PID {
@@ -210,6 +267,9 @@ func (p *actorProcess) mode(method string) (actor.DispatchMode, error) {
 	}
 	return mode, nil
 }
+
+// Params returns the parameter types of the named handler of the actor's spec.
+func (p *actorProcess) Params(method string) ([]reflect.Type, bool) { return p.spec.Params(method) }
 
 // Deliver queues a topic's message as a send; a full inbox refuses it.
 func (p *actorProcess) Deliver(m actorsys.Message) bool {

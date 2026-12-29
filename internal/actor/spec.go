@@ -96,6 +96,12 @@ func (s Spec) Name() string { return s.name }
 // DispatchMode returns how a caller reaches the named handler.
 func (s Spec) DispatchMode(method string) DispatchMode { return s.handlers[method].mode }
 
+// Params returns the parameter types of the named handler, after the context.
+func (s Spec) Params(method string) ([]reflect.Type, bool) {
+	h, ok := s.handlers[method]
+	return h.params, ok
+}
+
 // New creates an actor as the process self: the factory, then the actor's Init, if it has one.
 // It returns the factory's error unchanged.
 func (s Spec) New(lv any, self actorsys.PID) (DispatchFn, error) { return s.start(lv, self) }

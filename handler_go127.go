@@ -6,6 +6,7 @@ package bennu
 
 import (
 	"net/http"
+	"reflect"
 
 	"github.com/bilus/bennu/internal/tree"
 )
@@ -23,7 +24,7 @@ func (app App) Handler[T any](
 	mount func(Params) (*T, error),
 	options ...Option,
 ) (string, http.Handler) {
-	return newViewHandler(app, pattern,
+	return newViewHandler(app, pattern, reflect.TypeFor[*T](),
 		func(lv Ctx, state any) (*tree.Tree, error) { return page(lv, state.(*T)) },
 		func(p Params) (any, error) { return mount(p) },
 		options)

@@ -37,19 +37,35 @@ func Subscribe[T any](lv livectx.Ctx, name string, state HasActor) error {
 // Dispatch runs the method of receiver that the message names, with lv as its first argument, and returns its reply.
 // NOTE: It and Spec.New are the two places that turn a message's name into a method.
 func Dispatch[C any](lv C, receiver any, m actorsys.Message) (any, error) {
-	method, ok := reflect.TypeOf(receiver).MethodByName(m.Name)
-	if !ok || method.Type.NumIn() < 2 || method.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
-		return nil, fmt.Errorf("actor: a %T has no handler %s", receiver, m.Name)
-	}
-	h, err := handlerOf(method)
+	h, err := handlerNamed[C](reflect.TypeOf(receiver), m.Name)
 	if err != nil {
-		return nil, fmt.Errorf("actor: method %s of a %T: %w", m.Name, receiver, err)
+		return nil, err
 	}
 	in, err := h.values(m.Args)
 	if err != nil {
 		return nil, fmt.Errorf("actor: handler %s of a %T %w", m.Name, receiver, err)
 	}
 	return h.call(reflect.ValueOf(receiver), reflect.ValueOf(&lv).Elem(), in)
+}
+
+// HandlerParams returns the parameter types, after the context C, of the named handler of a state of the type.
+// It returns false for a type without that handler.
+func HandlerParams[C any](state reflect.Type, method string) ([]reflect.Type, bool) {
+	h, err := handlerNamed[C](state, method)
+	return h.params, err == nil
+}
+
+// handlerNamed reads the named method of the type as a handler that takes a C first.
+func handlerNamed[C any](receiver reflect.Type, name string) (handler, error) {
+	method, ok := receiver.MethodByName(name)
+	if !ok || method.Type.NumIn() < 2 || method.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
+		return handler{}, fmt.Errorf("actor: a %v has no handler %s", receiver, name)
+	}
+	h, err := handlerOf(method)
+	if err != nil {
+		return handler{}, fmt.Errorf("actor: method %s of a %v: %w", name, receiver, err)
+	}
+	return h, nil
 }
 
 // topicOf returns the address of the topic of type T at name.

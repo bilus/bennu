@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"reflect"
 
 	"github.com/bilus/bennu/internal/tree"
 )
@@ -18,11 +19,12 @@ import (
 func newViewHandler(
 	app App,
 	name string,
+	state reflect.Type,
 	render func(lv Ctx, state any) (*tree.Tree, error),
 	mount func(Params) (any, error),
 	options []Option,
 ) (string, http.Handler) {
-	view := newView(name, render, mount)
+	view := newView(name, state, render, mount)
 	for _, opt := range options {
 		opt(view)
 	}

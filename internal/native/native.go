@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"reflect"
 	"sync"
 
 	"github.com/bilus/bennu/internal/actorsys"
@@ -276,6 +277,11 @@ var errViewTookNone = errors.New("the view took no message, since its mailbox is
 
 // String returns the view's PID, for errors and the log.
 func (w *topicWorker) String() string { return w.self.String() }
+
+// Params returns the parameter types of the named method of the view's state.
+func (w *topicWorker) Params(method string) ([]reflect.Type, bool) {
+	return w.interp.HandlerParams(method)
+}
 
 // Send queues the message as Deliver does and returns an error for a view that took none.
 func (w *topicWorker) Send(_ context.Context, m actorsys.Message) error {
