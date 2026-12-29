@@ -1,16 +1,18 @@
-// Package bus sends the messages of bennu's topics between the processes of one application.
+// Package bus sends the messages of bennu's topics, actors and views between the processes of one application.
 //
 // An application with one process uses [Local]. With several processes, each
 // one gets a [Network] bus over the same [Transport], such as NATS.
 package bus
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"reflect"
 	"slices"
+	"sync"
 )
 
 // TopicAddress names a topic by the Go type of its interface and by its own name.
@@ -40,6 +42,11 @@ type Bus interface {
 	// The arguments arrive with the parameter types of the topic's method that the message names.
 	// Deliver runs after Subscribe returns.
 	Subscribe(topic Topic, deliver func(Message)) (unsubscribe func(), err error)
+	// Call runs the message's handler in the process to, on another node, and returns its result.
+	// The result has the type result; a nil result stands for a handler that returns an error alone.
+	Call(ctx context.Context, to PID, m Message, result reflect.Type) (any, error)
+	// Serve hands r each message that another node sends to a process of the node, until stop.
+	Serve(node string, r Receiver) (stop func(), err error)
 }
 
 // Transport moves payloads between processes for a [Network] bus.
@@ -65,10 +72,12 @@ func Local() Bus { return local{} }
 
 // Network returns a bus that sends messages as JSON over t.
 //
-// Publish returns an error for an argument without a JSON form. A message that
-// arrives for an unknown method, or with other arguments than the method's
-// parameters, is logged and dropped.
-func Network(t Transport) Bus { return network{transport: t} }
+// Publish and Call return an error for an argument without a JSON form.
+// A topic's message that arrives for an unknown method, or with other arguments
+// than the method's parameters, is logged and dropped.
+func Network(t Transport) Bus {
+	return &network{transport: t, pending: map[uint64]chan response{}}
+}
 
 // Address returns where the topic is.
 func (t Topic) Address() TopicAddress { return t.address }
@@ -89,9 +98,15 @@ func (local) Subscribe(Topic, func(Message)) (func(), error) {
 
 type network struct {
 	transport Transport
+	mu        sync.Mutex //exhaustruct:optional
+	// inbox is the subject that takes the replies to this bus's calls; empty before the first call.
+	inbox    string //exhaustruct:optional
+	lastCall uint64 //exhaustruct:optional
+	// pending holds, per call that waits, the channel for its reply.
+	pending map[uint64]chan response
 }
 
-func (n network) Publish(to TopicAddress, m Message) error {
+func (n *network) Publish(to TopicAddress, m Message) error {
 	payload, err := encode(m)
 	if err != nil {
 		return fmt.Errorf("bus: %w", err)
@@ -102,7 +117,7 @@ func (n network) Publish(to TopicAddress, m Message) error {
 	return nil
 }
 
-func (n network) Subscribe(topic Topic, deliver func(Message)) (func(), error) {
+func (n *network) Subscribe(topic Topic, deliver func(Message)) (func(), error) {
 	unsubscribe, err := n.transport.Subscribe(subject(topic.address), func(payload []byte) {
 		m, err := decode(payload, topic)
 		if err != nil {
@@ -123,15 +138,24 @@ type wire struct {
 	Args []json.RawMessage `json:"args"`
 }
 
-// encode returns the message as JSON.
-func encode(m Message) ([]byte, error) {
+// wireOf returns the message with its arguments as JSON.
+func wireOf(m Message) (wire, error) {
 	w := wire{Name: m.Name, Args: make([]json.RawMessage, 0, len(m.Args))}
 	for n, arg := range m.Args {
 		raw, err := json.Marshal(arg)
 		if err != nil {
-			return nil, fmt.Errorf("encode %s: argument %d: %w", m.Name, n+1, err)
+			return wire{}, fmt.Errorf("encode %s: argument %d: %w", m.Name, n+1, err)
 		}
 		w.Args = append(w.Args, raw)
+	}
+	return w, nil
+}
+
+// encode returns the message as JSON.
+func encode(m Message) ([]byte, error) {
+	w, err := wireOf(m)
+	if err != nil {
+		return nil, err
 	}
 	payload, err := json.Marshal(w)
 	if err != nil {
@@ -150,6 +174,11 @@ func decode(payload []byte, topic Topic) (Message, error) {
 	if !ok {
 		return Message{}, fmt.Errorf("decode %q: the topic has no such method", w.Name)
 	}
+	return w.message(types)
+}
+
+// message returns the wire's message with each argument as the type of its parameter.
+func (w wire) message(types []reflect.Type) (Message, error) {
 	if len(w.Args) != len(types) {
 		return Message{}, fmt.Errorf("decode %s: it takes %d arguments, not %d", w.Name, len(types), len(w.Args))
 	}
