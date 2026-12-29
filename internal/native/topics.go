@@ -95,12 +95,15 @@ func (s *ActorSystem) Subscribe(topic bus.Topic, sub actorsys.PID) error {
 }
 
 // unregister removes the process with its subscriptions; the caller holds s.mu.
+// A topic that loses its last subscriber no longer receives the messages of other processes.
 func (s *ActorSystem) unregister(self actorsys.PID) {
 	delete(s.processes, self)
 	for topic, subscribers := range s.topics {
 		delete(subscribers, self)
 		if len(subscribers) == 0 {
 			delete(s.topics, topic)
+			s.feeds[topic]() // Subscribe gave the topic a feed with its first subscriber
+			delete(s.feeds, topic)
 		}
 	}
 }

@@ -27,7 +27,8 @@ type ActorSystem struct {
 	topics map[actorsys.TopicAddress]map[actorsys.PID]struct{}
 	// bus reaches the topics' subscribers in other processes.
 	bus bus.Bus
-	// feeds holds, per topic that the bus delivers to this system, the function that ends the delivery.
+	// feeds holds, per topic with subscribers, the function that ends the bus's delivery to this system.
+	// NOTE: Subscribe and unregister keep its keys equal to those of topics.
 	feeds map[actorsys.TopicAddress]func()
 }
 

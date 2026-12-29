@@ -1,6 +1,7 @@
 package native_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -67,5 +68,71 @@ func TestActorSystem_Broadcast_errorOnPIDForOtherProcesses(t *testing.T) {
 	}
 	if reached, err := alone.Broadcast(added, m); err != nil || reached != 1 {
 		t.Fatalf("Broadcast on a local bus = %d, %v; want 1", reached, err)
+	}
+}
+
+// meteredBus is a bus that counts its open subscriptions and fails on request.
+type meteredBus struct {
+	bus.Bus
+
+	open int
+	err  error //exhaustruct:optional when set, the error of Publish and Subscribe
+}
+
+func (b *meteredBus) Publish(to bus.TopicAddress, m bus.Message) error {
+	if b.err != nil {
+		return b.err
+	}
+	return b.Bus.Publish(to, m) //nolint:wrapcheck // the test reads the error as it is
+}
+
+func (b *meteredBus) Subscribe(topic bus.Topic, deliver func(bus.Message)) (func(), error) {
+	if b.err != nil {
+		return nil, b.err
+	}
+	unsubscribe, err := b.Bus.Subscribe(topic, deliver)
+	b.open++
+	return func() { b.open--; unsubscribe() }, err //nolint:wrapcheck // the test reads the error as it is
+}
+
+func TestActorSystem_UnregisterView_endsFeedOfTopicWithLastSubscriber(t *testing.T) {
+	metered := &meteredBus{Bus: bus.Network(test.NewTransport()), open: 0}
+	s := native.NewActorSystemWith(metered)
+	views := subscribe(t, s, added, new(listener), new(listener))
+	subscribe(t, s, other, new(listener))
+	if metered.open != 2 {
+		t.Fatalf("the system holds %d subscriptions at the bus; want 2, one per topic", metered.open)
+	}
+	s.UnregisterView(views[0])
+	if metered.open != 2 {
+		t.Fatalf("after one of two subscribers ended the system holds %d subscriptions; want 2", metered.open)
+	}
+	s.UnregisterView(views[1])
+	if metered.open != 1 {
+		t.Fatalf("after the topic's last subscriber ended the system holds %d subscriptions; want 1", metered.open)
+	}
+}
+
+func TestActorSystem_Subscribe_errorOfBusLeavesNoSubscriber(t *testing.T) {
+	metered := &meteredBus{Bus: bus.Local(), open: 0, err: errors.New("the bus is closed")}
+	s := native.NewActorSystemWith(metered)
+	if err := s.Subscribe(bus.NewTopic(added, cartEvents), s.RegisterView(new(listener))); !errors.Is(err, metered.err) {
+		t.Fatalf("Subscribe = %v; want the error of the bus", err)
+	}
+	metered.err = nil
+	if reached, err := s.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}}); reached != 0 || err != nil {
+		t.Fatalf("Broadcast = %d, %v; want 0, since the subscription failed", reached, err)
+	}
+}
+
+func TestActorSystem_Broadcast_errorOfBusAfterLocalDelivery(t *testing.T) {
+	metered := &meteredBus{Bus: bus.Local(), open: 0}
+	s := native.NewActorSystemWith(metered)
+	l := new(listener)
+	subscribe(t, s, added, l)
+	metered.err = errors.New("the bus is closed")
+	reached, err := s.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}})
+	if reached != 1 || !errors.Is(err, metered.err) || len(l.calls) != 1 {
+		t.Fatalf("Broadcast = %d, %v with %v delivered; want 1, the error of the bus and one message", reached, err, l.calls)
 	}
 }
