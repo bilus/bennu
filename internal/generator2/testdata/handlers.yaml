@@ -309,7 +309,7 @@
       {{ c := &c.Other }}
       <button phx-click={ c.Inc }>+</button>
     }
-  error: "page.templ:7:23: c.Inc must have the state c as its receiver; a local variable hides c here"
+  error: "page.templ:7:23: c.Inc must have the state c as its receiver: a local variable hides c here"
   absent:
     - page_templ.go
     - page_live.go
@@ -330,7 +330,7 @@
       {{ c := c }}
       <button phx-click={ c.Other.Inc }>+</button>
     }
-  error: "page.templ:7:23: c.Other.Inc must have the state c as its receiver; a local variable hides c here"
+  error: "page.templ:7:23: c.Other.Inc must have the state c as its receiver: a local variable hides c here"
   absent:
     - page_templ.go
     - page_live.go
@@ -352,7 +352,7 @@
         <button phx-click={ c.Inc }>+</button>
       }
     }
-  error: "page.templ:7:25: c.Inc must have the state c as its receiver; a local variable hides c here"
+  error: "page.templ:7:25: c.Inc must have the state c as its receiver: a local variable hides c here"
   absent:
     - page_templ.go
     - page_live.go

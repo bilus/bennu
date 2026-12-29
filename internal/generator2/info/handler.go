@@ -1,6 +1,7 @@
 package info
 
 import (
+	"fmt"
 	"go/ast"
 	goparser "go/parser"
 	"slices"
@@ -115,10 +116,8 @@ func handlerError(method *typecheck.MethodValue, call *typecheck.MethodCall, t T
 	case method.Receiver.IsFieldOf(state.Name()):
 		// TODO(bilus): Add support for a handler of a field of the state.
 		return generr.NewSyntaxError(e.Range.From, "handlers on fields of the state are not supported")
-	case method.Receiver.IsLocal(state.Name()):
-		return generr.NewSyntaxError(e.Range.From, "%s must have the state %s as its receiver; a local variable hides %s here", name, state.Name(), state.Name())
 	case !method.Receiver.IsParam(state.Name()):
-		return generr.NewSyntaxError(e.Range.From, "%s must have the state %s as its receiver", name, state.Name())
+		return eventHandlerReceiverErr(e, name, state, method.Receiver)
 	case method.IsVariadic():
 		return generr.NewSyntaxError(e.Range.From, "%s has a variadic parameter", name)
 	case call != nil && (len(call.Args) == 0 || !call.Args[0].IsParam(ctx.Name())):
@@ -126,6 +125,28 @@ func handlerError(method *typecheck.MethodValue, call *typecheck.MethodCall, t T
 	case call != nil && len(call.Args) > 1:
 		// TODO(bilus): Add support for a handler's arguments after the Ctx.
 		return generr.NewSyntaxError(e.Range.From, "handler arguments after the Ctx are not supported")
+	}
+	return nil
+}
+
+// eventHandlerReceiverErr returns an error for a receiver other than the
+// state parameter. The message includes any known cause.
+//
+//	other.Inc with global other and state c    other.Inc must have the state c as its receiver
+func eventHandlerReceiverErr(e parser.Expression, name string, state Param, r typecheck.Receiver) error {
+	if cause := eventHandlerReceiverCause(r, state); cause != nil {
+		return generr.NewSyntaxError(e.Range.From, "%s must have the state %s as its receiver: %w", name, state.Name(), cause)
+	}
+	return generr.NewSyntaxError(e.Range.From, "%s must have the state %s as its receiver", name, state.Name())
+}
+
+// eventHandlerReceiverCause returns an error when the receiver starts at
+// a local variable that hides the state parameter. Otherwise it returns nil.
+//
+//	c.Inc after {{ c := &c.Other }}    a local variable hides c here
+func eventHandlerReceiverCause(r typecheck.Receiver, state Param) error {
+	if r.IsLocal(state.Name()) {
+		return fmt.Errorf("a local variable hides %s here", state.Name())
 	}
 	return nil
 }
