@@ -133,7 +133,7 @@ func handlerError(method *typecheck.MethodValue, call *typecheck.MethodCall, t T
 // state parameter. The message includes any known cause.
 //
 //	other.Inc with global other and state c    other.Inc must have the state c as its receiver
-func eventHandlerReceiverErr(e parser.Expression, name string, state Param, r typecheck.Receiver) error {
+func eventHandlerReceiverErr(e parser.Expression, name string, state Param, r typecheck.Expression) error {
 	if cause := eventHandlerReceiverCause(r, state); cause != nil {
 		return generr.NewSyntaxError(e.Range.From, "%s must have the state %s as its receiver: %w", name, state.Name(), cause)
 	}
@@ -144,7 +144,7 @@ func eventHandlerReceiverErr(e parser.Expression, name string, state Param, r ty
 // a local variable that hides the state parameter. Otherwise it returns nil.
 //
 //	c.Inc after {{ c := &c.Other }}    a local variable hides c here
-func eventHandlerReceiverCause(r typecheck.Receiver, state Param) error {
+func eventHandlerReceiverCause(r typecheck.Expression, state Param) error {
 	if r.IsLocal(state.Name()) {
 		return fmt.Errorf("a local variable hides %s here", state.Name())
 	}

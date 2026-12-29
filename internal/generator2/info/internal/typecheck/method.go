@@ -16,7 +16,7 @@ import (
 //
 //	c.Other.Inc    receiver c.Other, method Inc
 type MethodValue struct {
-	Receiver Receiver
+	Receiver Expression
 	Expr     parser.Expression // its text and place in the templ file
 	method   *types.Func
 }
@@ -27,15 +27,6 @@ type MethodValue struct {
 type MethodCall struct {
 	Method MethodValue
 	Args   []Expression
-}
-
-// Receiver is a method value's receiver: any expression.
-//
-//	c, (*c), c.Other, f()
-type Receiver struct {
-	Expr   parser.Expression // its text and place in the templ file
-	root   *types.Var        // the variable at its root; nil for another root, such as f()
-	fields []*types.Var      // the fields selected after the root
 }
 
 // Name returns the method's name.
@@ -53,34 +44,28 @@ func (m MethodValue) IsVariadic() bool {
 	return m.method != nil && m.method.Signature().Variadic()
 }
 
-// IsParam reports whether the receiver is the parameter of that name.
-//
-//	c, (c), (*c)    true for c
-func (r Receiver) IsParam(name string) bool {
-	return len(r.fields) == 0 && isParam(r.root, name)
-}
-
-// IsFieldOf reports whether the receiver is a field below that parameter.
-//
-//	c.Other, c.A.B    true for c
-func (r Receiver) IsFieldOf(name string) bool {
-	return len(r.fields) > 0 && isParam(r.root, name)
-}
-
-// IsLocal reports whether the receiver starts at a local variable of that
-// name.
-//
-//	c, c.Other    true for c when c is local
-func (r Receiver) IsLocal(name string) bool {
-	return r.root != nil && r.root.Kind() == types.LocalVar && r.root.Name() == name
-}
-
 // IsParam matches the named parameter, ignoring parentheses, * and &.
 //
 //	c, (c), (*c)      true for c
 //	c.Other, f(c)     false
 func (e Expression) IsParam(name string) bool {
 	return len(e.fields) == 0 && isParam(e.root, name)
+}
+
+// IsFieldOf matches fields of the named parameter, ignoring parentheses, *
+// and &.
+//
+//	c.Other, &c.A.B    true for c
+func (e Expression) IsFieldOf(name string) bool {
+	return len(e.fields) > 0 && isParam(e.root, name)
+}
+
+// IsLocal reports whether the expression starts at a local variable of that
+// name.
+//
+//	c, c.Other    true for c when c is local
+func (e Expression) IsLocal(name string) bool {
+	return e.root != nil && e.root.Kind() == types.LocalVar && e.root.Name() == name
 }
 
 // excerpt cuts parts out of one templ expression by the nodes of its copy
@@ -149,7 +134,7 @@ func methodOf(pkg *packages.Package, e parser.Expression, expr ast.Expr) (*Metho
 // newMethodValue returns the method value of a selector with its method.
 // The text is the method value's own, at its place in the templ file.
 func newMethodValue(pkg *packages.Package, at excerpt, sel *ast.SelectorExpr, method *types.Func, text parser.Expression) MethodValue {
-	return MethodValue{Receiver: newReceiver(pkg.TypesInfo, at, sel.X), Expr: text, method: method}
+	return MethodValue{Receiver: newExpression(pkg, at, sel.X), Expr: text, method: method}
 }
 
 // newMethodCall returns the call of a method value with those arguments.
@@ -161,17 +146,9 @@ func newMethodCall(pkg *packages.Package, at excerpt, value MethodValue, args []
 	return call
 }
 
-// newReceiver returns the receiver written as x.
-//
-//	c.A.B    the root c, with the fields A and B
-func newReceiver(info *types.Info, at excerpt, x ast.Expr) Receiver {
-	root, fields := fieldPath(info, x)
-	return Receiver{Expr: at.of(x), root: root, fields: fields}
-}
-
 // newExpression returns the part x of a checked expression.
 //
-//	lv of c.Inc(lv)
+//	c.Other of c.Other.Inc
 func newExpression(pkg *packages.Package, at excerpt, x ast.Expr) Expression {
 	root, fields := fieldPath(pkg.TypesInfo, x)
 	part := Expression{

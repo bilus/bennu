@@ -247,7 +247,7 @@ func methodText(value *typecheck.MethodValue, call *typecheck.MethodCall) string
 	return text + " [" + strings.Join(args, ", ") + "]"
 }
 
-func receiverText(r typecheck.Receiver) string {
+func receiverText(r typecheck.Expression) string {
 	for _, p := range []string{"lv", "c"} {
 		if r.IsParam(p) {
 			return r.Expr.Value + "=" + p
