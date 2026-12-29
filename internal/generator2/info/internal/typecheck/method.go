@@ -41,8 +41,9 @@ type Receiver struct {
 //
 //	lv, a + 5
 type Argument struct {
-	Expr     parser.Expression // its text and place in the templ file
-	variable *types.Var        // the variable named by the expression alone; nil for any other
+	Expr   parser.Expression // its text and place in the templ file
+	root   *types.Var        // the variable at its root; nil for another root, such as f()
+	fields []*types.Var      // the fields selected after the root
 }
 
 // Name returns the method's name.
@@ -82,12 +83,12 @@ func (r Receiver) IsLocal(name string) bool {
 	return r.root != nil && r.root.Kind() == types.LocalVar && r.root.Name() == name
 }
 
-// IsParam reports whether the argument is the parameter of that name.
+// IsParam matches the named parameter, ignoring parentheses, * and &.
 //
-//	lv    true for lv
+//	lv, (lv)          true for lv
 //	lv.WithID("x")    false
 func (a Argument) IsParam(name string) bool {
-	return isParam(a.variable, name)
+	return len(a.fields) == 0 && isParam(a.root, name)
 }
 
 // excerpt cuts parts out of one templ expression by the nodes of its copy
@@ -200,7 +201,8 @@ func fieldPath(info *types.Info, x ast.Expr) (*types.Var, []*types.Var) {
 
 // newArgument returns the argument written as x.
 func newArgument(info *types.Info, at excerpt, x ast.Expr) Argument {
-	return Argument{Expr: at.of(x), variable: variableOf(info, ast.Unparen(x))}
+	root, fields := fieldPath(info, x)
+	return Argument{Expr: at.of(x), root: root, fields: fields}
 }
 
 // pointee removes the parentheses, * and & around an expression.
