@@ -85,3 +85,39 @@ func BenchmarkActorSystem_Cast_local(b *testing.B) {
 		}
 	}
 }
+
+// NOTE: test.Transport delivers inside Publish, so the remote benchmarks measure the bus's encoding and routing without a network.
+func BenchmarkActorSystem_Call_remote(b *testing.B) {
+	here, there := twoSystems(b)
+	tallies := crowd(b, there)
+	for i := 0; b.Loop(); i++ {
+		if _, err := here.Call(b.Context(), tallies[i%len(tallies)], add(1)); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkActorSystem_Call_remoteFromManyCallers(b *testing.B) {
+	here, there := twoSystems(b)
+	tallies := crowd(b, there)
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		for i := 0; pb.Next(); i += 7 {
+			if _, err := here.Call(b.Context(), tallies[i%len(tallies)], add(1)); err != nil {
+				b.Error(err)
+				return
+			}
+		}
+	})
+}
+
+func BenchmarkActorSystem_Cast_remote(b *testing.B) {
+	here, there := twoSystems(b)
+	tallies := crowd(b, there)
+	note := actorsys.Message{Name: "Note", Args: []any{1}}
+	for i := 0; b.Loop(); i++ {
+		if err := here.Cast(b.Context(), tallies[i%len(tallies)], note); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

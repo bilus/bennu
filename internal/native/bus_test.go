@@ -12,7 +12,7 @@ import (
 )
 
 // systemOn returns an actor system on the bus and fails the test on an error.
-func systemOn(t *testing.T, on bus.Bus) *native.ActorSystem {
+func systemOn(t testing.TB, on bus.Bus) *native.ActorSystem {
 	t.Helper()
 	s, err := native.NewActorSystemWith(on)
 	if err != nil {
@@ -22,7 +22,7 @@ func systemOn(t *testing.T, on bus.Bus) *native.ActorSystem {
 }
 
 // twoSystems returns two actor systems on one transport, as two processes of an application have them.
-func twoSystems(t *testing.T) (here, there *native.ActorSystem) {
+func twoSystems(t testing.TB) (here, there *native.ActorSystem) {
 	t.Helper()
 	transport := test.NewTransport()
 	return systemOn(t, bus.Network(transport)), systemOn(t, bus.Network(transport.Peer()))

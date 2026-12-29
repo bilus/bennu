@@ -30,7 +30,7 @@ func twoReplicas(t *testing.T) (a, b replica) {
 }
 
 // started returns the replica's actor of the counter.
-func (r replica) started(t *testing.T, id string) CounterRef {
+func (r replica) started(t testing.TB, id string) CounterRef {
 	t.Helper()
 	ref, err := r.counter(id)
 	if err != nil {
