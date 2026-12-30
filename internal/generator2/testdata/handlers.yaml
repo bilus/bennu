@@ -243,6 +243,43 @@
     - want: "1"
       in: "#count"
 
+- name: a click reaches each handler method when two templ files have handlers of one state type
+  skip: each templ file gets its own dispatch table
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Cell struct{ Count int }
+
+    func (c *Cell) Inc(lv bennu.Ctx) { c.Count++ }
+
+    func (c *Cell) Reset(lv bennu.Ctx) { c.Count = 0 }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, c *Cell) {
+      <span id="count">{ c.Count }</span>
+      <button id="inc" phx-click={ c.Inc }>+</button>
+      @resetPanel(lv, c)
+    }
+  files:
+    reset.templ: |
+      package main
+
+      import "github.com/bilus/bennu"
+
+      templ resetPanel(lv bennu.Ctx, cell *Cell) {
+      	<button id="reset" phx-click={ cell.Reset }>reset</button>
+      }
+  new: "&Cell{}"
+  steps:
+    - click: "#inc"
+    - click: "#inc"
+    - want: "2"
+      in: "#count"
+    - click: "#reset"
+    - want: "0"
+      in: "#count"
+
 - name: a handler that is a field of the state
   state: |
     type Counter struct{ Count int }
