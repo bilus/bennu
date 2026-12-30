@@ -38,8 +38,7 @@ func SpawnNamed[T HasActor, P CallbackWitness[T]](lv livectx.Ctx, factory func()
 	return sys.SpawnNamed(lv.Context, spec, name) //nolint:wrapcheck // the actor system names the spawn
 }
 
-// Whereis returns the actor of type T that is registered under the name.
-// It returns false for a free name, and false if the actor exists but is not T.
+// Whereis returns the actor of type T registered under the name, and false for a name free among T's actors.
 func Whereis[T HasActor](lv livectx.Ctx, name string) (actorsys.PID, bool, error) {
 	sys, ok := livectx.System(lv).(spawner)
 	if !ok {

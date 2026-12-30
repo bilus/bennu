@@ -106,8 +106,7 @@ func (s *ActorSystem) SpawnNamed(ctx context.Context, spec actor.Spec, name stri
 	return holder, err == nil, err
 }
 
-// Whereis returns the actor of the named spec that is registered under the name.
-// It returns false for a free name, and false if the actor exists but is of another spec.
+// Whereis returns the actor of the named spec registered under the name, and false for a name free in that spec.
 func (s *ActorSystem) Whereis(ctx context.Context, spec, name string) (actorsys.PID, bool, error) {
 	holder, held, err := s.names.Whereis(ctx, registryKey(spec, name))
 	if err != nil {

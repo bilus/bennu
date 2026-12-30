@@ -20,16 +20,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `<Interface>Topic{Name: name}.Method(lv, args)` broadcasts to the topic's subscribers.
 - `<Interface>Topic{Name: name}.Subscribe(lv, state)` in `Init` subscribes a view or actor whose state embeds `bennu.Actor`.
 - `PID()` of a struct that embeds `bennu.Actor` returns its running process, zero before it runs.
-- `bennu.Spawn(lv, factory)` starts an actor from `func() (*T, error)` and returns its `bennu.PID` after `Init`.
+- `bennu.Spawn(lv, factory)` starts an actor from `func() (*T, error)` and returns its Ref, such as `CounterRef`, after `Init`.
 - A cast to an actor inside its `Init` returns at once; the method runs after `Init`.
 - A call waits 5 seconds for its reply; `lv.WithActorCallTimeout(d)` returns a context with another wait.
 - A view redraws after a topic's message runs a method of its state.
 - `App.Ctx(ctx)` returns a context for calls and broadcasts from code outside a view.
 - A view's state may define `Init(lv bennu.Ctx) error`, which runs after each mount.
 - An actor may define `Init(lv bennu.Ctx) error`, which runs once after its factory; a Ref has no `Init`.
+- `bennu.Spawn` and `bennu.SpawnNamed` refuse, at compile time, an actor whose `Init` has another signature.
+- `Ref()` of an actor returns the Ref of its own process, zero before it runs.
 - `bennu.Params` holds a mount's request data: `PathValue`, `Session`, `URL` and `Connected`.
-- `bennu.SpawnNamed(lv, factory, name)` starts one actor per name; a later call returns that actor's PID.
-- `bennu.Whereis(lv, name)` returns the PID of the actor that holds the name.
+- `bennu.SpawnNamed(lv, factory, name)` starts one actor per name and returns its Ref and `true`.
+- A later `SpawnNamed` of the name returns the running actor's Ref and `false`; its factory does not run.
+- `bennu.Whereis[CounterRef](lv, name)` returns the Ref of the Counter registered under the name, and `false` for a free name.
+- Each actor type has its own names: a `Counter` and a `Timer` can both run under `"1"`.
 - `bennu.Kill(lv, pid)` ends an actor after its running method; waiting callers get `bennu.ErrNoProcess`.
 - An actor's name is free again once the actor has ended.
 - `bennu.WithRegistry(r)` keeps the names in a `bus.Registry`; `bus.LocalRegistry()`, the default, serves one process.

@@ -65,8 +65,7 @@ func SpawnNamed[P interface {
 	return R{PID: pid}, started, err //nolint:wrapcheck // the actor system names the spawn
 }
 
-// Whereis returns the Ref of the actor that is registered under the name.
-// It returns false for a free name, and false if the actor exists but is not of R's type.
+// Whereis returns the Ref of the actor registered under the name, and false for a name free among R's actors.
 func Whereis[R interface {
 	refShape
 	RefersTo(*T)
