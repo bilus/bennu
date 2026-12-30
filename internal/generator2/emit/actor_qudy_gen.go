@@ -28,7 +28,7 @@ package emit
 //	}
 //
 //line actor_qudy.go:28
-func (w *codeEmitter) emitRef(actor, ref, pid, refMethod, refersTo string, methods []proxyMethod) {
+func (w *codeEmitter) emitRef(actor, ref, pid, refersTo string, methods []proxyMethod) {
 	qudyGensym, qudyScope := func() (func(string) string, func() func()) {
 		count := 0
 		gensym := func(want string) string {
@@ -54,14 +54,14 @@ type %v struct {
 	%v livegen.PID
 }
 
-// %v returns the address of the actor's own process, zero before it runs.
-func (%v *%v) %v() %v {
+// Ref returns the address of the actor's own process, zero before it runs.
+func (%v *%v) Ref() %v {
 	return %v{%v: %v.%v()}
 }
 
 // %v ties %v to the type %v, for bennu.Whereis.
 func (%v) %v(*%v) {}
-`, /*line actor_qudy.go:32*/ ref, actor, pid /*line actor_qudy.go:33*/, ref /*line actor_qudy.go:34*/, pid /*line actor_qudy.go:37*/, refMethod /*line actor_qudy.go:38*/, self, actor, refMethod, ref /*line actor_qudy.go:39*/, ref, pid, self, pid /*line actor_qudy.go:42*/, refersTo, ref, actor /*line actor_qudy.go:43*/, ref, refersTo, actor)
+`, /*line actor_qudy.go:32*/ ref, actor, pid /*line actor_qudy.go:33*/, ref /*line actor_qudy.go:34*/, pid /*line actor_qudy.go:38*/, self, actor, ref /*line actor_qudy.go:39*/, ref, pid, self, pid /*line actor_qudy.go:42*/, refersTo, ref, actor /*line actor_qudy.go:43*/, ref, refersTo, actor)
 //line actor_qudy.go:44
 	for _, m := range methods {
 //line actor_qudy.go:44

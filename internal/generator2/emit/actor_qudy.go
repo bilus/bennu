@@ -25,7 +25,7 @@ package emit
 //	func (ref_qd1 TallyRef) CastReset(lv_qd2 bennu.Ctx) error {
 //		return livegen.Cast(lv_qd2, ref_qd1.PID, "Reset")
 //	}
-func (w *codeEmitter) emitRef(actor, ref, pid, refMethod, refersTo string, methods []proxyMethod) {
+func (w *codeEmitter) emitRef(actor, ref, pid, refersTo string, methods []proxyMethod) {
 	defer qudyScope()()
 	self := qudyGensym("actor")
 	//`
@@ -34,8 +34,8 @@ func (w *codeEmitter) emitRef(actor, ref, pid, refMethod, refersTo string, metho
 	//`	~pid livegen.PID
 	//`}
 	//`
-	//`// ~refMethod returns the address of the actor's own process, zero before it runs.
-	//`func (~self *~actor) ~refMethod() ~ref {
+	//`// Ref returns the address of the actor's own process, zero before it runs.
+	//`func (~self *~actor) Ref() ~ref {
 	//`	return ~ref{~pid: ~{self}.~pid()}
 	//`}
 	//`

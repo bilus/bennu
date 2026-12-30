@@ -5,7 +5,6 @@ import (
 	"go/types"
 	"reflect"
 	"slices"
-	"strings"
 
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
@@ -16,9 +15,6 @@ import (
 
 // RefPIDField is the name of a Ref's field for the actor's process.
 const RefPIDField = "PID"
-
-// RefMethod is the name of the generated method of an actor that returns its own Ref.
-const RefMethod = "Ref"
 
 // RefersToMethod is the name of the generated method that ties a Ref to its actor type.
 const RefersToMethod = "RefersTo"
@@ -190,10 +186,6 @@ func (a Actor) check() error {
 	declared := map[string]bool{}
 	for _, m := range a.decl.Methods {
 		declared[m.Func.Name()] = true
-		// NOTE: The suffix repeats that of emit.ProxyPath; the proxy file of an earlier run holds the generated method.
-		if m.Func.Name() == RefMethod && !strings.HasSuffix(m.Pos.Filename, "_proxy.go") {
-			errs = append(errs, generr.NewGoError(m.Pos, "the %s method of %s conflicts with the generated method of that name", RefMethod, name))
-		}
 	}
 	for m := range types.NewMethodSet(types.NewPointer(a.decl.Type.Type())).Methods() {
 		sig, ok := m.Type().(*types.Signature)
@@ -215,10 +207,8 @@ func (h ActorHandler) check(actor, ref string) error {
 	case h.decl.Func.Signature().TypeParams().Len() > 0:
 		// TODO(bilus): Write a Ref method with the handler's type parameters.
 		return generr.NewGoError(h.decl.Pos, "the handler %s of %s has type parameters, which is not supported", h.Name(), actor)
-	case h.Name() == RefPIDField:
-		return generr.NewGoError(h.decl.Pos, "the %s method of %s conflicts with the generated field of %s", RefPIDField, actor, ref)
-	case h.Name() == RefersToMethod:
-		return generr.NewGoError(h.decl.Pos, "the handler %s of %s conflicts with the generated method of %s", RefersToMethod, actor, ref)
+	case isReservedMethod(h.Name()):
+		return generr.NewGoError(h.decl.Pos, "the handler %s of %s has the name of a member of %s", h.Name(), actor, ref)
 	case h.decl.Func.Signature().Variadic():
 		return generr.NewGoError(h.decl.Pos, "the handler %s of %s has a variadic parameter", h.Name(), actor)
 	case len(results) > 2, len(results) > 0 && !isError(results[len(results)-1].Type.Type):
@@ -267,6 +257,9 @@ func handlersAmong(methods []typecheck.MethodDecl) []ActorHandler {
 	}
 	return handlers
 }
+
+// isReservedMethod reports whether a Ref type has its own member of the name.
+func isReservedMethod(name string) bool { return name == RefPIDField || name == RefersToMethod }
 
 // isActorCallback reports whether actor.Actor declares a method of the name that takes a Ctx.
 func isActorCallback(name string) bool {
