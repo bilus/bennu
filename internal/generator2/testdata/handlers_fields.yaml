@@ -106,3 +106,81 @@
       in: "#deep"
     - want: "1"
       in: "#right"
+
+- name: a click reaches a field's handler method and the handler method of the component with that field as its state
+  skip: handlers on fields of the state are not supported
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Cell struct{ Count int }
+
+    func (c *Cell) Inc(lv bennu.Ctx) { c.Count++ }
+
+    func (c *Cell) Reset(lv bennu.Ctx) { c.Count = 0 }
+
+    type Board struct{ Left Cell }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ cellPanel(lv bennu.Ctx, c *Cell) {
+      <span class="count">{ c.Count }</span>
+      <button class="inc" phx-click={ c.Inc }>+</button>
+    }
+
+    templ page(lv bennu.Ctx, b *Board) {
+      <div id="left">
+        @cellPanel(lv, &b.Left)
+      </div>
+      <button id="reset" phx-click={ b.Left.Reset }>reset</button>
+    }
+  new: "&Board{}"
+  steps:
+    - click: "#left .inc"
+    - click: "#left .inc"
+    - want: "2"
+      in: "#left .count"
+    - click: "#reset"
+    - want: "0"
+      in: "#left .count"
+
+- name: a handler of a field whose type is an interface
+  skip: handlers on fields of the state are not supported
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Incer interface{ Inc(lv bennu.Ctx) }
+
+    type Board struct{ Left Incer }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, b *Board) {
+      <button phx-click={ b.Left.Inc }>+</button>
+    }
+  error: "page.templ:6:23: b.Left must have a named type of the template's package, or a pointer to one"
+  absent:
+    - page_templ.go
+    - page_live.go
+
+- name: a handler of a field whose type comes from another package
+  skip: handlers on fields of the state are not supported
+  state: |
+    import (
+    	"bytes"
+
+    	"github.com/bilus/bennu"
+    )
+
+    type Board struct{ Buf bytes.Buffer }
+
+    func (b *Board) Inc(lv bennu.Ctx) {}
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, b *Board) {
+      <button phx-click={ b.Buf.Reset }>+</button>
+    }
+  error: "page.templ:6:23: b.Buf must have a named type of the template's package, or a pointer to one"
+  absent:
+    - page_templ.go
+    - page_live.go
