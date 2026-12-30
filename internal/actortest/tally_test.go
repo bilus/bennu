@@ -129,27 +129,31 @@ func TestSpawnNamed_returnsHolderOfName(t *testing.T) {
 		built++
 		return actortest.NewTally("a", f.gate), nil
 	}
-	first, err := bennu.SpawnNamed(f.lv, hire, "tally/a")
-	if err != nil {
+	first, started, err := bennu.SpawnNamed(f.lv, hire, "a")
+	if err != nil || !started {
+		t.Fatalf("the first SpawnNamed = %v, %v, %v; want a started tally", first, started, err)
+	}
+	second, started, err := bennu.SpawnNamed(f.lv, hire, "a")
+	if err != nil || second != first || started || built != 1 {
+		t.Fatalf("the second SpawnNamed = %v, %v, %v after %d runs of the factory; want %v, no start and 1 run", second, started, err, built, first)
+	}
+	if _, err := first.Add(f.lv, 2); err != nil {
 		t.Fatal(err)
 	}
-	second, err := bennu.SpawnNamed(f.lv, hire, "tally/a")
-	if err != nil || second != first || built != 1 {
-		t.Fatalf("the second SpawnNamed = %v, %v after %d runs of the factory; want %v after 1 run", second, err, built, first)
+	if got, err := second.Total(f.lv); got != 2 || err != nil {
+		t.Fatalf("Total through the second Ref = %v, %v; want 2", got, err)
 	}
-	if _, err := (actortest.TallyRef{PID: first}).Add(f.lv, 2); err != nil {
-		t.Fatal(err)
+	found, held, err := bennu.Whereis[actortest.TallyRef](f.lv, "a")
+	if found != first || !held || err != nil {
+		t.Fatalf("Whereis = %v, %v, %v; want %v", found, held, err, first)
 	}
-	if got, err := (actortest.TallyRef{PID: second}).Total(f.lv); got != 2 || err != nil {
-		t.Fatalf("Total through the second PID = %v, %v; want 2", got, err)
+	if got, err := found.Total(f.lv); got != 2 || err != nil {
+		t.Fatalf("Total through the Ref of Whereis = %v, %v; want 2", got, err)
 	}
-	if holder, held, err := bennu.Whereis[actortest.Tally](f.lv, "tally/a"); holder != first || !held || err != nil {
-		t.Fatalf("Whereis = %v, %v, %v; want %v", holder, held, err, first)
-	}
-	if holder, held, err := bennu.Whereis[actortest.Tally](f.lv, "tally/b"); !holder.IsZero() || held || err != nil {
+	if holder, held, err := bennu.Whereis[actortest.TallyRef](f.lv, "b"); !holder.PID.IsZero() || held || err != nil {
 		t.Fatalf("Whereis of a free name = %v, %v, %v; want no holder", holder, held, err)
 	}
-	if holder, held, err := bennu.Whereis[actortest.Auditor](f.lv, "tally/a"); !holder.IsZero() || held || err != nil {
+	if holder, held, err := bennu.Whereis[actortest.AuditorRef](f.lv, "a"); !holder.PID.IsZero() || held || err != nil {
 		t.Fatalf("Whereis of an auditor = %v, %v, %v; want no holder, since a tally holds the name", holder, held, err)
 	}
 }
@@ -167,11 +171,11 @@ func TestWithRegistry_keepsNamesOfSpawnNamed(t *testing.T) {
 		t.Fatal(err)
 	}
 	built := 0
-	pid, err := bennu.SpawnNamed(app.Ctx(t.Context()), func() (*actortest.Tally, error) {
+	ref, started, err := bennu.SpawnNamed(app.Ctx(t.Context()), func() (*actortest.Tally, error) {
 		built++
 		return actortest.NewTally("a", nil), nil
-	}, "tally/a")
-	if want := (bennu.PID{Node: "far", ID: 7}); pid != want || err != nil || built != 0 {
-		t.Fatalf("SpawnNamed = %v, %v after %d runs of the factory; want the registry's holder %v and no run", pid, err, built, want)
+	}, "a")
+	if want := (bennu.PID{Node: "far", ID: 7}); ref.PID != want || started || err != nil || built != 0 {
+		t.Fatalf("SpawnNamed = %v, %v, %v after %d runs of the factory; want the registry's holder %v and no run", ref, started, err, built, want)
 	}
 }

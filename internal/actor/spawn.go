@@ -24,16 +24,16 @@ func Spawn[T HasActor, P CallbackWitness[T]](lv livectx.Ctx, factory func() (*T,
 }
 
 // SpawnNamed starts an actor under the name, unless an actor of type T holds the name, and returns the holder.
-// The factory runs for the caller that got the name alone.
+// The factory runs for the caller that got the name alone, and that caller gets true.
 // It does not compile for an actor whose Init or OnActorNameConflict has another signature than Actor's.
-func SpawnNamed[T HasActor, P CallbackWitness[T]](lv livectx.Ctx, factory func() (*T, error), name string) (actorsys.PID, error) {
+func SpawnNamed[T HasActor, P CallbackWitness[T]](lv livectx.Ctx, factory func() (*T, error), name string) (holder actorsys.PID, started bool, err error) {
 	sys, ok := livectx.System(lv).(spawner)
 	if !ok {
-		return actorsys.PID{}, errors.New("actor: spawn: the context has no actor system")
+		return actorsys.PID{}, false, errors.New("actor: spawn: the context has no actor system")
 	}
 	spec, err := NewSpec[livectx.Ctx](factory)
 	if err != nil {
-		return actorsys.PID{}, err
+		return actorsys.PID{}, false, err
 	}
 	return sys.SpawnNamed(lv.Context, spec, name) //nolint:wrapcheck // the actor system names the spawn
 }
@@ -50,6 +50,6 @@ func Whereis[T HasActor](lv livectx.Ctx, name string) (actorsys.PID, bool, error
 // spawner is what Spawn, SpawnNamed and Whereis need from an actor system.
 type spawner interface {
 	Spawn(spec Spec) (actorsys.PID, error)
-	SpawnNamed(ctx context.Context, spec Spec, name string) (actorsys.PID, error)
+	SpawnNamed(ctx context.Context, spec Spec, name string) (holder actorsys.PID, started bool, err error)
 	Whereis(ctx context.Context, spec, name string) (actorsys.PID, bool, error)
 }

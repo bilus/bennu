@@ -80,7 +80,7 @@ func (k *keeper) Alive(livectx.Ctx) (bool, error) { return true, nil }
 
 func TestActorSystem_SpawnNamed_conflictEndsActor(t *testing.T) {
 	sys, names := systemWithDisputes(t)
-	pid, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "meter/1")
+	pid, _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "meter/1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestActorSystem_SpawnNamed_conflictEndsActor(t *testing.T) {
 func TestActorSystem_SpawnNamed_conflictReachesOwnHandler(t *testing.T) {
 	sys, names := systemWithDisputes(t)
 	lost := make(chan bus.NameConflict, 1)
-	pid, err := sys.SpawnNamed(t.Context(), keeperSpec(t, lost), "keeper/1")
+	pid, _, err := sys.SpawnNamed(t.Context(), keeperSpec(t, lost), "keeper/1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestActorSystem_SpawnNamed_conflictReachesOwnHandler(t *testing.T) {
 
 func TestActorSystem_conflictForEndedActor(t *testing.T) {
 	sys, names := systemWithDisputes(t)
-	pid, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "meter/1")
+	pid, _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "meter/1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestActorSystem_conflictForEndedActor(t *testing.T) {
 	}
 	assertFree(t, sys, "meter/1")
 	names.take(pid)
-	if _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "meter/1"); err != nil {
+	if _, _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "meter/1"); err != nil {
 		t.Fatalf("SpawnNamed after a conflict for an ended actor = %v", err)
 	}
 }

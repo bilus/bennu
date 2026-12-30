@@ -83,26 +83,27 @@ func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 }
 
 // SpawnNamed starts an actor by the spec under the name, unless an actor of the spec holds the name.
-// It returns the holder's PID then, without a start, and before the holder's own start has ended.
+// It returns the holder's PID and false then, without a start, and before the holder's own start has ended.
 // The name is free again when the actor has ended, or when its start failed.
 // Each spec has its own names, so actors of two specs can hold one name at once.
-func (s *ActorSystem) SpawnNamed(ctx context.Context, spec actor.Spec, name string) (actorsys.PID, error) {
+func (s *ActorSystem) SpawnNamed(ctx context.Context, spec actor.Spec, name string) (holder actorsys.PID, started bool, err error) {
 	if name == "" {
-		return actorsys.PID{}, fmt.Errorf("native: spawn %s as %q: %w", spec.Name(), name, errNoName)
+		return actorsys.PID{}, false, fmt.Errorf("native: spawn %s as %q: %w", spec.Name(), name, errNoName)
 	}
 	// NOTE: The process exists before Register, so a call to the new holder waits for its start.
 	p := s.admit(spec, name)
-	holder, err := s.names.Register(ctx, registryKey(spec.Name(), name), p.self)
+	holder, err = s.names.Register(ctx, registryKey(spec.Name(), name), p.self)
 	if err != nil || holder != p.self {
 		s.dismiss(p)
 	}
 	if err != nil {
-		return actorsys.PID{}, fmt.Errorf("native: spawn %s as %q: %w", spec.Name(), name, err)
+		return actorsys.PID{}, false, fmt.Errorf("native: spawn %s as %q: %w", spec.Name(), name, err)
 	}
 	if holder != p.self {
-		return holder, nil
+		return holder, false, nil
 	}
-	return s.start(p)
+	holder, err = s.start(p)
+	return holder, err == nil, err
 }
 
 // Whereis returns the actor of the named spec that holds the name, and false for a name that none holds.

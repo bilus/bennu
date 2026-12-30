@@ -59,11 +59,11 @@ func mount(params bennu.Params) (*counterView, error) {
 // Init finds the counter's actor by its name and starts it for the first view of the id.
 // It subscribes before it reads the count, so no change between the two is lost.
 func (v *counterView) Init(lv bennu.Ctx) error {
-	pid, err := bennu.SpawnNamed(lv, func() (*Counter, error) { return &Counter{id: v.id}, nil }, "counter/"+v.id)
+	counter, _, err := bennu.SpawnNamed(lv, func() (*Counter, error) { return &Counter{id: v.id}, nil }, v.id)
 	if err != nil {
 		return fmt.Errorf("counter %s: %w", v.id, err)
 	}
-	v.counter = CounterRef{PID: pid}
+	v.counter = counter
 	if err := (CounterEventsTopic{Name: v.id}).Subscribe(lv, v); err != nil {
 		return err
 	}

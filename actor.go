@@ -27,6 +27,9 @@ var ErrNoProcess = actorsys.ErrNoProcess
 // Topic marks the interface that embeds it as a topic.
 type Topic = actor.Topic
 
+// refShape is the form of every generated Ref type: a struct with the actor's PID alone.
+type refShape interface{ ~struct{ PID PID } }
+
 // Spawn starts an actor with factory's result as its state and returns after its Init.
 //
 // It returns the error of the factory or of Init. An Init that calls the
@@ -35,21 +38,32 @@ func Spawn[T actor.HasActor, P actor.CallbackWitness[T]](lv Ctx, factory func() 
 	return actor.Spawn[T, P](lv, factory) //nolint:wrapcheck // the actor system names the spawn
 }
 
-// SpawnNamed starts an actor under the name and returns its PID after its Init.
+// SpawnNamed starts an actor under the name and returns its Ref after its Init.
 //
-// When an actor of type T holds the name, SpawnNamed returns that actor and
-// the factory does not run. The name is free again once the actor has ended.
-// Each actor type has its own names.
+// When an actor of the same type holds the name, SpawnNamed returns that
+// actor's Ref with started false, and the factory does not run. The name is
+// free again once the actor has ended. Each actor type has its own names.
 //
 // An actor that loses its name to another process gets OnActorNameConflict,
 // which ends it unless the actor has its own method of that name.
-func SpawnNamed[T actor.HasActor, P actor.CallbackWitness[T]](lv Ctx, factory func() (*T, error), name string) (PID, error) {
-	return actor.SpawnNamed[T, P](lv, factory, name) //nolint:wrapcheck // the actor system names the spawn
+func SpawnNamed[P interface {
+	actor.CallbackWitness[T]
+	Ref() R
+}, R refShape, T actor.HasActor](lv Ctx, factory func() (P, error), name string) (ref R, started bool, err error) {
+	pid, started, err := actor.SpawnNamed[T, P](lv, func() (*T, error) {
+		a, err := factory()
+		return (*T)(a), err
+	}, name)
+	return R{PID: pid}, started, err //nolint:wrapcheck // the actor system names the spawn
 }
 
-// Whereis returns the actor of type T that holds the name, and false for a name that no T holds.
-func Whereis[T actor.HasActor](lv Ctx, name string) (PID, bool, error) {
-	return actor.Whereis[T](lv, name) //nolint:wrapcheck // the actor system names the lookup
+// Whereis returns the Ref of the actor that holds the name, and false for a name that no actor of R's type holds.
+func Whereis[R interface {
+	refShape
+	RefersTo(*T)
+}, T actor.HasActor](lv Ctx, name string) (R, bool, error) {
+	pid, held, err := actor.Whereis[T](lv, name)
+	return R{PID: pid}, held, err //nolint:wrapcheck // the actor system names the lookup
 }
 
 // Kill ends the actor after the handler that runs at that moment; its queued messages do not run.

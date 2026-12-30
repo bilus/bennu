@@ -51,15 +51,15 @@ func assertFree(t *testing.T, sys *native.ActorSystem, name string) {
 func TestActorSystem_SpawnNamed_oneActorPerName(t *testing.T) {
 	sys := native.NewActorSystem()
 	w := new(workshop)
-	first, err := sys.SpawnNamed(t.Context(), w.spec(t), "meter/1")
-	if err != nil {
-		t.Fatal(err)
+	first, started, err := sys.SpawnNamed(t.Context(), w.spec(t), "meter/1")
+	if err != nil || !started {
+		t.Fatalf("the first SpawnNamed = %v, %v, %v; want a started actor", first, started, err)
 	}
-	again, err := sys.SpawnNamed(t.Context(), w.spec(t), "meter/1")
-	if err != nil || again != first {
-		t.Fatalf("the second SpawnNamed = %v, %v; want the first actor %v", again, err, first)
+	again, started, err := sys.SpawnNamed(t.Context(), w.spec(t), "meter/1")
+	if err != nil || again != first || started {
+		t.Fatalf("the second SpawnNamed = %v, %v, %v; want the first actor %v and no start", again, started, err, first)
 	}
-	other, err := sys.SpawnNamed(t.Context(), w.spec(t), "meter/2")
+	other, _, err := sys.SpawnNamed(t.Context(), w.spec(t), "meter/2")
 	if err != nil || other == first {
 		t.Fatalf("SpawnNamed of another name = %v, %v; want another actor than %v", other, err, first)
 	}
@@ -79,17 +79,24 @@ func TestActorSystem_SpawnNamed_oneActorAmongConcurrentCallers(t *testing.T) {
 	w := new(workshop)
 	spec := w.spec(t)
 	holders := make([]actorsys.PID, 50)
+	var starts atomic.Int64
 	var wg sync.WaitGroup
 	for i := range holders {
 		wg.Go(func() {
-			pid, err := sys.SpawnNamed(t.Context(), spec, "meter/1")
+			pid, started, err := sys.SpawnNamed(t.Context(), spec, "meter/1")
 			if err != nil {
 				t.Error(err)
+			}
+			if started {
+				starts.Add(1)
 			}
 			holders[i] = pid
 		})
 	}
 	wg.Wait()
+	if got := starts.Load(); got != 1 {
+		t.Fatalf("%d callers got started; want the one whose factory ran", got)
+	}
 	for i, got := range holders {
 		if got != holders[0] || got.IsZero() {
 			t.Fatalf("caller %d got %v, and caller 0 got %v; want one actor for all", i, got, holders[0])
@@ -109,11 +116,11 @@ func TestActorSystem_SpawnNamed_oneActorAmongConcurrentCallers(t *testing.T) {
 func TestActorSystem_SpawnNamed_freesNameAfterFailedStart(t *testing.T) {
 	sys := native.NewActorSystem()
 	broken := &workshop{built: atomic.Int64{}, fail: errNoOre}
-	if _, err := sys.SpawnNamed(t.Context(), broken.spec(t), "meter/1"); !errors.Is(err, errNoOre) {
+	if _, _, err := sys.SpawnNamed(t.Context(), broken.spec(t), "meter/1"); !errors.Is(err, errNoOre) {
 		t.Fatalf("SpawnNamed = %v; want the factory's error", err)
 	}
 	assertFree(t, sys, "meter/1")
-	if _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "meter/1"); err != nil {
+	if _, _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "meter/1"); err != nil {
 		t.Fatalf("SpawnNamed after the failed start = %v", err)
 	}
 }
@@ -132,7 +139,7 @@ func TestActorSystem_SpawnNamed_freesNameWhenActorEnds(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			sys := native.NewActorSystem()
 			w := new(workshop)
-			first, err := sys.SpawnNamed(t.Context(), w.spec(t), "meter/1")
+			first, _, err := sys.SpawnNamed(t.Context(), w.spec(t), "meter/1")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -140,7 +147,7 @@ func TestActorSystem_SpawnNamed_freesNameWhenActorEnds(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertFree(t, sys, "meter/1")
-			second, err := sys.SpawnNamed(t.Context(), w.spec(t), "meter/1")
+			second, _, err := sys.SpawnNamed(t.Context(), w.spec(t), "meter/1")
 			if err != nil || second == first {
 				t.Fatalf("SpawnNamed after the end = %v, %v; want a new actor, not %v", second, err, first)
 			}
@@ -150,7 +157,7 @@ func TestActorSystem_SpawnNamed_freesNameWhenActorEnds(t *testing.T) {
 
 func TestActorSystem_SpawnNamed_emptyName(t *testing.T) {
 	w := new(workshop)
-	_, err := native.NewActorSystem().SpawnNamed(t.Context(), w.spec(t), "")
+	_, _, err := native.NewActorSystem().SpawnNamed(t.Context(), w.spec(t), "")
 	const want = "native: spawn github.com/bilus/bennu/internal/native_test.meter as \"\": the name is empty"
 	if err == nil || err.Error() != want {
 		t.Fatalf("SpawnNamed = %v\nwant %s", err, want)
@@ -181,7 +188,7 @@ func TestActorSystem_SpawnNamed_errorOfRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := new(workshop)
-	_, err = sys.SpawnNamed(t.Context(), w.spec(t), "meter/1")
+	_, _, err = sys.SpawnNamed(t.Context(), w.spec(t), "meter/1")
 	const start = "native: spawn github.com/bilus/bennu/internal/native_test.meter as \"meter/1\": "
 	if !errors.Is(err, errRefused) || !strings.HasPrefix(err.Error(), start) {
 		t.Fatalf("SpawnNamed = %v\nwant the registry's error after %s", err, start)
@@ -198,11 +205,11 @@ func TestActorSystem_SpawnNamed_errorOfRegistry(t *testing.T) {
 
 func TestActorSystem_SpawnNamed_sameNameForTwoSpecs(t *testing.T) {
 	sys := native.NewActorSystem()
-	measured, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "1")
+	measured, _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	kept, err := sys.SpawnNamed(t.Context(), keeperSpec(t, nil), "1")
+	kept, _, err := sys.SpawnNamed(t.Context(), keeperSpec(t, nil), "1")
 	if err != nil || kept == measured {
 		t.Fatalf("SpawnNamed of a keeper = %v, %v; want another actor than the meter %v", kept, err, measured)
 	}
@@ -218,7 +225,7 @@ func TestActorSystem_SpawnNamed_sameNameForTwoSpecs(t *testing.T) {
 
 func TestActorSystem_Whereis_nameOfOtherSpec(t *testing.T) {
 	sys := native.NewActorSystem()
-	if _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "1"); err != nil {
+	if _, _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "1"); err != nil {
 		t.Fatal(err)
 	}
 	if holder, held, err := sys.Whereis(t.Context(), actor.SpecName[keeper](), "1"); !holder.IsZero() || held || err != nil {
@@ -246,7 +253,7 @@ func TestActorSystem_SpawnNamed_callWaitsForStartOfHolder(t *testing.T) {
 	}
 	started := make(chan actorsys.PID, 1)
 	go func() {
-		pid, err := sys.SpawnNamed(t.Context(), spec, "meter/1")
+		pid, _, err := sys.SpawnNamed(t.Context(), spec, "meter/1")
 		if err != nil {
 			t.Error(err)
 		}
@@ -254,7 +261,7 @@ func TestActorSystem_SpawnNamed_callWaitsForStartOfHolder(t *testing.T) {
 	}()
 	<-entered
 	// The second caller gets the holder while the holder's factory still runs.
-	holder, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "meter/1")
+	holder, _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "meter/1")
 	if err != nil {
 		t.Fatal(err)
 	}
