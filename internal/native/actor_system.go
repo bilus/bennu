@@ -232,7 +232,7 @@ func (in incoming) Call(ctx context.Context, to actorsys.PID, m bus.Message) (an
 // It returns before the cast, so a registry never waits for a full mailbox.
 func (s *ActorSystem) conflict(lost bus.NameConflict) {
 	safe.Go(func() error {
-		err := s.Cast(context.Background(), lost.Loser, actorsys.Message{Name: actor.ConflictHandlerName, Args: []any{lost}})
+		err := s.Cast(context.Background(), lost.Loser, actor.NameConflictMessage(lost))
 		if err != nil && !errors.Is(err, actorsys.ErrNoProcess) {
 			log.Printf("native: %v keeps the name %q that %v took: %v", lost.Loser, lost.Name, lost.Winner, err)
 		}

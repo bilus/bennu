@@ -26,9 +26,10 @@ type ConflictHandler[T any] interface {
 	ActorNameConflict(lv livectx.Ctx, conflict bus.NameConflict)
 }
 
-// ConflictHandlerName is the handler that an actor system casts to an actor that lost its name.
-// NOTE: It repeats the name of Actor.ActorNameConflict.
-const ConflictHandlerName = "ActorNameConflict"
+// NameConflictMessage returns the message that tells an actor it lost its name.
+func NameConflictMessage(lost bus.NameConflict) actorsys.Message {
+	return actorsys.Message{Name: conflictHandlerName, Args: []any{lost}}
+}
 
 // Bind tells the state's embedded Actor its process; a state without an Actor stays as it is.
 func Bind(state any, self actorsys.PID) {
@@ -52,3 +53,6 @@ func (a *Actor) bind(self actorsys.PID) { a.self = self }
 
 // NOTE: hasActor is unexported, so HasActor holds for no type outside this package without an embedded Actor.
 func (Actor) hasActor() {}
+
+// NOTE: conflictHandlerName repeats the name of Actor.ActorNameConflict.
+const conflictHandlerName = "ActorNameConflict"
