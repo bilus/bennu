@@ -14,9 +14,9 @@ type Registry interface {
 	Join(node string, lost func(NameConflict)) (leave func(), err error)
 	// Register names a pid, unless a process is already registered under it. If so, it returns its PID.
 	Register(ctx context.Context, name string, pid PID) (holder PID, err error)
-	// Whereis returns the holder of the name, and false for a free name.
+	// Whereis returns the process registered under the name, and false for a free name.
 	Whereis(ctx context.Context, name string) (holder PID, held bool, err error)
-	// Unregister frees the name if pid holds it.
+	// Unregister frees the name if pid is registered under it.
 	Unregister(name string, pid PID) error
 }
 

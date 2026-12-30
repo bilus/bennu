@@ -23,7 +23,7 @@ func Spawn[T HasActor, P CallbackWitness[T]](lv livectx.Ctx, factory func() (*T,
 	return sys.Spawn(spec) //nolint:wrapcheck // the actor system names the spawn
 }
 
-// SpawnNamed starts an actor under the name, unless an actor of type T holds the name, and returns the holder.
+// SpawnNamed starts an actor under the name, unless an actor of type T is registered under it, and returns that actor.
 // The factory runs for the caller that got the name alone, and that caller gets true.
 // It does not compile for an actor whose Init or OnActorNameConflict has another signature than Actor's.
 func SpawnNamed[T HasActor, P CallbackWitness[T]](lv livectx.Ctx, factory func() (*T, error), name string) (holder actorsys.PID, started bool, err error) {
@@ -38,7 +38,8 @@ func SpawnNamed[T HasActor, P CallbackWitness[T]](lv livectx.Ctx, factory func()
 	return sys.SpawnNamed(lv.Context, spec, name) //nolint:wrapcheck // the actor system names the spawn
 }
 
-// Whereis returns the actor of type T that holds the name, and false for a name that no T holds.
+// Whereis returns the actor of type T that is registered under the name.
+// It returns false for a free name, and false if the actor exists but is not T.
 func Whereis[T HasActor](lv livectx.Ctx, name string) (actorsys.PID, bool, error) {
 	sys, ok := livectx.System(lv).(spawner)
 	if !ok {

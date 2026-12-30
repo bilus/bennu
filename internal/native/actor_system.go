@@ -35,7 +35,7 @@ type ActorSystem struct {
 	// feeds holds, per topic with subscribers, the function that ends the bus's delivery to this system.
 	// NOTE: Subscribe and unregister keep its keys equal to those of topics.
 	feeds map[actorsys.TopicAddress]func()
-	// names holds the name of each actor that SpawnNamed started.
+	// names registers each actor that SpawnNamed started under its name.
 	names bus.Registry
 }
 
@@ -82,10 +82,10 @@ func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 	return s.start(s.admit(spec, ""))
 }
 
-// SpawnNamed starts an actor by the spec under the name, unless an actor of the spec holds the name.
-// It returns the holder's PID and false then, without a start, and before the holder's own start has ended.
+// SpawnNamed starts an actor by the spec under the name, unless an actor of the spec is registered under it.
+// It returns that actor's PID and false then, without a start, and before that actor's own start has ended.
 // The name is free again when the actor has ended, or when its start failed.
-// Each spec has its own names, so actors of two specs can hold one name at once.
+// Each spec has its own names, so actors of two specs can be registered under one name at once.
 func (s *ActorSystem) SpawnNamed(ctx context.Context, spec actor.Spec, name string) (holder actorsys.PID, started bool, err error) {
 	if name == "" {
 		return actorsys.PID{}, false, fmt.Errorf("native: spawn %s as %q: %w", spec.Name(), name, errNoName)
@@ -106,7 +106,8 @@ func (s *ActorSystem) SpawnNamed(ctx context.Context, spec actor.Spec, name stri
 	return holder, err == nil, err
 }
 
-// Whereis returns the actor of the named spec that holds the name, and false for a name that none holds.
+// Whereis returns the actor of the named spec that is registered under the name.
+// It returns false for a free name, and false if the actor exists but is of another spec.
 func (s *ActorSystem) Whereis(ctx context.Context, spec, name string) (actorsys.PID, bool, error) {
 	holder, held, err := s.names.Whereis(ctx, registryKey(spec, name))
 	if err != nil {

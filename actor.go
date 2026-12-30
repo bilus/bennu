@@ -40,9 +40,10 @@ func Spawn[T actor.HasActor, P actor.CallbackWitness[T]](lv Ctx, factory func() 
 
 // SpawnNamed starts an actor under the name and returns its Ref after its Init.
 //
-// When an actor of the same type holds the name, SpawnNamed returns that
-// actor's Ref with started false, and the factory does not run. The name is
-// free again once the actor has ended. Each actor type has its own names.
+// When an actor of the same type is registered under the name, SpawnNamed
+// returns that actor's Ref with started false, and the factory does not run.
+// The name is free again once the actor has ended. Each actor type has its
+// own names.
 //
 // An actor that loses its name to another process gets OnActorNameConflict,
 // which ends it unless the actor has its own method of that name.
@@ -57,7 +58,8 @@ func SpawnNamed[P interface {
 	return R{PID: pid}, started, err //nolint:wrapcheck // the actor system names the spawn
 }
 
-// Whereis returns the Ref of the actor that holds the name, and false for a name that no actor of R's type holds.
+// Whereis returns the Ref of the actor that is registered under the name.
+// It returns false for a free name, and false if the actor exists but is not of R's type.
 func Whereis[R interface {
 	refShape
 	RefersTo(*T)
