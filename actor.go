@@ -31,6 +31,19 @@ func Spawn[T actor.HasActor](lv Ctx, factory func() (*T, error)) (PID, error) {
 	return actor.Spawn(lv, factory) //nolint:wrapcheck // the actor system names the spawn
 }
 
+// SpawnNamed starts an actor under the name and returns its PID after its Init.
+//
+// When a process holds the name, SpawnNamed returns that process and the
+// factory does not run. The name is free again once the actor has ended.
+func SpawnNamed[T actor.HasActor](lv Ctx, factory func() (*T, error), name string) (PID, error) {
+	return actor.SpawnNamed(lv, factory, name) //nolint:wrapcheck // the actor system names the spawn
+}
+
+// Whereis returns the process that holds the name, and false for a free name.
+func Whereis(lv Ctx, name string) (PID, bool, error) {
+	return actor.Whereis(lv, name) //nolint:wrapcheck // the actor system names the lookup
+}
+
 // Kill ends the actor after the handler that runs at that moment; its queued messages do not run.
 //
 // A caller that waits for the actor gets ErrNoProcess. Kill returns

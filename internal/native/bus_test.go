@@ -14,7 +14,7 @@ import (
 // systemOn returns an actor system on the bus and fails the test on an error.
 func systemOn(t testing.TB, on bus.Bus) *native.ActorSystem {
 	t.Helper()
-	s, err := native.NewActorSystemWith(on)
+	s, err := native.NewActorSystemWith(on, bus.LocalRegistry())
 	if err != nil {
 		t.Fatal(err)
 	}

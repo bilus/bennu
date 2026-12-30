@@ -34,31 +34,35 @@ type ActorSystem struct {
 	// feeds holds, per topic with subscribers, the function that ends the bus's delivery to this system.
 	// NOTE: Subscribe and unregister keep its keys equal to those of topics.
 	feeds map[actorsys.TopicAddress]func()
+	// names holds the name of each actor that SpawnNamed started.
+	names bus.Registry
 }
 
 // NewActorSystem returns an actor system without processes.
 func NewActorSystem() *ActorSystem {
-	s, err := NewActorSystemWith(bus.Local())
+	s, err := NewActorSystemWith(bus.Local(), bus.LocalRegistry())
 	if err != nil {
 		panic(err) // the local bus serves every node
 	}
 	return s
 }
 
-// NewActorSystemWith returns an actor system that reaches the topics and processes of other nodes on the bus.
+// NewActorSystemWith returns an actor system that reaches the topics and processes of other nodes on the bus,
+// and keeps the names of its actors in the registry.
 //
 // It returns the error of a bus that refuses to serve the system's node.
-func NewActorSystemWith(on bus.Bus) (*ActorSystem, error) {
-	return newActorSystem(rand.Text()[:nodeLength], on)
+func NewActorSystemWith(on bus.Bus, names bus.Registry) (*ActorSystem, error) {
+	return newActorSystem(rand.Text()[:nodeLength], on, names)
 }
 
-func newActorSystem(node string, on bus.Bus) (*ActorSystem, error) {
+func newActorSystem(node string, on bus.Bus, names bus.Registry) (*ActorSystem, error) {
 	s := &ActorSystem{
 		node:      node,
 		processes: map[actorsys.PID]actorsys.Process{},
 		topics:    map[actorsys.TopicAddress]map[actorsys.PID]struct{}{},
 		bus:       on,
 		feeds:     map[actorsys.TopicAddress]func(){},
+		names:     names,
 	}
 	// The system serves its node until the program ends.
 	if _, err := on.Serve(node, incoming{system: s}); err != nil {
@@ -70,27 +74,35 @@ func newActorSystem(node string, on bus.Bus) (*ActorSystem, error) {
 // Spawn starts an actor by the spec and returns its PID after the factory and Init.
 // A failed start returns its error and leaves no process and no subscription.
 func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
-	s.mu.Lock()
-	self := s.nextPID()
-	p := &actorProcess{
-		spec:   spec,
-		self:   self,
-		ready:  make(chan struct{}),
-		ended:  make(chan struct{}),
-		killed: make(chan struct{}),
-		inbox:  make(chan actorsys.Message, inboxSize),
+	return s.start(s.admit(spec, ""))
+}
+
+// SpawnNamed starts an actor by the spec under the name, unless a process holds the name.
+// It returns the holder's PID then, without a start, and before the holder's own start has ended.
+// The name is free again when the actor has ended, or when its start failed.
+func (s *ActorSystem) SpawnNamed(ctx context.Context, spec actor.Spec, name string) (actorsys.PID, error) {
+	// NOTE: The process exists before Register, so a call to the new holder waits for its start.
+	p := s.admit(spec, name)
+	holder, err := s.names.Register(ctx, name, p.self)
+	if err != nil || holder != p.self {
+		s.dismiss(p)
 	}
-	s.processes[self] = p
-	s.mu.Unlock()
-	safe.Go(func() error {
-		s.run(p)
-		return nil
-	})
-	<-p.ready
-	if p.err != nil {
-		return actorsys.PID{}, p.err
+	if err != nil {
+		return actorsys.PID{}, fmt.Errorf("native: spawn %s as %q: %w", spec.Name(), name, err)
 	}
-	return self, nil
+	if holder != p.self {
+		return holder, nil
+	}
+	return s.start(p)
+}
+
+// Whereis returns the process that holds the name, and false for a free name.
+func (s *ActorSystem) Whereis(ctx context.Context, name string) (actorsys.PID, bool, error) {
+	holder, held, err := s.names.Whereis(ctx, name)
+	if err != nil {
+		return actorsys.PID{}, false, fmt.Errorf("native: whereis %q: %w", name, err)
+	}
+	return holder, held, nil
 }
 
 // Call runs the named handler on the process to and returns its reply.
@@ -157,6 +169,7 @@ func (s *ActorSystem) Kill(to actorsys.PID) error {
 }
 
 var (
+	errNeverStarted   = errors.New("the actor never started, since another process holds its name")
 	errKillOtherNode  = errors.New("the kill of a process of another node is not supported")
 	errKillView       = errors.New("the kill of a view is not supported")
 	errNeedsCall      = errors.New("the handler returns a result, so its caller must use Call")
@@ -211,6 +224,46 @@ func (in incoming) Call(ctx context.Context, to actorsys.PID, m bus.Message) (an
 	return in.system.callHere(ctx, to, actorsys.Message{Name: m.Name, Args: m.Args})
 }
 
+// admit gives a new actor its PID and returns it before its start; name is empty for an actor without a name.
+func (s *ActorSystem) admit(spec actor.Spec, name string) *actorProcess {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := &actorProcess{
+		spec:   spec,
+		self:   s.nextPID(),
+		name:   name,
+		ready:  make(chan struct{}),
+		ended:  make(chan struct{}),
+		killed: make(chan struct{}),
+		inbox:  make(chan actorsys.Message, inboxSize),
+	}
+	s.processes[p.self] = p
+	return p
+}
+
+// start runs the admitted actor and returns its PID after the factory and Init.
+func (s *ActorSystem) start(p *actorProcess) (actorsys.PID, error) {
+	safe.Go(func() error {
+		s.run(p)
+		return nil
+	})
+	<-p.ready
+	if p.err != nil {
+		return actorsys.PID{}, p.err
+	}
+	return p.self, nil
+}
+
+// dismiss removes an admitted actor that never starts.
+func (s *ActorSystem) dismiss(p *actorProcess) {
+	s.mu.Lock()
+	delete(s.processes, p.self)
+	s.mu.Unlock()
+	p.err = errNeverStarted
+	close(p.ready)
+	close(p.ended)
+}
+
 // nextPID returns an unused PID of this node; the caller holds mu.
 func (s *ActorSystem) nextPID() actorsys.PID {
 	s.lastID++
@@ -221,6 +274,7 @@ func (s *ActorSystem) nextPID() actorsys.PID {
 type actorProcess struct {
 	spec  actor.Spec
 	self  actorsys.PID
+	name  string        // the registered name; empty for an actor without one
 	ready chan struct{} // closed when the factory and Init have ended
 	err   error         //exhaustruct:optional the failure of the start; set before ready closes
 	ended chan struct{} // closed when the actor's goroutine has ended
@@ -333,6 +387,11 @@ func (s *ActorSystem) run(p *actorProcess) {
 		s.mu.Lock()
 		s.unregister(p.self)
 		s.mu.Unlock()
+		if p.name != "" {
+			if err := s.names.Unregister(p.name, p.self); err != nil {
+				log.Printf("native: the name %q of %s stays taken: %v", p.name, p, err)
+			}
+		}
 		if !started {
 			p.err = fmt.Errorf("native: start actor %s: %w", p, cmp.Or(p.err, errGoroutineEnded))
 			close(p.ready)

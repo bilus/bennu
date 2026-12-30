@@ -8,6 +8,7 @@ import (
 
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/internal/actortest"
+	"github.com/bilus/bennu/pkg/bus"
 	"github.com/bilus/bennu/test"
 )
 
@@ -118,5 +119,56 @@ func TestKill_endsActor(t *testing.T) {
 	}, "ErrNoProcess from the killed tally")
 	if err := bennu.Kill(f.lv, ref.PID); !errors.Is(err, bennu.ErrNoProcess) {
 		t.Fatalf("Kill of the ended tally = %v; want ErrNoProcess", err)
+	}
+}
+
+func TestSpawnNamed_returnsHolderOfName(t *testing.T) {
+	f := startApp(t)
+	built := 0
+	hire := func() (*actortest.Tally, error) {
+		built++
+		return actortest.NewTally("a", f.gate), nil
+	}
+	first, err := bennu.SpawnNamed(f.lv, hire, "tally/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := bennu.SpawnNamed(f.lv, hire, "tally/a")
+	if err != nil || second != first || built != 1 {
+		t.Fatalf("the second SpawnNamed = %v, %v after %d runs of the factory; want %v after 1 run", second, err, built, first)
+	}
+	if _, err := (actortest.TallyRef{PID: first}).Add(f.lv, 2); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := (actortest.TallyRef{PID: second}).Total(f.lv); got != 2 || err != nil {
+		t.Fatalf("Total through the second PID = %v, %v; want 2", got, err)
+	}
+	if holder, held, err := bennu.Whereis(f.lv, "tally/a"); holder != first || !held || err != nil {
+		t.Fatalf("Whereis = %v, %v, %v; want %v", holder, held, err, first)
+	}
+	if holder, held, err := bennu.Whereis(f.lv, "tally/b"); !holder.IsZero() || held || err != nil {
+		t.Fatalf("Whereis of a free name = %v, %v, %v; want no holder", holder, held, err)
+	}
+}
+
+// taken is a registry in which another node's process holds every name.
+type taken struct{ bennu.Registry }
+
+func (taken) Register(context.Context, string, bennu.PID) (bennu.PID, error) {
+	return bennu.PID{Node: "far", ID: 7}, nil
+}
+
+func TestWithRegistry_keepsNamesOfSpawnNamed(t *testing.T) {
+	app, err := bennu.NewApp(bennu.WithRegistry(taken{Registry: bus.LocalRegistry()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built := 0
+	pid, err := bennu.SpawnNamed(app.Ctx(t.Context()), func() (*actortest.Tally, error) {
+		built++
+		return actortest.NewTally("a", nil), nil
+	}, "tally/a")
+	if want := (bennu.PID{Node: "far", ID: 7}); pid != want || err != nil || built != 0 {
+		t.Fatalf("SpawnNamed = %v, %v after %d runs of the factory; want the registry's holder %v and no run", pid, err, built, want)
 	}
 }

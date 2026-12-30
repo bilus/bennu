@@ -1,6 +1,7 @@
 package actor //nolint:revive // spec.go holds the package comment
 
 import (
+	"context"
 	"errors"
 
 	"github.com/bilus/bennu/internal/actorsys"
@@ -21,7 +22,32 @@ func Spawn[T HasActor](lv livectx.Ctx, factory func() (*T, error)) (actorsys.PID
 	return sys.Spawn(spec) //nolint:wrapcheck // the actor system names the spawn
 }
 
-// spawner is what Spawn needs from an actor system.
+// SpawnNamed starts an actor under the name, unless a process holds the name, and returns the holder.
+// The factory runs for the caller that got the name alone.
+func SpawnNamed[T HasActor](lv livectx.Ctx, factory func() (*T, error), name string) (actorsys.PID, error) {
+	sys, ok := livectx.System(lv).(spawner)
+	if !ok {
+		return actorsys.PID{}, errors.New("actor: spawn: the context has no actor system")
+	}
+	spec, err := NewSpec[livectx.Ctx](factory)
+	if err != nil {
+		return actorsys.PID{}, err
+	}
+	return sys.SpawnNamed(lv.Context, spec, name) //nolint:wrapcheck // the actor system names the spawn
+}
+
+// Whereis returns the process that holds the name, and false for a free name.
+func Whereis(lv livectx.Ctx, name string) (actorsys.PID, bool, error) {
+	sys, ok := livectx.System(lv).(spawner)
+	if !ok {
+		return actorsys.PID{}, false, errors.New("actor: whereis: the context has no actor system")
+	}
+	return sys.Whereis(lv.Context, name) //nolint:wrapcheck // the actor system names the lookup
+}
+
+// spawner is what Spawn, SpawnNamed and Whereis need from an actor system.
 type spawner interface {
 	Spawn(spec Spec) (actorsys.PID, error)
+	SpawnNamed(ctx context.Context, spec Spec, name string) (actorsys.PID, error)
+	Whereis(ctx context.Context, name string) (actorsys.PID, bool, error)
 }

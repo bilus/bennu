@@ -16,3 +16,11 @@ type Bus = bus.Bus
 func WithBus(b Bus) AppOption {
 	return func(o *appOptions) { o.bus = b }
 }
+
+// Registry gives each name of SpawnNamed to one process.
+type Registry = bus.Registry
+
+// WithRegistry makes the app keep its actors' names in r; without it, names hold inside this process.
+func WithRegistry(r Registry) AppOption {
+	return func(o *appOptions) { o.registry = r }
+}

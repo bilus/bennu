@@ -50,7 +50,7 @@ type App struct {
 //
 // It returns the error of a bus that refuses to serve the application.
 func NewApp(opts ...AppOption) (App, error) {
-	o := appOptions{assetsPath: "/assets", socketPath: "/live", bus: bus.Local()}
+	o := appOptions{assetsPath: "/assets", socketPath: "/live", bus: bus.Local(), registry: bus.LocalRegistry()}
 	for _, opt := range opts {
 		opt(&o)
 	}
@@ -60,7 +60,7 @@ func NewApp(opts ...AppOption) (App, error) {
 		// crypto/rand.Read is documented never to fail.
 		_, _ = rand.Read(o.secret)
 	}
-	e, err := engine.New(o.secret, sessionMaxAge, o.bus)
+	e, err := engine.New(o.secret, sessionMaxAge, o.bus, o.registry)
 	if err != nil {
 		return App{}, fmt.Errorf("bennu: %w", err)
 	}
@@ -79,8 +79,9 @@ func NewApp(opts ...AppOption) (App, error) {
 // appOptions collects settings before NewApp constructs the application.
 type appOptions struct {
 	devtools   *view
-	secret     []byte // nil without WithSessionSecret
-	bus        Bus    // bus.Local() without WithBus
+	secret     []byte   // nil without WithSessionSecret
+	bus        Bus      // bus.Local() without WithBus
+	registry   Registry // bus.LocalRegistry() without WithRegistry
 	assetsPath string
 	socketPath string
 }

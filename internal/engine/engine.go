@@ -32,8 +32,8 @@ type Engine struct {
 
 // New creates an empty view registry whose tokens secret signs and maxAge expires.
 // Its topics also reach the other processes on the bus.
-func New(secret []byte, maxAge time.Duration, on bus.Bus) (*Engine, error) {
-	actors, err := native.NewActorSystemWith(on)
+func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry) (*Engine, error) {
+	actors, err := native.NewActorSystemWith(on, names)
 	if err != nil {
 		return nil, fmt.Errorf("engine: %w", err)
 	}
