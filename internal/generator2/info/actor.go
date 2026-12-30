@@ -9,6 +9,7 @@ import (
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
 	"github.com/bilus/bennu/internal/generator2/internal/generr"
+	"github.com/bilus/bennu/internal/livectx"
 	xslices "github.com/bilus/bennu/pkg/slices"
 )
 
@@ -75,11 +76,12 @@ func (a Actor) Path() string {
 }
 
 // Handlers returns the actor's handlers in source order: its exported methods with a Ctx first.
-// It leaves out a method that replaces one of actor.Actor, since the runtime calls that one itself.
+// It leaves out a method that replaces a handler of actor.Actor, since the runtime calls that one itself.
 func (a Actor) Handlers() []ActorHandler {
 	return slices.DeleteFunc(handlersAmong(a.decl.Methods), func(h ActorHandler) bool {
-		_, replaces := reflect.TypeFor[actor.Actor]().MethodByName(h.Name())
-		return replaces
+		m, replaces := reflect.TypeFor[actor.Actor]().MethodByName(h.Name())
+		// The receiver comes first, so a handler of actor.Actor has its Ctx second.
+		return replaces && m.Type.NumIn() > 1 && m.Type.In(1) == reflect.TypeFor[livectx.Ctx]()
 	})
 }
 
