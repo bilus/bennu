@@ -37,6 +37,7 @@ func (ref_qd1 TallyRef) Reset(lv_qd2 bennu.Ctx) error {
 }
 
 // CastReset queues the handler Reset and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 TallyRef) CastReset(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Reset")
 }
@@ -48,6 +49,7 @@ func (ref_qd1 TallyRef) Pause(lv_qd2 bennu.Ctx) error {
 }
 
 // CastPause queues the handler Pause and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 TallyRef) CastPause(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Pause")
 }

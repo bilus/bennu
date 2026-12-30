@@ -59,7 +59,7 @@ func HandlerParams[C any](state reflect.Type, method string) ([]reflect.Type, bo
 func handlerNamed[C any](receiver reflect.Type, name string) (handler, error) {
 	method, ok := receiver.MethodByName(name)
 	if !ok || method.Type.NumIn() < 2 || method.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
-		return handler{}, fmt.Errorf("actor: a %v has no handler %s", receiver, name)
+		return handler{}, fmt.Errorf("actor: a %v has no handler %s: %w", receiver, name, bus.ErrBadCall)
 	}
 	h, err := handlerOf(method)
 	if err != nil {

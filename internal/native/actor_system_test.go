@@ -326,8 +326,8 @@ func TestActorSystem_Call_errorOnUnknownPIDHandlerOrArgument(t *testing.T) {
 		want   string
 	}{
 		{at(9), "Deposit", []any{1}, "native: call Deposit on <n.9>: no process"},
-		{a1, "Close", nil, "native: call Close on " + accounts + " <n.1>: actor spec " + accounts + " has no handler Close"},
-		{a1, "Deposit", []any{"one"}, "native: call Deposit on " + accounts + " <n.1>: actor spec " + accounts + ": handler Deposit takes a int as argument 1, not a string"},
+		{a1, "Close", nil, "native: call Close on " + accounts + " <n.1>: actor spec " + accounts + " has no handler Close: the call does not fit the process"},
+		{a1, "Deposit", []any{"one"}, "native: call Deposit on " + accounts + " <n.1>: actor spec " + accounts + ": handler Deposit takes a int as argument 1, not a string: the call does not fit the process"},
 	}
 	for _, c := range cases {
 		if _, err := sys.Call(t.Context(), c.to, actorsys.Message{Name: c.method, Args: c.args}); err == nil || err.Error() != c.want {
@@ -393,7 +393,7 @@ func TestActorSystem_Cast_errorOnHandlerWithResult(t *testing.T) {
 	}{
 		{a1, "Deposit", "native: cast Deposit to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"},
 		{a1, "Withdraw", "native: cast Withdraw to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"},
-		{a1, "Close", "native: cast Close to " + accounts + " <n.1>: actor spec " + accounts + " has no handler Close"},
+		{a1, "Close", "native: cast Close to " + accounts + " <n.1>: actor spec " + accounts + " has no handler Close: the call does not fit the process"},
 		{at(9), "Reset", "native: cast Reset to <n.9>: no process"},
 	}
 	for _, c := range cases {

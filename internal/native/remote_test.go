@@ -111,6 +111,31 @@ func TestActorSystem_Call_errorsOfAnotherSystemKeepIdentity(t *testing.T) {
 	}
 }
 
+func TestActorSystem_Call_errBadCallOnSameNode(t *testing.T) {
+	sys, _ := twoSystems(t)
+	near := spawned(t, sys, newTally)
+	for name, m := range map[string]actorsys.Message{
+		"unknown method":   {Name: "Sub", Args: nil},
+		"other argument":   {Name: "Add", Args: []any{"one"}},
+		"missing argument": {Name: "Add", Args: nil},
+	} {
+		if _, err := sys.Call(t.Context(), near, m); !errors.Is(err, bus.ErrBadCall) {
+			t.Errorf("%s: Call = %v; want ErrBadCall", name, err)
+		}
+	}
+}
+
+func TestActorSystem_Cast_errBadCallOnSameNodeAlone(t *testing.T) {
+	here, there := twoSystems(t)
+	unknown := actorsys.Message{Name: "Sub", Args: nil}
+	if err := here.Cast(t.Context(), spawned(t, here, newTally), unknown); !errors.Is(err, bus.ErrBadCall) {
+		t.Errorf("Cast on the same node = %v; want ErrBadCall", err)
+	}
+	if err := here.Cast(t.Context(), spawned(t, there, newTally), unknown); err != nil {
+		t.Errorf("Cast to another node = %v; want nil, since a cast does not wait for that node", err)
+	}
+}
+
 func TestActorSystem_Call_endsWithContextForAbsentNode(t *testing.T) {
 	here, _ := twoSystems(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)

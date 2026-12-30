@@ -1,6 +1,7 @@
 package actortest_test
 
 import (
+	"errors"
 	"os/exec"
 	"strings"
 	"testing"
@@ -30,7 +31,7 @@ func TestAuditor_OnActorNameConflict_isNoHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = livegen.Cast(f.lv, auditor.PID, "OnActorNameConflict", bennu.ActorNameConflict{Name: "t1", Loser: auditor.PID, Winner: auditor.PID})
-	if err == nil || !strings.HasSuffix(err.Error(), "has no handler OnActorNameConflict") {
+	if !errors.Is(err, bennu.ErrBadCall) || !strings.Contains(err.Error(), "has no handler OnActorNameConflict") {
 		t.Fatalf("a cast of OnActorNameConflict = %v; want the error of a missing handler", err)
 	}
 	if _, err := auditor.Seen(f.lv); err != nil {

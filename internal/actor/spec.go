@@ -92,7 +92,7 @@ func NewSpec[C any, T HasActor](factory func() (*T, error)) (Spec, error) {
 			}
 			h, ok := handlers[m.Name]
 			if !ok {
-				return nil, fmt.Errorf("actor spec %s: no handler %s", name, m.Name)
+				return nil, fmt.Errorf("actor spec %s: no handler %s: %w", name, m.Name, bus.ErrBadCall)
 			}
 			in, err := h.values(m.Args)
 			if err != nil {
@@ -133,10 +133,10 @@ type handler struct {
 
 var errorType = reflect.TypeFor[error]()
 
-// values checks args against the handler's parameters.
+// values checks args against the handler's parameters and returns ErrBadCall for a mismatch.
 func (h handler) values(args []any) ([]reflect.Value, error) {
 	if len(args) != len(h.params) {
-		return nil, fmt.Errorf("takes %d arguments, not %d", len(h.params), len(args))
+		return nil, fmt.Errorf("takes %d arguments, not %d: %w", len(h.params), len(args), bus.ErrBadCall)
 	}
 	in := make([]reflect.Value, 0, len(args))
 	for n, arg := range args {
@@ -145,7 +145,7 @@ func (h handler) values(args []any) ([]reflect.Value, error) {
 		case !v.IsValid() && isNilable(h.params[n]):
 			v = reflect.Zero(h.params[n]) // an untyped nil
 		case !v.IsValid() || !v.Type().AssignableTo(h.params[n]):
-			return nil, fmt.Errorf("takes a %v as argument %d, not a %T", h.params[n], n+1, arg)
+			return nil, fmt.Errorf("takes a %v as argument %d, not a %T: %w", h.params[n], n+1, arg, bus.ErrBadCall)
 		}
 		in = append(in, v)
 	}

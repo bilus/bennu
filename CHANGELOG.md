@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `<Struct>Ref{PID: pid}.Method(lv, args)` calls the actor that runs as that process and waits for the method.
 - `<Struct>Ref{PID: pid}.CastMethod(lv, args)` queues a method without a result and returns before it runs.
 - A call or cast to a PID without a process returns `bennu.ErrNoProcess`.
+- A call whose method or arguments the process does not take returns `bennu.ErrBadCall`, on every node.
 - `test.AssertEventually(t, cond, msg...)` fails a test unless the condition turns true within 2 seconds.
 - A cast or call through a Ref with a view's PID runs the method on the view's state and redraws the view.
 - A call to a view returns the method's result; the method's error goes to the caller and the view goes on.
@@ -48,7 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A `bennu.PID` names its node, so it stays valid in a message to another process.
 - With `bennu.WithBus`, a Ref calls or casts to an actor or view that runs in another process.
 - Arguments and the result of a call to another process must have a JSON form.
-- An error from another process keeps its text; `errors.Is` matches `bennu.ErrNoProcess` and the context's errors alone.
+- An error from another process keeps its text; `errors.Is` matches `bennu.ErrNoProcess`, `bennu.ErrBadCall` and the context's errors alone.
 - A call to a process whose program has stopped returns `context.DeadlineExceeded` after the call's wait.
 - A cast to another process returns nil once the bus took the message.
 - `test.NewTransport()` and its `Peer()` connect several apps inside one test.

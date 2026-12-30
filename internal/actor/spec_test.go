@@ -142,11 +142,11 @@ func TestSpec_New_dispatchErrorOnSignatureMismatch(t *testing.T) {
 		args   []any
 		want   string
 	}{
-		{"Missing", nil, "actor spec " + pkg + "shelf: no handler Missing"},
-		{"String", nil, "actor spec " + pkg + "shelf: no handler String"},
-		{"Store", nil, "actor spec " + pkg + "shelf: handler Store takes 1 arguments, not 0"},
-		{"Store", []any{7}, "actor spec " + pkg + "shelf: handler Store takes a string as argument 1, not a int"},
-		{"Count", []any{1, nil}, "actor spec " + pkg + "shelf: handler Count takes a string as argument 2, not a <nil>"},
+		{"Missing", nil, "actor spec " + pkg + "shelf: no handler Missing: the call does not fit the process"},
+		{"String", nil, "actor spec " + pkg + "shelf: no handler String: the call does not fit the process"},
+		{"Store", nil, "actor spec " + pkg + "shelf: handler Store takes 1 arguments, not 0: the call does not fit the process"},
+		{"Store", []any{7}, "actor spec " + pkg + "shelf: handler Store takes a string as argument 1, not a int: the call does not fit the process"},
+		{"Count", []any{1, nil}, "actor spec " + pkg + "shelf: handler Count takes a string as argument 2, not a <nil>: the call does not fit the process"},
 	}
 	for _, c := range cases {
 		if _, err := a(ctx{}, actorsys.Message{Name: c.method, Args: c.args}); err == nil || err.Error() != c.want {
@@ -245,7 +245,7 @@ func TestSpec_New_dispatchAcceptsInterfaceArguments(t *testing.T) {
 			t.Errorf("Tag(%v) = %v, %v; want %s", args, got, err, want)
 		}
 	}
-	const want = "actor spec " + pkg + "tagged: handler Tag takes a fmt.Stringer as argument 1, not a int"
+	const want = "actor spec " + pkg + "tagged: handler Tag takes a fmt.Stringer as argument 1, not a int: the call does not fit the process"
 	if _, err := a(ctx{}, actorsys.Message{Name: "Tag", Args: []any{7, nil}}); err == nil || err.Error() != want {
 		t.Errorf("Tag(7, nil) = %v; want %s", err, want)
 	}

@@ -46,6 +46,7 @@ func (ref_qd1 tallyPageRef) Add(lv_qd2 bennu.Ctx) error {
 }
 
 // CastAdd queues the handler Add and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 tallyPageRef) CastAdd(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Add")
 }
@@ -57,6 +58,7 @@ func (ref_qd1 tallyPageRef) Ping(lv_qd2 bennu.Ctx) error {
 }
 
 // CastPing queues the handler Ping and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 tallyPageRef) CastPing(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Ping")
 }
@@ -68,6 +70,7 @@ func (ref_qd1 tallyPageRef) Pinged(lv_qd2 bennu.Ctx) error {
 }
 
 // CastPinged queues the handler Pinged and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 tallyPageRef) CastPinged(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Pinged")
 }
@@ -79,6 +82,7 @@ func (ref_qd1 tallyPageRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
 }
 
 // CastAdded queues the handler Added and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 tallyPageRef) CastAdded(lv_qd2 bennu.Ctx, total_qd3 int) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Added", total_qd3)
 }

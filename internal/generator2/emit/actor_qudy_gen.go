@@ -86,20 +86,21 @@ func (%v %v) %v(%v) error {
 }
 
 // %v queues the handler %v and returns before it runs.
+// An error on another node is logged there and not returned.
 func (%v %v) %v(%v) error {
 	return livegen.Cast(%v)
 }
-`, /*line actor_qudy.go:53*/ m.name, m.name /*line actor_qudy.go:54*/, m.receiver, ref, m.name, m.params /*line actor_qudy.go:55*/, m.err, m.args /*line actor_qudy.go:56*/, m.err /*line actor_qudy.go:59*/, m.cast, m.name /*line actor_qudy.go:60*/, m.receiver, ref, m.cast, m.params /*line actor_qudy.go:61*/, m.args)
-//line actor_qudy.go:63
-		default:
+`, /*line actor_qudy.go:53*/ m.name, m.name /*line actor_qudy.go:54*/, m.receiver, ref, m.name, m.params /*line actor_qudy.go:55*/, m.err, m.args /*line actor_qudy.go:56*/, m.err /*line actor_qudy.go:59*/, m.cast, m.name /*line actor_qudy.go:61*/, m.receiver, ref, m.cast, m.params /*line actor_qudy.go:62*/, m.args)
 //line actor_qudy.go:64
+		default:
+//line actor_qudy.go:65
 			w.emit(`// %v runs the handler %v and returns its error.
 func (%v %v) %v(%v) error {
 	_, %v := livegen.Call[any](%v)
 	return %v
 }
-`, /*line actor_qudy.go:64*/ m.name, m.name /*line actor_qudy.go:65*/, m.receiver, ref, m.name, m.params /*line actor_qudy.go:66*/, m.err, m.args /*line actor_qudy.go:67*/, m.err)
-//line actor_qudy.go:69
+`, /*line actor_qudy.go:65*/ m.name, m.name /*line actor_qudy.go:66*/, m.receiver, ref, m.name, m.params /*line actor_qudy.go:67*/, m.err, m.args /*line actor_qudy.go:68*/, m.err)
+//line actor_qudy.go:70
 		}
 	}
 }
@@ -136,10 +137,10 @@ func (w *codeEmitter) emitTopic(iface, topic, ctx string, methods []proxyMethod)
 			return func() { count = saved }
 		}
 	}()
-//line actor_qudy.go:90
+//line actor_qudy.go:91
 	defer qudyScope()()
 	self, lv, state := qudyGensym("topic"), qudyGensym("lv"), qudyGensym("state")
-//line actor_qudy.go:92
+//line actor_qudy.go:93
 	w.emit(`
 // %v addresses the %v topic at Name.
 type %v struct {
@@ -153,16 +154,16 @@ func (%v %v) Subscribe(%v %v, %v interface {
 }) error {
 	return livegen.Subscribe[%v](%v, %v.Name, %v)
 }
-`, /*line actor_qudy.go:93*/ topic, iface /*line actor_qudy.go:94*/, topic /*line actor_qudy.go:99*/, self, topic, lv, ctx, state /*line actor_qudy.go:100*/, iface /*line actor_qudy.go:103*/, iface, lv, self, state)
-//line actor_qudy.go:105
-	for _, m := range methods {
+`, /*line actor_qudy.go:94*/ topic, iface /*line actor_qudy.go:95*/, topic /*line actor_qudy.go:100*/, self, topic, lv, ctx, state /*line actor_qudy.go:101*/, iface /*line actor_qudy.go:104*/, iface, lv, self, state)
 //line actor_qudy.go:106
+	for _, m := range methods {
+//line actor_qudy.go:107
 		w.emit(`
 // %v queues the method %v for each subscriber.
 func (%v %v) %v(%v) error {
 	return livegen.Broadcast[%v](%v)
 }
-`, /*line actor_qudy.go:107*/ m.name, m.name /*line actor_qudy.go:108*/, m.receiver, topic, m.name, m.params /*line actor_qudy.go:109*/, iface, m.args)
-//line actor_qudy.go:111
+`, /*line actor_qudy.go:108*/ m.name, m.name /*line actor_qudy.go:109*/, m.receiver, topic, m.name, m.params /*line actor_qudy.go:110*/, iface, m.args)
+//line actor_qudy.go:112
 	}
 }

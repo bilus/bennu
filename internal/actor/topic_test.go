@@ -88,9 +88,9 @@ func TestDispatch_runsNamedMethod(t *testing.T) {
 		t.Fatalf("Dispatch = %v; want the method's error", err)
 	}
 	cases := map[string]actorsys.Message{
-		"actor: a *actor_test.shelf has no handler Missing":                                   {Name: "Missing", Args: nil},
-		"actor: a *actor_test.shelf has no handler Rename":                                    {Name: "Rename", Args: []any{"x"}},
-		"actor: handler Store of a *actor_test.shelf takes a string as argument 1, not a int": {Name: "Store", Args: []any{7}},
+		"actor: a *actor_test.shelf has no handler Missing: the call does not fit the process":                                   {Name: "Missing", Args: nil},
+		"actor: a *actor_test.shelf has no handler Rename: the call does not fit the process":                                    {Name: "Rename", Args: []any{"x"}},
+		"actor: handler Store of a *actor_test.shelf takes a string as argument 1, not a int: the call does not fit the process": {Name: "Store", Args: []any{7}},
 	}
 	for want, m := range cases {
 		if _, err := actor.Dispatch(lv, s, m); err == nil || err.Error() != want {

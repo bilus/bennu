@@ -87,7 +87,7 @@ func TestWithBus_callReachesViewOfAnotherApp(t *testing.T) {
 	if kept != "new" || err == nil || !strings.HasSuffix(err.Error(), errNoLabel.Error()) {
 		t.Fatalf("Rename without a label = %q, %v; want the kept label new beside the text of the handler's error", kept, err)
 	}
-	if _, err := livegen.Call[string](lv, page, "Vanish"); !errors.Is(err, bus.ErrBadCall) {
+	if _, err := livegen.Call[string](lv, page, "Vanish"); !errors.Is(err, bennu.ErrBadCall) {
 		t.Fatalf("a call of a method that the view lacks = %v; want ErrBadCall", err)
 	}
 }

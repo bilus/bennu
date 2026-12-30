@@ -27,6 +27,7 @@ func (ref_qd1 chartViewRef) More(lv_qd2 bennu.Ctx) error {
 }
 
 // CastMore queues the handler More and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 chartViewRef) CastMore(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "More")
 }
@@ -38,6 +39,7 @@ func (ref_qd1 chartViewRef) Changed(lv_qd2 bennu.Ctx, c_qd3 Chart) error {
 }
 
 // CastChanged queues the handler Changed and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 chartViewRef) CastChanged(lv_qd2 bennu.Ctx, c_qd3 Chart) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Changed", c_qd3)
 }

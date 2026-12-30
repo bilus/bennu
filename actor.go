@@ -24,6 +24,11 @@ type ActorNameConflict = bus.NameConflict
 // ErrNoProcess is the error of a call or cast to a PID that no process runs under.
 var ErrNoProcess = actorsys.ErrNoProcess
 
+// ErrBadCall is the error of a call whose method or arguments the process does not take.
+// A process of another node returns it when that node runs another version of the program.
+// A cast to another node only logs it there.
+var ErrBadCall = bus.ErrBadCall
+
 // Topic marks the interface that embeds it as a topic.
 type Topic = actor.Topic
 

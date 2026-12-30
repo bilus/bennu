@@ -30,6 +30,7 @@ func Subscribe[T any](lv livectx.Ctx, name string, state HasActor) error {
 }
 
 // Cast queues the named handler of the process to and returns before it runs.
+// An error on another node is logged there and not returned.
 func Cast(lv livectx.Ctx, to PID, method string, args ...any) error {
 	return actor.Cast(lv, to, method, args) //nolint:wrapcheck // the actor system names the call
 }

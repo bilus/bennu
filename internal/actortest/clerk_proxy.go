@@ -27,6 +27,7 @@ func (ref_qd1 ClerkRef) Opened(lv_qd2 bennu.Ctx, tally_qd3 bennu.PID) error {
 }
 
 // CastOpened queues the handler Opened and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 ClerkRef) CastOpened(lv_qd2 bennu.Ctx, tally_qd3 bennu.PID) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Opened", tally_qd3)
 }

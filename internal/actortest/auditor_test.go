@@ -1,6 +1,7 @@
 package actortest_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -53,7 +54,7 @@ func TestAuditor_Init_isNoHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = livegen.Call[any](f.lv, auditor.PID, "Init")
-	if err == nil || !strings.HasSuffix(err.Error(), "has no handler Init") {
+	if !errors.Is(err, bennu.ErrBadCall) || !strings.Contains(err.Error(), "has no handler Init") {
 		t.Fatalf("a call of Init = %v; want the error of a missing handler", err)
 	}
 }

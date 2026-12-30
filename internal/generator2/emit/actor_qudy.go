@@ -57,6 +57,7 @@ func (w *codeEmitter) emitRef(actor, ref, pid, refersTo string, methods []proxyM
 			//`}
 			//`
 			//`// ~{m.cast} queues the handler ~{m.name} and returns before it runs.
+			//`// An error on another node is logged there and not returned.
 			//`func (~{m.receiver} ~ref) ~{m.cast}(~{m.params}) error {
 			//`	return livegen.Cast(~{m.args})
 			//`}

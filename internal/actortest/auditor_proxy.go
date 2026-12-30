@@ -27,6 +27,7 @@ func (ref_qd1 AuditorRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
 }
 
 // CastAdded queues the handler Added and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 AuditorRef) CastAdded(lv_qd2 bennu.Ctx, total_qd3 int) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Added", total_qd3)
 }

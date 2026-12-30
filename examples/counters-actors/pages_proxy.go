@@ -27,6 +27,7 @@ func (ref_qd1 counterViewRef) Inc(lv_qd2 bennu.Ctx) error {
 }
 
 // CastInc queues the handler Inc and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 counterViewRef) CastInc(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Inc")
 }
@@ -38,6 +39,7 @@ func (ref_qd1 counterViewRef) Dec(lv_qd2 bennu.Ctx) error {
 }
 
 // CastDec queues the handler Dec and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 counterViewRef) CastDec(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Dec")
 }
@@ -49,6 +51,7 @@ func (ref_qd1 counterViewRef) Reset(lv_qd2 bennu.Ctx) error {
 }
 
 // CastReset queues the handler Reset and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 counterViewRef) CastReset(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Reset")
 }
@@ -60,6 +63,7 @@ func (ref_qd1 counterViewRef) Changed(lv_qd2 bennu.Ctx, n_qd3 int) error {
 }
 
 // CastChanged queues the handler Changed and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 counterViewRef) CastChanged(lv_qd2 bennu.Ctx, n_qd3 int) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Changed", n_qd3)
 }

@@ -42,6 +42,7 @@ func (ref_qd1 CounterRef) Changed(lv_qd2 bennu.Ctx, count_qd3 Count) error {
 }
 
 // CastChanged queues the handler Changed and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 CounterRef) CastChanged(lv_qd2 bennu.Ctx, count_qd3 Count) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Changed", count_qd3)
 }
@@ -53,6 +54,7 @@ func (ref_qd1 CounterRef) Joined(lv_qd2 bennu.Ctx) error {
 }
 
 // CastJoined queues the handler Joined and returns before it runs.
+// An error on another node is logged there and not returned.
 func (ref_qd1 CounterRef) CastJoined(lv_qd2 bennu.Ctx) error {
 	return livegen.Cast(lv_qd2, ref_qd1.PID, "Joined")
 }

@@ -396,7 +396,7 @@ func (p *actorProcess) handler(ctx context.Context, method string) (actor.Dispat
 func (p *actorProcess) mode(method string) (actor.DispatchMode, error) {
 	mode := p.spec.DispatchMode(method)
 	if mode == actor.DispatchNone {
-		return actor.DispatchNone, fmt.Errorf("actor spec %s has no handler %s", p.spec.Name(), method)
+		return actor.DispatchNone, fmt.Errorf("actor spec %s has no handler %s: %w", p.spec.Name(), method, bus.ErrBadCall)
 	}
 	return mode, nil
 }
