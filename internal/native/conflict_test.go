@@ -3,6 +3,7 @@ package native_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
@@ -71,8 +72,13 @@ func TestActorSystem_SpawnNamed_conflictReachesOwnHandler(t *testing.T) {
 	}
 	conflict := bus.NameConflict{Name: "keeper/1", Loser: pid, Winner: actorsys.PID{Node: "far", ID: 7}}
 	names.report(conflict)
-	if got := <-lost; got != conflict {
-		t.Fatalf("the handler got %v; want %v", got, conflict)
+	select {
+	case got := <-lost:
+		if got != conflict {
+			t.Fatalf("the handler got %v; want %v", got, conflict)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("the handler got no conflict within a second")
 	}
 	if alive, err := sys.Call(t.Context(), pid, actorsys.Message{Name: "Alive", Args: nil}); alive != true || err != nil {
 		t.Fatalf("a call after the conflict = %v, %v; want an actor that stayed", alive, err)

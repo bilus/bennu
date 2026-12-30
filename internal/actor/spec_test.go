@@ -9,6 +9,7 @@ import (
 
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // ctx stands in for bennu.Ctx, the first parameter of every handler.
@@ -291,5 +292,43 @@ func TestSpec_New_runsInitAfterFactory(t *testing.T) {
 	}
 	if _, err := clerkSpec(t, true).New(ctx{}, at(8)); !errors.Is(err, errNoShelf) {
 		t.Errorf("New with a failed Init = %v; want the error of Init", err)
+	}
+}
+
+// claimant is an actor with its own OnActorNameConflict, which records the conflict.
+type claimant struct {
+	actor.Actor
+
+	lost bus.NameConflict
+}
+
+func (c *claimant) OnActorNameConflict(_ ctx, conflict bus.NameConflict) { c.lost = conflict }
+
+func (c *claimant) Lost(ctx) (bus.NameConflict, error) { return c.lost, nil }
+
+func TestSpec_New_callsOnActorNameConflictForItsMessage(t *testing.T) {
+	s, err := actor.NewSpec[ctx](func() (*claimant, error) {
+		return &claimant{Actor: actor.Actor{}, lost: bus.NameConflict{Name: "", Loser: actorsys.PID{}, Winner: actorsys.PID{}}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.DispatchMode("OnActorNameConflict") != actor.DispatchNone {
+		t.Error("OnActorNameConflict is a handler; want none, since the spec calls it for its message")
+	}
+	dispatch, err := s.New(ctx{}, at(7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conflict := bus.NameConflict{Name: "door", Loser: at(7), Winner: at(8)}
+	message := actor.NameConflictMessage(conflict)
+	if s.DispatchMode(message.Name) != actor.DispatchCast {
+		t.Fatalf("the mode of the conflict message is %v; want a cast", s.DispatchMode(message.Name))
+	}
+	if _, err := dispatch(ctx{}, message); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := dispatch(ctx{}, actorsys.Message{Name: "Lost", Args: nil}); err != nil || got != conflict {
+		t.Errorf("Lost = %v, %v; want %v", got, err, conflict)
 	}
 }

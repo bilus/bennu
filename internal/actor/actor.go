@@ -2,6 +2,7 @@ package actor
 
 import (
 	"log"
+	"reflect"
 
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/livectx"
@@ -20,15 +21,21 @@ type HasActor interface {
 	hasActor()
 }
 
+// Initializer lets a call refuse, at compile time, an actor whose Init has another signature.
+type Initializer[T any] interface {
+	*T
+	Init(lv livectx.Ctx) error
+}
+
 // ConflictHandler lets a call refuse, at compile time, an actor whose OnActorNameConflict has another signature.
 type ConflictHandler[T any] interface {
-	*T
+	Initializer[T]
 	OnActorNameConflict(lv livectx.Ctx, conflict bus.NameConflict)
 }
 
 // NameConflictMessage returns the message that tells an actor it lost its name.
 func NameConflictMessage(lost bus.NameConflict) actorsys.Message {
-	return actorsys.Message{Name: conflictHandlerName, Args: []any{lost}}
+	return actorsys.Message{Name: nameConflictMessage, Args: []any{lost}}
 }
 
 // Bind tells the state's embedded Actor its process; a state without an Actor stays as it is.
@@ -40,6 +47,10 @@ func Bind(state any, self actorsys.PID) {
 
 // PID returns the process that runs the struct, or the zero PID before it runs.
 func (a Actor) PID() actorsys.PID { return a.self }
+
+// Init does nothing at the actor's start.
+// A method of this name on the struct that embeds Actor replaces it.
+func (Actor) Init(livectx.Ctx) error { return nil }
 
 // OnActorNameConflict ends the actor, which lost its name to another process.
 // A method of this name on the struct that embeds Actor replaces it.
@@ -54,5 +65,11 @@ func (a *Actor) bind(self actorsys.PID) { a.self = self }
 // NOTE: hasActor is unexported, so HasActor holds for no type outside this package without an embedded Actor.
 func (Actor) hasActor() {}
 
-// NOTE: conflictHandlerName repeats the name of Actor.OnActorNameConflict.
-const conflictHandlerName = "OnActorNameConflict"
+// nameConflictMessage is no method name, so no handler and no proxy's call has it.
+const nameConflictMessage = "name conflict"
+
+// isCallback reports whether Actor declares a method of the name; a spec calls such a method itself.
+func isCallback(method string) bool {
+	_, ok := reflect.TypeFor[Actor]().MethodByName(method)
+	return ok
+}

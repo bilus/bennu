@@ -31,8 +31,8 @@ type Topic = actor.Topic
 //
 // It returns the error of the factory or of Init. An Init that calls the
 // actor that spawns it waits forever.
-func Spawn[T actor.HasActor](lv Ctx, factory func() (*T, error)) (PID, error) {
-	return actor.Spawn(lv, factory) //nolint:wrapcheck // the actor system names the spawn
+func Spawn[T actor.HasActor, P actor.Initializer[T]](lv Ctx, factory func() (*T, error)) (PID, error) {
+	return actor.Spawn[T, P](lv, factory) //nolint:wrapcheck // the actor system names the spawn
 }
 
 // SpawnNamed starts an actor under the name and returns its PID after its Init.

@@ -7,6 +7,7 @@ import (
 	"reflect"
 
 	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // Spec describes the configuration of an actor.
@@ -32,7 +33,8 @@ const (
 
 // NewSpec returns the spec of the actors that factory creates.
 // The spec's name is the package path and the name of T.
-// A method of *T that takes a C first is a handler, except Init, which runs once at the actor's start.
+// A method of *T that takes a C first is a handler, except one that Actor declares too:
+// the spec calls Init once at the actor's start, and OnActorNameConflict for the message of NameConflictMessage.
 // It returns an error for a handler with an unsupported signature.
 func NewSpec[C any, T HasActor](factory func() (*T, error)) (Spec, error) {
 	actor := reflect.TypeFor[*T]()
@@ -43,7 +45,7 @@ func NewSpec[C any, T HasActor](factory func() (*T, error)) (Spec, error) {
 	handlers := map[string]handler{}
 	for i := range actor.NumMethod() {
 		m := actor.Method(i)
-		if m.Name == "Init" || m.Type.NumIn() < 2 || m.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
+		if isCallback(m.Name) || m.Type.NumIn() < 2 || m.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
 			continue
 		}
 		h, err := handlerOf(m)
@@ -51,6 +53,18 @@ func NewSpec[C any, T HasActor](factory func() (*T, error)) (Spec, error) {
 			return Spec{}, fmt.Errorf("actor spec %s: method %s: %w", name, m.Name, err)
 		}
 		handlers[m.Name] = h
+	}
+	handlers[nameConflictMessage] = handler{
+		fn: reflect.ValueOf(func(a *T, lv C, conflict bus.NameConflict) {
+			if h, ok := any(a).(interface {
+				OnActorNameConflict(lv C, conflict bus.NameConflict)
+			}); ok {
+				h.OnActorNameConflict(lv, conflict)
+			}
+		}),
+		params: []reflect.Type{reflect.TypeFor[bus.NameConflict]()},
+		reply:  nil,
+		mode:   DispatchCast,
 	}
 	start := func(lv any, self actorsys.PID) (DispatchFn, error) {
 		c, ok := lv.(C)

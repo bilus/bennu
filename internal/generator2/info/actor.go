@@ -83,13 +83,8 @@ func (a Actor) Path() string {
 }
 
 // Handlers returns the actor's handlers in source order: its exported methods with a Ctx first.
-// It leaves out a method that replaces a handler of actor.Actor, since the runtime calls that one itself.
 func (a Actor) Handlers() []ActorHandler {
-	return slices.DeleteFunc(handlersAmong(a.decl.Methods), func(h ActorHandler) bool {
-		m, replaces := reflect.TypeFor[actor.Actor]().MethodByName(h.Name())
-		// The receiver comes first, so a handler of actor.Actor has its Ctx second.
-		return replaces && m.Type.NumIn() > 1 && m.Type.In(1) == reflect.TypeFor[livectx.Ctx]()
-	})
+	return handlersAmong(a.decl.Methods)
 }
 
 // Name returns the name of the topic's interface type.
@@ -261,15 +256,23 @@ func (t Topic) check() error {
 	return errors.Join(errs...)
 }
 
-// handlersAmong returns the methods with a Ctx first, without Init, which the runtime calls itself.
+// handlersAmong returns the methods with a Ctx first.
+// It leaves out a method with the name of a callback of actor.Actor, since the runtime calls that one itself.
 func handlersAmong(methods []typecheck.MethodDecl) []ActorHandler {
 	var handlers []ActorHandler
 	for _, m := range methods {
-		if m.Func.Name() != "Init" && len(m.Params) > 0 && typecheck.IsRuntimeCtx(m.Params[0].Type.Type) {
+		if !isActorCallback(m.Func.Name()) && len(m.Params) > 0 && typecheck.IsRuntimeCtx(m.Params[0].Type.Type) {
 			handlers = append(handlers, ActorHandler{decl: m})
 		}
 	}
 	return handlers
+}
+
+// isActorCallback reports whether actor.Actor declares a method of the name that takes a Ctx.
+func isActorCallback(name string) bool {
+	m, ok := reflect.TypeFor[actor.Actor]().MethodByName(name)
+	// The receiver comes first, so a callback has its Ctx second.
+	return ok && m.Type.NumIn() > 1 && m.Type.In(1) == reflect.TypeFor[livectx.Ctx]()
 }
 
 // isError reports whether t is the built-in error type.
