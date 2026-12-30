@@ -23,13 +23,18 @@ type visits struct {
 	n    int
 }
 
+// visitsRef and Ref stand in for the generated proxy file.
+type visitsRef struct{ PID bennu.PID }
+
+func (v *visits) Ref() visitsRef { return visitsRef{PID: v.PID()} }
+
 func spawnVisits(t *testing.T, lv bennu.Ctx, page string) bennu.PID {
 	t.Helper()
-	pid, err := bennu.Spawn(lv, func() (*visits, error) { return &visits{Actor: bennu.Actor{}, page: page, n: 0}, nil })
+	ref, err := bennu.Spawn(lv, func() (*visits, error) { return &visits{Actor: bennu.Actor{}, page: page, n: 0}, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
-	return pid
+	return ref.PID
 }
 
 func (v *visits) Next(bennu.Ctx) (string, error) {

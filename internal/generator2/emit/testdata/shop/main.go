@@ -17,14 +17,13 @@ func main() {
 		panic(err)
 	}
 	lv := app.Ctx(context.Background())
-	pid, err := bennu.Spawn(lv, shop.NewCart)
+	cart, err := bennu.Spawn(lv, shop.NewCart)
 	if err != nil {
 		panic(err)
 	}
-	cart := shop.CartRef{PID: pid}
 	fmt.Println(cart.Add(lv, "tea", 2))
 	// A node gets a new name in each run, so the program prints n in its place.
-	fmt.Println(strings.ReplaceAll(fmt.Sprint(cart.Check(lv)), pid.Node, "n"))
+	fmt.Println(strings.ReplaceAll(fmt.Sprint(cart.Check(lv)), cart.PID.Node, "n"))
 	fmt.Println(cart.Clear(lv))
 	fmt.Println(cart.Add(lv, "milk", 1))
 	fmt.Println(cart.Hold(lv, time.Second, 1))

@@ -11,8 +11,7 @@ import (
 )
 
 func (f fixture) spawnAuditor(tally string) (actortest.AuditorRef, error) {
-	pid, err := bennu.Spawn(f.lv, func() (*actortest.Auditor, error) { return actortest.NewAuditor(tally), nil })
-	return actortest.AuditorRef{PID: pid}, err //nolint:wrapcheck // the test reads the error as it is
+	return bennu.Spawn(f.lv, func() (*actortest.Auditor, error) { return actortest.NewAuditor(tally), nil }) //nolint:wrapcheck // the test reads the error as it is
 }
 
 func TestAuditor_Init_subscribesToTally(t *testing.T) {

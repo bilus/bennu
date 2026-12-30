@@ -34,14 +34,14 @@ func (ts *tallies) at(lv bennu.Ctx, key string) (actortest.TallyRef, error) {
 	if ref, ok := ts.refs[key]; ok {
 		return ref, nil
 	}
-	pid, err := bennu.Spawn(lv, func() (*actortest.Tally, error) {
+	ref, err := bennu.Spawn(lv, func() (*actortest.Tally, error) {
 		return actortest.NewTally(key, nil), nil // no page calls Pause, so the tally needs no gate
 	})
 	if err != nil {
 		return actortest.TallyRef{}, err //nolint:wrapcheck // Spawn names the actor
 	}
-	ts.refs[key] = actortest.TallyRef{PID: pid}
-	return ts.refs[key], nil
+	ts.refs[key] = ref
+	return ref, nil
 }
 
 // tallyPage is the page state of /tally/{key}: the total of that tally.

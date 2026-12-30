@@ -15,9 +15,11 @@ func TestSpawn_refusesOtherSignatureOfInit(t *testing.T) {
 	build := exec.Command("go", "build", "-mod=mod", ".")
 	build.Dir = dir
 	out, err := build.CombinedOutput()
-	const want = "*Wrong does not satisfy actor.CallbackWitness[Wrong] (wrong type for method Init)"
-	if err == nil || !strings.Contains(string(out), want) {
-		t.Fatalf("go build ended with %v and printed\n%s\nwant an error that holds\n%s", err, out, want)
+	// The compiler prints the constraint of Spawn between the two parts.
+	for _, want := range []string{"in call to bennu.Spawn, P (type *Wrong) does not satisfy", "(wrong type for method Init)"} {
+		if err == nil || !strings.Contains(string(out), want) {
+			t.Fatalf("go build ended with %v and printed\n%s\nwant an error that holds\n%s", err, out, want)
+		}
 	}
 }
 

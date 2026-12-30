@@ -52,12 +52,12 @@ func (c *counters) counter(id string) (CounterRef, error) {
 	if ref, ok := c.refs[id]; ok {
 		return ref, nil
 	}
-	pid, err := bennu.Spawn(c.app.Ctx(context.Background()), func() (*Counter, error) { return &Counter{id: id}, nil })
+	ref, err := bennu.Spawn(c.app.Ctx(context.Background()), func() (*Counter, error) { return &Counter{id: id}, nil })
 	if err != nil {
 		return CounterRef{}, fmt.Errorf("counter %s: %w", id, err)
 	}
-	c.refs[id] = CounterRef{PID: pid}
-	return c.refs[id], nil
+	c.refs[id] = ref
+	return ref, nil
 }
 
 // mount creates the view of a counter. Every id names a counter, so a replica can open one that another started.

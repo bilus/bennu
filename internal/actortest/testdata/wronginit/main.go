@@ -12,6 +12,11 @@ type Wrong struct {
 
 func (w *Wrong) Init(lv bennu.Ctx) {}
 
+// WrongRef and Ref stand in for the generated proxy file.
+type WrongRef struct{ PID bennu.PID }
+
+func (w *Wrong) Ref() WrongRef { return WrongRef{PID: w.PID()} }
+
 func main() {
 	app, err := bennu.NewApp()
 	if err != nil {

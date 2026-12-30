@@ -34,7 +34,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	counts := &tallies{refs: map[string]actortest.TallyRef{}, echo: EchoRef{PID: echo}}
+	counts := &tallies{refs: map[string]actortest.TallyRef{}, echo: echo}
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", helloTree, mountHello))
 	mux.Handle(app.Handler("/counter", counterPageTree, mountCounter))

@@ -47,11 +47,11 @@ func twoApps(t *testing.T) (here, there bennu.App) {
 // tallyIn starts a tally in the app and returns its Ref.
 func tallyIn(t *testing.T, app bennu.App) actortest.TallyRef {
 	t.Helper()
-	pid, err := bennu.Spawn(app.Ctx(t.Context()), func() (*actortest.Tally, error) { return actortest.NewTally("t1", nil), nil })
+	ref, err := bennu.Spawn(app.Ctx(t.Context()), func() (*actortest.Tally, error) { return actortest.NewTally("t1", nil), nil })
 	if err != nil {
 		t.Fatal(err)
 	}
-	return actortest.TallyRef{PID: pid}
+	return ref
 }
 
 func TestWithBus_callReachesActorOfAnotherApp(t *testing.T) {

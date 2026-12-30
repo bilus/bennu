@@ -50,13 +50,13 @@ func newPages() (*pages, error) {
 // show spawns the actor of c under a new id and returns the id.
 func (p *pages) show(ctx context.Context, c Chart) (string, error) {
 	id := "c" + strconv.FormatInt(p.next.Add(1), 10)
-	pid, err := bennu.Spawn(p.app.Ctx(ctx), func() (*ChartActor, error) { return newChartActor(id, c), nil })
+	chart, err := bennu.Spawn(p.app.Ctx(ctx), func() (*ChartActor, error) { return newChartActor(id, c), nil })
 	if err != nil {
 		return "", err
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.charts[id] = ChartActorRef{PID: pid}
+	p.charts[id] = chart
 	return id, nil
 }
 

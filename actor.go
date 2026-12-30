@@ -30,12 +30,19 @@ type Topic = actor.Topic
 // refShape is the form of every generated Ref type: a struct with the actor's PID alone.
 type refShape interface{ ~struct{ PID PID } }
 
-// Spawn starts an actor with factory's result as its state and returns after its Init.
+// Spawn starts an actor with factory's result as its state and returns its Ref after its Init.
 //
 // It returns the error of the factory or of Init. An Init that calls the
 // actor that spawns it waits forever.
-func Spawn[T actor.HasActor, P actor.CallbackWitness[T]](lv Ctx, factory func() (*T, error)) (PID, error) {
-	return actor.Spawn[T, P](lv, factory) //nolint:wrapcheck // the actor system names the spawn
+func Spawn[P interface {
+	actor.CallbackWitness[T]
+	Ref() R
+}, R refShape, T actor.HasActor](lv Ctx, factory func() (P, error)) (R, error) {
+	pid, err := actor.Spawn[T, P](lv, func() (*T, error) {
+		a, err := factory()
+		return (*T)(a), err
+	})
+	return R{PID: pid}, err //nolint:wrapcheck // the actor system names the spawn
 }
 
 // SpawnNamed starts an actor under the name and returns its Ref after its Init.

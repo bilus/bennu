@@ -28,11 +28,11 @@ func startApp(t *testing.T) fixture {
 
 func (f fixture) spawnTally(t *testing.T, name string) actortest.TallyRef {
 	t.Helper()
-	pid, err := bennu.Spawn(f.lv, func() (*actortest.Tally, error) { return actortest.NewTally(name, f.gate), nil })
+	ref, err := bennu.Spawn(f.lv, func() (*actortest.Tally, error) { return actortest.NewTally(name, f.gate), nil })
 	if err != nil {
 		t.Fatal(err)
 	}
-	return actortest.TallyRef{PID: pid}
+	return ref
 }
 
 func TestTallyRef_Add_returnsResult(t *testing.T) {
