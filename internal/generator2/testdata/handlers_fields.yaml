@@ -1,0 +1,108 @@
+# A handler of a field of the state
+
+- name: a click reaches the handler method of each field of the state
+  skip: handlers on fields of the state are not supported
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Cell struct{ Count int }
+
+    func (c *Cell) Inc(lv bennu.Ctx) { c.Count++ }
+
+    type Board struct{ Left, Right Cell }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, b *Board) {
+      <p id="left">{ b.Left.Count }</p>
+      <p id="right">{ b.Right.Count }</p>
+      <button id="l" phx-click={ b.Left.Inc }>l</button>
+      <button id="r" phx-click={ b.Right.Inc }>r</button>
+    }
+  new: "&Board{}"
+  steps:
+    - click: "#l"
+    - want: "1"
+      in: "#left"
+    - want: "0"
+      in: "#right"
+    - click: "#r"
+    - click: "#r"
+    - want: "1"
+      in: "#left"
+    - want: "2"
+      in: "#right"
+
+- name: a click reaches the handler method of the state and of its field when both have the method's name
+  skip: handlers on fields of the state are not supported
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Cell struct{ Count int }
+
+    func (c *Cell) Inc(lv bennu.Ctx) { c.Count++ }
+
+    type Board struct {
+    	Left  Cell
+    	Total int
+    }
+
+    func (b *Board) Inc(lv bennu.Ctx) { b.Total += 10 }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, b *Board) {
+      <p id="total">{ b.Total }</p>
+      <p id="left">{ b.Left.Count }</p>
+      <button id="all" phx-click={ b.Inc }>all</button>
+      <button id="l" phx-click={ b.Left.Inc }>l</button>
+    }
+  new: "&Board{}"
+  steps:
+    - click: "#l"
+    - want: "1"
+      in: "#left"
+    - want: "0"
+      in: "#total"
+    - click: "#all"
+    - want: "10"
+      in: "#total"
+    - want: "1"
+      in: "#left"
+
+- name: a click reaches the handler method of a pointer field and of a field of a field
+  skip: handlers on fields of the state are not supported
+  state: |
+    import "github.com/bilus/bennu"
+
+    type Cell struct{ Count int }
+
+    func (c *Cell) Inc(lv bennu.Ctx) { c.Count++ }
+
+    type Middle struct{ Deep Cell }
+
+    type Board struct {
+    	Right *Cell
+    	Mid   Middle
+    }
+  templ: |
+    import "github.com/bilus/bennu"
+
+    templ page(lv bennu.Ctx, b *Board) {
+      <p id="right">{ b.Right.Count }</p>
+      <p id="deep">{ b.Mid.Deep.Count }</p>
+      <button id="r" phx-click={ b.Right.Inc }>r</button>
+      <button id="d" phx-click={ b.Mid.Deep.Inc(lv) }>d</button>
+    }
+  new: "&Board{Right: &Cell{}}"
+  steps:
+    - click: "#r"
+    - want: "1"
+      in: "#right"
+    - want: "0"
+      in: "#deep"
+    - click: "#d"
+    - want: "1"
+      in: "#deep"
+    - want: "1"
+      in: "#right"
