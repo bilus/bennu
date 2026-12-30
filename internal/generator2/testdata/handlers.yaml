@@ -244,7 +244,6 @@
       in: "#count"
 
 - name: a click reaches each handler method when two templ files have handlers of one state type
-  skip: each templ file gets its own dispatch table
   state: |
     import "github.com/bilus/bennu"
 

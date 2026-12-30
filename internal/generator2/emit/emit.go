@@ -76,7 +76,6 @@ func templCode(f info.TemplFile) ([]byte, error) {
 func componentCode(p *info.Package, f info.TemplFile) ([]byte, error) {
 	w := newCodeEmitter(f.Path())
 	live := false
-	var handlers []info.HandlerAttribute
 	for _, n := range f.Tree().Nodes {
 		node, ok := n.(*parser.HTMLTemplate)
 		if !ok {
@@ -100,14 +99,15 @@ func componentCode(p *info.Package, f info.TemplFile) ([]byte, error) {
 		if err := w.emitTreeFunc(t, statics, slots); err != nil {
 			return nil, err
 		}
-		handlers = append(handlers, p.LookupHandlers(node)...)
 		live = true
 	}
 	if !live {
 		return nil, nil
 	}
-	for _, table := range dispatchTables(handlers) {
-		w.emitDispatchTable(table)
+	for _, table := range dispatchTables(p) {
+		if table.file == f.Path() {
+			w.emitDispatchTable(table)
+		}
 	}
 	formatted, err := format.Source(w.source(f.Tree().Package.Expression.Value))
 	if err != nil {
