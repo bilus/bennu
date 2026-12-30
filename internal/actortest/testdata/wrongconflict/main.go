@@ -10,7 +10,7 @@ type Wrong struct {
 	bennu.Actor
 }
 
-func (w *Wrong) ActorNameConflict(lv bennu.Ctx, name string) {}
+func (w *Wrong) OnActorNameConflict(lv bennu.Ctx, name string) {}
 
 func main() {
 	app, err := bennu.NewApp()

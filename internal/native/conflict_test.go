@@ -41,7 +41,7 @@ type keeper struct {
 	lost chan bus.NameConflict
 }
 
-func (k *keeper) ActorNameConflict(_ livectx.Ctx, conflict bus.NameConflict) { k.lost <- conflict }
+func (k *keeper) OnActorNameConflict(_ livectx.Ctx, conflict bus.NameConflict) { k.lost <- conflict }
 
 func (k *keeper) Alive(livectx.Ctx) (bool, error) { return true, nil }
 

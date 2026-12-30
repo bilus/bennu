@@ -40,7 +40,7 @@ func Spawn[T actor.HasActor](lv Ctx, factory func() (*T, error)) (PID, error) {
 // When a process holds the name, SpawnNamed returns that process and the
 // factory does not run. The name is free again once the actor has ended.
 //
-// An actor that loses its name to another process gets ActorNameConflict,
+// An actor that loses its name to another process gets OnActorNameConflict,
 // which ends it unless the actor has its own method of that name.
 func SpawnNamed[T actor.HasActor, P actor.ConflictHandler[T]](lv Ctx, factory func() (*T, error), name string) (PID, error) {
 	return actor.SpawnNamed[T, P](lv, factory, name) //nolint:wrapcheck // the actor system names the spawn

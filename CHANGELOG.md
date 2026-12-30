@@ -33,8 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `bennu.Kill(lv, pid)` ends an actor after its running method; waiting callers get `bennu.ErrNoProcess`.
 - An actor's name is free again once the actor has ended.
 - `bennu.WithRegistry(r)` keeps the names in a `bus.Registry`; `bus.LocalRegistry()`, the default, serves one process.
-- An actor that loses its name gets `ActorNameConflict(lv, bennu.ActorNameConflict)`, which ends it by default.
-- An actor's own `ActorNameConflict` method replaces the default; `SpawnNamed` refuses another signature at compile time.
+- An actor that loses its name gets `OnActorNameConflict(lv, bennu.ActorNameConflict)`, which ends it by default.
+- An actor's own `OnActorNameConflict` method replaces the default; `SpawnNamed` refuses another signature at compile time.
 - The `counters-actors` example keeps each count in an actor that views find by name.
 - `bennu.NewParams(pattern, url, session, connected)` creates `Params`, so a test can call a mount.
 - `bennu.WithBus(b)` makes a topic's broadcasts reach the subscribers in every process on the bus.
