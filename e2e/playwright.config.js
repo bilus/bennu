@@ -6,6 +6,7 @@ const { defineConfig } = require('@playwright/test');
 const examples = [
   { name: 'thermostat', port: 4000 },
   { name: 'signup', port: 4002 },
+  { name: 'counters-actors', port: 4008 },
 ];
 
 const exampleProject = ({ name, port }) => ({
