@@ -12,7 +12,7 @@ import (
 )
 
 // TestGenerate runs the cases of every YAML file in testdata, one subtest
-// per file.
+// per file. The cases of a file run in parallel.
 func TestGenerate(t *testing.T) {
 	files, err := filepath.Glob("testdata/*.yaml")
 	if err != nil {
@@ -23,7 +23,7 @@ func TestGenerate(t *testing.T) {
 	}
 	for _, file := range files {
 		t.Run(strings.TrimSuffix(filepath.Base(file), ".yaml"), func(t *testing.T) {
-			gentest.RunFile(t, func(dir string) error { return generator2.Generate(dir, generator2.WithCWD(dir)) }, file)
+			gentest.RunFile(t, func(dir string) error { return generator2.Generate(dir, generator2.WithCWD(dir)) }, file, gentest.Parallel())
 		})
 	}
 }

@@ -76,8 +76,22 @@ type Case struct {
 	Skip string `yaml:"skip"` //exhaustruct:optional
 }
 
+// Option configures Run and RunFile.
+type Option func(*options)
+
+// options holds the settings of one call of Run.
+type options struct {
+	parallel bool
+}
+
+// Parallel runs the cases in parallel. The generator must be safe for
+// concurrent use.
+func Parallel() Option {
+	return func(o *options) { o.parallel = true }
+}
+
 // RunFile runs the cases of a YAML file against the generator.
-func RunFile(t *testing.T, generate Generator, path string) {
+func RunFile(t *testing.T, generate Generator, path string, opts ...Option) {
 	t.Helper()
 	text, err := os.ReadFile(path) //nolint:gosec // A test names its own file of cases.
 	if err != nil {
@@ -89,7 +103,7 @@ func RunFile(t *testing.T, generate Generator, path string) {
 	if err := dec.Decode(&cases); err != nil {
 		t.Fatalf("%s: %v", path, err)
 	}
-	Run(t, generate, cases)
+	Run(t, generate, cases, opts...)
 }
 
 // LoadFixtureFiles returns the text of each file under dir by slash path.
@@ -188,21 +202,34 @@ func Click(selector string) Step {
 }
 
 // Run runs each case as a subtest against the generator.
-func Run(t *testing.T, generate Generator, cases []Case) {
+func Run(t *testing.T, generate Generator, cases []Case, opts ...Option) {
 	t.Helper()
+	o := options{parallel: false}
+	for _, opt := range opts {
+		opt(&o)
+	}
+	runCase := func(t *testing.T, c Case) {
+		if o.parallel {
+			t.Parallel()
+		}
+		run(t, generate, c)
+	}
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("no go command on the path")
 	}
 	for _, c := range cases {
 		if c.Body != "" {
 			t.Run(c.Name, func(t *testing.T) {
+				if o.parallel {
+					t.Parallel()
+				}
 				for kind, c := range c.plainAndLive() {
-					t.Run(kind, func(t *testing.T) { run(t, generate, c) })
+					t.Run(kind, func(t *testing.T) { runCase(t, c) })
 				}
 			})
 			continue
 		}
-		t.Run(c.Name, func(t *testing.T) { run(t, generate, c) })
+		t.Run(c.Name, func(t *testing.T) { runCase(t, c) })
 	}
 }
 
