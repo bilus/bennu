@@ -43,7 +43,11 @@ func Handlers(p *info.Package, f info.TemplFile) error {
 		for _, p := range h.ValueParams() {
 			addReferencedImports(f, p.Imports())
 		}
-		a.Node().Expression.Value = qudyCapture(func() { emitHandlerCall(h, witnessed) })
+		var emitErr error
+		a.Node().Expression.Value = qudyCapture(func() { emitErr = emitHandlerCall(h, witnessed) })
+		if emitErr != nil {
+			return emitErr
+		}
 		rewritten = true
 	}
 	if rewritten {

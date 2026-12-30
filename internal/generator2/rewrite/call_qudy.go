@@ -18,8 +18,28 @@ import (
 // becomes
 //
 //	livegen.On(lv, "Inc", livegen.Method[func(bennu.Ctx)](c.Inc))
-func emitHandlerCall(h info.HandlerAttribute, witnessed string) {
-	//`livegen.On(~{h.Ctx().Name()}, ~"{h.Method()}, ~witnessed)\
+//
+// A handler of a field of the state gets the Ctx at the field, with the
+// field as that Ctx's state.
+//
+//	livegen.On(lv.WithField("Left").Target(&b.Left), "Inc", livegen.Method[func(bennu.Ctx)](b.Left.Inc))
+func emitHandlerCall(h info.HandlerAttribute, witnessed string) error {
+	//`livegen.On(\
+	if field, ok := h.Field(); ok {
+		if err := emitPathCtx(h.Ctx().Name(), false, field.Path()); err != nil {
+			return err
+		}
+		receiver := field.Expr().Value
+		if field.IsPointer() {
+			//`.Target(~receiver)\
+		} else {
+			//`.Target(&~receiver)\
+		}
+	} else {
+		//`~{h.Ctx().Name()}\
+	}
+	//`, ~"{h.Method()}, ~witnessed)\
+	return nil
 }
 
 // emitPathCtx writes the Ctx of the component at the end of a path that

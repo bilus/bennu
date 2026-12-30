@@ -20,12 +20,40 @@ import (
 //
 //	livegen.On(lv, "Inc", livegen.Method[func(bennu.Ctx)](c.Inc))
 //
-//line call_qudy.go:21
-func emitHandlerCall(h info.HandlerAttribute, witnessed string) {
+// A handler of a field of the state gets the Ctx at the field, with the
+// field as that Ctx's state.
+//
+//	livegen.On(lv.WithField("Left").Target(&b.Left), "Inc", livegen.Method[func(bennu.Ctx)](b.Left.Inc))
+//
+//line call_qudy.go:26
+func emitHandlerCall(h info.HandlerAttribute, witnessed string) error {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line call_qudy.go:22
-	qudyOut(`livegen.On(%v, %q, %v)`, h.Ctx().Name(), fmt.Sprint(h.Method()), witnessed)
-//line call_qudy.go:23
+//line call_qudy.go:27
+	qudyOut(`livegen.On(`)
+//line call_qudy.go:28
+	if field, ok := h.Field(); ok {
+		if err := emitPathCtx(h.Ctx().Name(), false, field.Path()); err != nil {
+			return err
+		}
+		receiver := field.Expr().Value
+		if field.IsPointer() {
+//line call_qudy.go:34
+			qudyOut(`.Target(%v)`, receiver)
+//line call_qudy.go:35
+		} else {
+//line call_qudy.go:36
+			qudyOut(`.Target(&%v)`, receiver)
+//line call_qudy.go:37
+		}
+	} else {
+//line call_qudy.go:39
+		qudyOut(`%v`, h.Ctx().Name())
+//line call_qudy.go:40
+	}
+//line call_qudy.go:41
+	qudyOut(`, %q, %v)`, fmt.Sprint(h.Method()), witnessed)
+//line call_qudy.go:42
+	return nil
 }
 
 // emitPathCtx writes the Ctx of the component at the end of a path that
@@ -36,22 +64,22 @@ func emitHandlerCall(h info.HandlerAttribute, witnessed string) {
 //	(*&lv).WithField("Left")
 func emitPathCtx(ctx string, parenthesized bool, path info.Path) error {
 	qudyOut := qudyDispatch(func(format string, args ...any) { emitOutsideCapture(format, args...) })
-//line call_qudy.go:32
+//line call_qudy.go:52
 	if parenthesized {
-//line call_qudy.go:33
+//line call_qudy.go:53
 		qudyOut(`(%v)`, ctx)
-//line call_qudy.go:34
+//line call_qudy.go:54
 	} else {
-//line call_qudy.go:35
+//line call_qudy.go:55
 		qudyOut(`%v`, ctx)
-//line call_qudy.go:36
+//line call_qudy.go:56
 	}
 	for _, s := range path.Steps() {
 		switch s := s.(type) {
 		case info.FieldStep:
-//line call_qudy.go:40
+//line call_qudy.go:60
 			qudyOut(`.WithField(%q)`, fmt.Sprint(s.Name()))
-//line call_qudy.go:41
+//line call_qudy.go:61
 		default:
 			return fmt.Errorf("internal error: a step of the kind %T has no call of the Ctx", s)
 		}
