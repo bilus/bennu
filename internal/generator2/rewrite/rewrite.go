@@ -95,43 +95,19 @@ func Values(p *info.Package, f info.TemplFile) {
 //	@cellPanel(lv, &b.Left)
 //	@cellPanel(lv.WithField("Left"), &b.Left)
 func TemplateCalls(p *info.Package, f info.TemplFile) error {
-	for _, n := range f.Tree().Nodes {
-		node, ok := n.(*parser.HTMLTemplate)
+	for _, call := range p.TemplateCalls(f) {
+		path, ok := call.Path()
 		if !ok {
 			continue
 		}
-		for _, c := range templateCalls(node.Children) {
-			call, ok := p.LookupTemplateCall(c)
-			if !ok {
-				continue
-			}
-			path, ok := call.Path()
-			if !ok {
-				continue
-			}
-			rewritten, err := withPathCtx(c.Expression.Value, path)
-			if err != nil {
-				return generr.WrapTemplateError(f.Path(), generr.NewSyntaxError(c.Expression.Range.From, "%w", err))
-			}
-			c.Expression.Value = rewritten
+		expr := &call.Node().Expression
+		rewritten, err := withPathCtx(expr.Value, path)
+		if err != nil {
+			return generr.WrapTemplateError(f.Path(), generr.NewSyntaxError(expr.Range.From, "%w", err))
 		}
+		expr.Value = rewritten
 	}
 	return nil
-}
-
-// templateCalls returns the calls among the nodes and below their
-// elements.
-func templateCalls(nodes []parser.Node) []*parser.TemplElementExpression {
-	var found []*parser.TemplElementExpression
-	for _, n := range nodes {
-		switch n := n.(type) {
-		case *parser.TemplElementExpression:
-			found = append(found, n)
-		case *parser.Element:
-			found = append(found, templateCalls(n.Children)...)
-		}
-	}
-	return found
 }
 
 // withPathCtx returns a call's text with its first argument, the Ctx,
