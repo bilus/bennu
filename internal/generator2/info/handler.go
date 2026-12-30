@@ -17,7 +17,10 @@ func (a HandlerAttribute) Ctx() Param {
 	return a.ctx
 }
 
-// Receiver returns the template's parameter whose method handles the event.
+// Receiver returns the parameter of the dispatch table that holds the
+// method: the template's state, or a pointer to the field's type.
+//
+//	b.Left.Inc, with Left Cell    c *Cell
 func (a HandlerAttribute) Receiver() Param {
 	return a.receiver
 }
@@ -102,7 +105,23 @@ func newHandlerAttribute(defs *typecheck.Definitions, a *parser.ExpressionAttrib
 		return RejectedHandlerAttribute{attributeNode: attributeNode{node: a}, err: err}, true
 	}
 	state, _ := t.State()
-	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: ctx, receiver: state, method: method.Name(), decl: methodDecl(defs, a), value: method.Expr, field: nil}, true
+	handler := HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: ctx, receiver: state, method: method.Name(), decl: methodDecl(defs, a), value: method.Expr, field: nil}
+	if method.Receiver.IsFieldOf(state.Name()) {
+		receiver, ok := method.Receiver.PointerParam()
+		if !ok {
+			err := generr.NewSyntaxError(a.Expression.Range.From, "%s must have a named type of the template's package, or a pointer to one", method.Receiver.Expr.Value)
+			return RejectedHandlerAttribute{attributeNode: attributeNode{node: a}, err: err}, true
+		}
+		var steps []Step
+		for _, name := range method.Receiver.FieldNames() {
+			steps = append(steps, NewFieldStep(name))
+		}
+		_, pointer := method.Receiver.Type.Elem()
+		// The dispatch table of the field's type holds the method.
+		handler.receiver = newParam(receiver)
+		handler.field = &FieldReceiver{path: NewPath(steps...), expr: method.Receiver.Expr, pointer: pointer}
+	}
+	return handler, true
 }
 
 // handlerError returns the reason why a live template's event binding
@@ -123,10 +142,7 @@ func handlerError(method *typecheck.MethodValue, call *typecheck.MethodCall, t T
 		return generr.NewSyntaxError(e.Range.From, "%s has no state: %s", t.decl.Name(), missingState(t))
 	case method == nil:
 		return generr.NewSyntaxError(e.Range.From, "%s is not a method", name)
-	case method.Receiver.IsFieldOf(state.Name()):
-		// TODO(bilus): Add support for a handler of a field of the state.
-		return generr.NewSyntaxError(e.Range.From, "handlers on fields of the state are not supported")
-	case !method.Receiver.IsParam(state.Name()):
+	case !method.Receiver.IsParam(state.Name()) && !method.Receiver.IsFieldOf(state.Name()):
 		return eventHandlerReceiverErr(e, name, state, method.Receiver)
 	case method.IsVariadic():
 		return generr.NewSyntaxError(e.Range.From, "%s has a variadic parameter", name)

@@ -1,7 +1,6 @@
 # A handler of a field of the state
 
 - name: a click reaches the handler method of each field of the state
-  skip: handlers on fields of the state are not supported
   state: |
     import "github.com/bilus/bennu"
 
@@ -34,7 +33,6 @@
       in: "#right"
 
 - name: a click reaches the handler method of the state and of its field when both have the method's name
-  skip: handlers on fields of the state are not supported
   state: |
     import "github.com/bilus/bennu"
 
@@ -71,7 +69,6 @@
       in: "#left"
 
 - name: a click reaches the handler method of a pointer field and of a field of a field
-  skip: handlers on fields of the state are not supported
   state: |
     import "github.com/bilus/bennu"
 
@@ -108,7 +105,6 @@
       in: "#right"
 
 - name: a click reaches a field's handler method and the handler method of the component with that field as its state
-  skip: handlers on fields of the state are not supported
   state: |
     import "github.com/bilus/bennu"
 
@@ -144,7 +140,6 @@
       in: "#left .count"
 
 - name: a handler of a field whose type is an interface
-  skip: handlers on fields of the state are not supported
   state: |
     import "github.com/bilus/bennu"
 
@@ -163,7 +158,6 @@
     - page_live.go
 
 - name: a handler of a field whose type comes from another package
-  skip: handlers on fields of the state are not supported
   state: |
     import (
     	"bytes"

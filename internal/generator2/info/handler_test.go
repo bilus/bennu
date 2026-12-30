@@ -235,6 +235,51 @@ func TestHandlerAttribute_Decl(t *testing.T) {
 	}
 }
 
+func TestHandlerAttribute_Field(t *testing.T) {
+	const (
+		head  = "package page\n\nimport \"github.com/bilus/bennu\"\n\n"
+		state = head + "type Cell struct{ Count int }\n\nfunc (c *Cell) Inc(lv bennu.Ctx) { c.Count++ }\n\ntype Board struct {\n\tLeft  Cell\n\tRight *Cell\n}\n\nfunc (b *Board) Inc(lv bennu.Ctx) {}\n"
+	)
+	cases := []struct {
+		name     string
+		handler  string
+		field    string // the receiver as the template writes it; empty for the state itself
+		path     []string
+		pointer  bool
+		receiver string // the dispatch table's receiver
+	}{
+		{name: "a field", handler: "b.Left.Inc", field: "b.Left", path: []string{"Left"}, pointer: false, receiver: "c *Cell"},
+		{name: "a pointer field", handler: "b.Right.Inc(lv)", field: "b.Right", path: []string{"Right"}, pointer: true, receiver: "c *Cell"},
+		{name: "the state itself", handler: "b.Inc", field: "", path: nil, pointer: false, receiver: "b *Board"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			templ := head + "templ page(lv bennu.Ctx, b *Board) {\n\t<button phx-click={ " + c.handler + " }>+</button>\n}\n"
+			p := firstPackage(t, map[string]string{"state.go": state, "page.templ": templ})
+			h := lookupHandlerAttribute(t, p, firstExpressionAttribute(t, firstTemplate(t, p).Children))
+			if got := h.Receiver().String(); got != c.receiver {
+				t.Errorf("got the receiver %q, want %q", got, c.receiver)
+			}
+			field, ok := h.Field()
+			if ok != (c.field != "") {
+				t.Fatalf("got a field: %v, want %v", ok, c.field != "")
+			}
+			if !ok {
+				return
+			}
+			if got := field.Expr().Value; got != c.field {
+				t.Errorf("got the field %q, want %q", got, c.field)
+			}
+			if got := fieldNames(t, field.Path()); !slices.Equal(got, c.path) {
+				t.Errorf("got the path %v, want %v", got, c.path)
+			}
+			if got := field.IsPointer(); got != c.pointer {
+				t.Errorf("got a pointer: %v, want %v", got, c.pointer)
+			}
+		})
+	}
+}
+
 func TestHandlerAttribute_ValueParams(t *testing.T) {
 	const (
 		head  = "package page\n\nimport \"github.com/bilus/bennu\"\n\n"
