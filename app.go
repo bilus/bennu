@@ -2,6 +2,24 @@
 
 // Package bennu serves live pages. A group of pages shares one App, and
 // its methods return the http.Handlers for a server's mux.
+//
+// The browser draws the page from its HTML before the script connects.
+// Until then, the client drops events such as clicks on elements with
+// phx-click. It does not send them later.
+//
+// The page's root element has the data-phx-main attribute. When the page
+// connects, the client adds the phx-connected class to that element.
+// The client removes the class when the connection is lost.
+//
+// A stylesheet can disable controls until the page connects. Before the
+// script runs, the root element has no class. A selector for phx-loading
+// would miss it. Select the root element when it lacks phx-connected.
+// You can put this rule in a style element in the page's template.
+//
+//	[data-phx-main]:not(.phx-connected) [phx-click] {
+//		pointer-events: none;
+//		opacity: 0.5;
+//	}
 package bennu
 
 import (
