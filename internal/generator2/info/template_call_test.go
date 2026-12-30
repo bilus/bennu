@@ -248,3 +248,41 @@ func TestTemplateCall_Path(t *testing.T) {
 		})
 	}
 }
+
+func TestPackage_TemplateCalls(t *testing.T) {
+	p := firstPackage(t, map[string]string{
+		"state.go": "package page\n\nimport \"github.com/a-h/templ\"\n\nfunc other() templ.Component { return nil }\n",
+		"page.templ": `package page
+
+templ badge() {
+	<b>new</b>
+}
+
+templ note(text string) {
+	<i>{ text }</i>
+}
+
+templ page() {
+	@badge()
+	@other()
+	<div>
+		<p>
+			@note("a")
+		</p>
+	</div>
+}
+
+templ footer() {
+	@note("b")
+}
+`,
+	})
+	var got []string
+	for _, call := range p.TemplateCalls(p.Files()[0]) {
+		got = append(got, call.Node().Expression.Value+" calls "+call.Callee().Decl().Name())
+	}
+	want := []string{`badge() calls badge`, `note("a") calls note`, `note("b") calls note`}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

@@ -103,6 +103,24 @@ func (p *Package) Texts(f TemplFile) []Expression {
 	return found
 }
 
+// TemplateCalls returns the template calls in f that LookupTemplateCall
+// recognizes, in markup order.
+func (p *Package) TemplateCalls(f TemplFile) []TemplateCall {
+	var found []TemplateCall
+	for _, n := range f.file.Tree.Nodes {
+		node, ok := n.(*parser.HTMLTemplate)
+		if !ok {
+			continue
+		}
+		for _, c := range templateCallNodes(node.Children) {
+			if call, ok := p.calls[c]; ok {
+				found = append(found, call)
+			}
+		}
+	}
+	return found
+}
+
 // LookupTemplateCall returns information about a call to a template.
 func (p *Package) LookupTemplateCall(n *parser.TemplElementExpression) (TemplateCall, bool) {
 	c, ok := p.calls[n]

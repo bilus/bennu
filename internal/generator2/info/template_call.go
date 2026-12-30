@@ -10,8 +10,14 @@ import (
 //
 //	@cellPanel(lv, &b.Left)
 type TemplateCall struct {
+	node   *parser.TemplElementExpression
 	callee Template
 	path   *Path // nil for a call that names no part of the caller's state
+}
+
+// Node returns the call's node in the templ file.
+func (c TemplateCall) Node() *parser.TemplElementExpression {
+	return c.node
 }
 
 // Callee returns the called template.
@@ -61,7 +67,7 @@ func collectTemplateCalls(files []TemplFile, decls *typecheck.Declarations, defs
 				if checked.TemplateCall == nil {
 					continue
 				}
-				found[c] = TemplateCall{callee: callee, path: statePath(*checked.TemplateCall, caller, callee)}
+				found[c] = TemplateCall{node: c, callee: callee, path: statePath(*checked.TemplateCall, caller, callee)}
 			}
 		}
 	}
