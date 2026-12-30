@@ -12,6 +12,14 @@ type AuditorRef struct {
 	PID livegen.PID
 }
 
+// Ref returns the address of the actor's own process, zero before it runs.
+func (actor_qd1 *Auditor) Ref() AuditorRef {
+	return AuditorRef{PID: actor_qd1.PID()}
+}
+
+// RefersTo ties AuditorRef to the type Auditor, for bennu.Whereis.
+func (AuditorRef) RefersTo(*Auditor) {}
+
 // Added runs the handler Added and returns after it.
 func (ref_qd1 AuditorRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
 	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Added", total_qd3)

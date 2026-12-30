@@ -12,6 +12,14 @@ type CounterRef struct {
 	PID livegen.PID
 }
 
+// Ref returns the address of the actor's own process, zero before it runs.
+func (actor_qd1 *Counter) Ref() CounterRef {
+	return CounterRef{PID: actor_qd1.PID()}
+}
+
+// RefersTo ties CounterRef to the type Counter, for bennu.Whereis.
+func (CounterRef) RefersTo(*Counter) {}
+
 // Get runs the handler Get and returns its reply.
 func (ref_qd1 CounterRef) Get(lv_qd2 bennu.Ctx) (int, error) {
 	return livegen.Call[int](lv_qd2, ref_qd1.PID, "Get")

@@ -32,7 +32,7 @@ func TestProxies_refReachesEachHandlerKind(t *testing.T) {
 	run := exec.Command("go", "run", "-mod=mod", ".")
 	run.Dir = dir
 	got, err := run.CombinedOutput()
-	const want = "2 <nil>\nnative: call Check on emit.test/shop.Cart <n.1>: the cart <n.1> holds 2 items\n<nil>\n1 <nil>\n1m0s <nil>\ntag gift <nil>\n0s <nil>\n<nil> <n.7>\n<nil>\n<nil>\n1 <nil>\n<nil>\n<nil>\n"
+	const want = "2 <nil>\nnative: call Check on emit.test/shop.Cart <n.1>: the cart <n.1> holds 2 items\n<nil>\n1 <nil>\n1m0s <nil>\ntag gift <nil>\n0s <nil>\n<nil> <n.7>\n<nil>\n<nil>\n1 <nil>\ntrue <nil>\n<nil>\n<nil>\n"
 	if err != nil || string(got) != want {
 		t.Fatalf("the program ended with %v and printed\n%s\nwant\n%s\nwith the proxy file\n%s", err, got, want, outs[0].Text())
 	}

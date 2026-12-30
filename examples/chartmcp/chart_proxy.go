@@ -12,6 +12,14 @@ type ChartActorRef struct {
 	PID livegen.PID
 }
 
+// Ref returns the address of the actor's own process, zero before it runs.
+func (actor_qd1 *ChartActor) Ref() ChartActorRef {
+	return ChartActorRef{PID: actor_qd1.PID()}
+}
+
+// RefersTo ties ChartActorRef to the type ChartActor, for bennu.Whereis.
+func (ChartActorRef) RefersTo(*ChartActor) {}
+
 // Get runs the handler Get and returns its reply.
 func (ref_qd1 ChartActorRef) Get(lv_qd2 bennu.Ctx) (Chart, error) {
 	return livegen.Call[Chart](lv_qd2, ref_qd1.PID, "Get")

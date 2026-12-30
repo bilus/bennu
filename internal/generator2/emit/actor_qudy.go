@@ -10,6 +10,12 @@ package emit
 //		PID livegen.PID
 //	}
 //
+//	func (actor_qd1 *Tally) Ref() TallyRef {
+//		return TallyRef{PID: actor_qd1.PID()}
+//	}
+//
+//	func (TallyRef) RefersTo(*Tally) {}
+//
 //	func (ref_qd1 TallyRef) Add(lv_qd2 bennu.Ctx, n_qd3 int) (int, error) {
 //		return livegen.Call[int](lv_qd2, ref_qd1.PID, "Add", n_qd3)
 //	}
@@ -19,12 +25,22 @@ package emit
 //	func (ref_qd1 TallyRef) CastReset(lv_qd2 bennu.Ctx) error {
 //		return livegen.Cast(lv_qd2, ref_qd1.PID, "Reset")
 //	}
-func (w *codeEmitter) emitRef(actor, ref, pid string, methods []proxyMethod) {
+func (w *codeEmitter) emitRef(actor, ref, pid, refMethod, refersTo string, methods []proxyMethod) {
+	defer qudyScope()()
+	self := qudyGensym("actor")
 	//`
 	//`// ~ref addresses the ~actor that runs as the process ~pid.
 	//`type ~ref struct {
 	//`	~pid livegen.PID
 	//`}
+	//`
+	//`// ~refMethod returns the address of the actor's own process, zero before it runs.
+	//`func (~self *~actor) ~refMethod() ~ref {
+	//`	return ~ref{~pid: ~{self}.~pid()}
+	//`}
+	//`
+	//`// ~refersTo ties ~ref to the type ~actor, for bennu.Whereis.
+	//`func (~ref) ~refersTo(*~actor) {}
 	for _, m := range methods {
 		//`
 		switch {

@@ -50,6 +50,8 @@ func TestLoadActorsAndTopics_errorOnInvalidHandler(t *testing.T) {
 		"shop/cart.go:19:16: the handler Pair of Cart must return (R, error), error or nothing",
 		"shop/cart.go:20:16: the PID method of Cart conflicts with the generated field of CartRef",
 		"shop/cart.go:21:16: the handler CastClear of Cart conflicts with the method that CartRef generates for Clear",
+		"shop/cart.go:22:16: the handler RefersTo of Cart conflicts with the generated method of CartRef",
+		"shop/cart.go:23:16: the Ref method of Cart conflicts with the generated method of that name",
 	}, "\n")
 	if err == nil || generr.RelativePaths(dir, err).Error() != want {
 		t.Fatalf("LoadActorsAndTopics = %v\nwant\n%s", err, want)

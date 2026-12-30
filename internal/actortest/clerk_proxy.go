@@ -12,6 +12,14 @@ type ClerkRef struct {
 	PID livegen.PID
 }
 
+// Ref returns the address of the actor's own process, zero before it runs.
+func (actor_qd1 *Clerk) Ref() ClerkRef {
+	return ClerkRef{PID: actor_qd1.PID()}
+}
+
+// RefersTo ties ClerkRef to the type Clerk, for bennu.Whereis.
+func (ClerkRef) RefersTo(*Clerk) {}
+
 // Opened runs the handler Opened and returns after it.
 func (ref_qd1 ClerkRef) Opened(lv_qd2 bennu.Ctx, tally_qd3 bennu.PID) error {
 	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Opened", tally_qd3)

@@ -12,6 +12,14 @@ type EchoRef struct {
 	PID livegen.PID
 }
 
+// Ref returns the address of the actor's own process, zero before it runs.
+func (actor_qd1 *Echo) Ref() EchoRef {
+	return EchoRef{PID: actor_qd1.PID()}
+}
+
+// RefersTo ties EchoRef to the type Echo, for bennu.Whereis.
+func (EchoRef) RefersTo(*Echo) {}
+
 // Ping runs the handler Ping and returns its error.
 func (ref_qd1 EchoRef) Ping(lv_qd2 bennu.Ctx, view_qd3 bennu.PID) error {
 	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Ping", view_qd3)
@@ -22,6 +30,14 @@ func (ref_qd1 EchoRef) Ping(lv_qd2 bennu.Ctx, view_qd3 bennu.PID) error {
 type tallyPageRef struct {
 	PID livegen.PID
 }
+
+// Ref returns the address of the actor's own process, zero before it runs.
+func (actor_qd1 *tallyPage) Ref() tallyPageRef {
+	return tallyPageRef{PID: actor_qd1.PID()}
+}
+
+// RefersTo ties tallyPageRef to the type tallyPage, for bennu.Whereis.
+func (tallyPageRef) RefersTo(*tallyPage) {}
 
 // Add runs the handler Add and returns after it.
 func (ref_qd1 tallyPageRef) Add(lv_qd2 bennu.Ctx) error {

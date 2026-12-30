@@ -34,6 +34,10 @@ func main() {
 	fmt.Println(cart.Later(lv, time.Second))
 	fmt.Println(cart.CastClear(lv))
 	fmt.Println(cart.Add(lv, "rice", 1))
+	// A cart that does not run has the zero Ref.
+	idle, err := shop.NewCart()
+	var _ interface{ RefersTo(*shop.Cart) } = idle.Ref()
+	fmt.Println(idle.Ref() == shop.CartRef{}, err)
 	news := shop.NewsTopic{Name: "front"}
 	fmt.Println(news.Subscribe(lv, nil))
 	fmt.Println(news.Added(lv, "tea", 2))

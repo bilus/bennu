@@ -12,6 +12,14 @@ type TallyRef struct {
 	PID livegen.PID
 }
 
+// Ref returns the address of the actor's own process, zero before it runs.
+func (actor_qd1 *Tally) Ref() TallyRef {
+	return TallyRef{PID: actor_qd1.PID()}
+}
+
+// RefersTo ties TallyRef to the type Tally, for bennu.Whereis.
+func (TallyRef) RefersTo(*Tally) {}
+
 // Add runs the handler Add and returns its reply.
 func (ref_qd1 TallyRef) Add(lv_qd2 bennu.Ctx, n_qd3 int) (int, error) {
 	return livegen.Call[int](lv_qd2, ref_qd1.PID, "Add", n_qd3)

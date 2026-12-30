@@ -44,7 +44,7 @@ func Proxies(actors []info.Actor, topics []info.Topic) ([]Output, error) {
 		var handlers []info.ActorHandler
 		for _, a := range actors {
 			if a.Path() == path {
-				w.emitRef(a.Name(), a.RefName(), info.RefPIDField, xslices.Map(a.Handlers(), func(h info.ActorHandler) proxyMethod { return newProxyMethod(h, "ref", info.RefPIDField) }))
+				w.emitRef(a.Name(), a.RefName(), info.RefPIDField, info.RefMethod, info.RefersToMethod, xslices.Map(a.Handlers(), func(h info.ActorHandler) proxyMethod { return newProxyMethod(h, "ref", info.RefPIDField) }))
 				handlers = append(handlers, a.Handlers()...)
 			}
 		}
