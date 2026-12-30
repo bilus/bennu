@@ -31,7 +31,7 @@ type Topic = actor.Topic
 //
 // It returns the error of the factory or of Init. An Init that calls the
 // actor that spawns it waits forever.
-func Spawn[T actor.HasActor, P actor.InitWitness[T]](lv Ctx, factory func() (*T, error)) (PID, error) {
+func Spawn[T actor.HasActor, P actor.CallbackWitness[T]](lv Ctx, factory func() (*T, error)) (PID, error) {
 	return actor.Spawn[T, P](lv, factory) //nolint:wrapcheck // the actor system names the spawn
 }
 
@@ -42,7 +42,7 @@ func Spawn[T actor.HasActor, P actor.InitWitness[T]](lv Ctx, factory func() (*T,
 //
 // An actor that loses its name to another process gets OnActorNameConflict,
 // which ends it unless the actor has its own method of that name.
-func SpawnNamed[T actor.HasActor, P actor.ConflictHandler[T]](lv Ctx, factory func() (*T, error), name string) (PID, error) {
+func SpawnNamed[T actor.HasActor, P actor.CallbackWitness[T]](lv Ctx, factory func() (*T, error), name string) (PID, error) {
 	return actor.SpawnNamed[T, P](lv, factory, name) //nolint:wrapcheck // the actor system names the spawn
 }
 

@@ -21,15 +21,10 @@ type HasActor interface {
 	hasActor()
 }
 
-// InitWitness lets a call refuse, at compile time, an actor whose Init has another signature.
-type InitWitness[T any] interface {
+// CallbackWitness lets a call refuse, at compile time, an actor whose Init or OnActorNameConflict has another signature than Actor's.
+type CallbackWitness[T any] interface {
 	*T
 	Init(lv livectx.Ctx) error
-}
-
-// ConflictHandler lets a call refuse, at compile time, an actor whose OnActorNameConflict has another signature.
-type ConflictHandler[T any] interface {
-	InitWitness[T]
 	OnActorNameConflict(lv livectx.Ctx, conflict bus.NameConflict)
 }
 
