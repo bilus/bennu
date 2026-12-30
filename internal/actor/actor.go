@@ -1,6 +1,12 @@
 package actor
 
-import "github.com/bilus/bennu/internal/actorsys"
+import (
+	"log"
+
+	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/internal/livectx"
+	"github.com/bilus/bennu/pkg/bus"
+)
 
 // Actor marks a struct that embeds it as an actor.
 type Actor struct {
@@ -14,6 +20,16 @@ type HasActor interface {
 	hasActor()
 }
 
+// ConflictHandler lets a call refuse, at compile time, an actor whose ActorNameConflict has another signature.
+type ConflictHandler[T any] interface {
+	*T
+	ActorNameConflict(lv livectx.Ctx, conflict bus.NameConflict)
+}
+
+// ConflictHandlerName is the handler that an actor system casts to an actor that lost its name.
+// NOTE: It repeats the name of Actor.ActorNameConflict.
+const ConflictHandlerName = "ActorNameConflict"
+
 // Bind tells the state's embedded Actor its process; a state without an Actor stays as it is.
 func Bind(state any, self actorsys.PID) {
 	if b, ok := state.(interface{ bind(self actorsys.PID) }); ok {
@@ -23,6 +39,14 @@ func Bind(state any, self actorsys.PID) {
 
 // PID returns the process that runs the struct, or the zero PID before it runs.
 func (a Actor) PID() actorsys.PID { return a.self }
+
+// ActorNameConflict ends the actor, which lost its name to another process.
+// A method of this name on the struct that embeds Actor replaces it.
+func (a Actor) ActorNameConflict(lv livectx.Ctx, conflict bus.NameConflict) {
+	if err := livectx.Kill(lv, a.self); err != nil {
+		log.Printf("actor: %v lost the name %q to %v and stays: %v", a.self, conflict.Name, conflict.Winner, err)
+	}
+}
 
 func (a *Actor) bind(self actorsys.PID) { a.self = self }
 

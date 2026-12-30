@@ -68,6 +68,10 @@ func newActorSystem(node string, on bus.Bus, names bus.Registry) (*ActorSystem, 
 	if _, err := on.Serve(node, incoming{system: s}); err != nil {
 		return nil, fmt.Errorf("native: the node %s takes no message from other nodes: %w", node, err)
 	}
+	// The system keeps its names until the program ends.
+	if _, err := names.Join(node, s.conflict); err != nil {
+		return nil, fmt.Errorf("native: the node %s joins no registry: %w", node, err)
+	}
 	return s, nil
 }
 
@@ -222,6 +226,18 @@ func (in incoming) Cast(to actorsys.PID, m bus.Message) error {
 
 func (in incoming) Call(ctx context.Context, to actorsys.PID, m bus.Message) (any, error) {
 	return in.system.callHere(ctx, to, actorsys.Message{Name: m.Name, Args: m.Args})
+}
+
+// conflict casts the lost name to the actor that held it; the actor's handler decides whether it ends.
+// It returns before the cast, so a registry never waits for a full mailbox.
+func (s *ActorSystem) conflict(lost bus.NameConflict) {
+	safe.Go(func() error {
+		err := s.Cast(context.Background(), lost.Loser, actorsys.Message{Name: actor.ConflictHandlerName, Args: []any{lost}})
+		if err != nil && !errors.Is(err, actorsys.ErrNoProcess) {
+			log.Printf("native: %v keeps the name %q that %v took: %v", lost.Loser, lost.Name, lost.Winner, err)
+		}
+		return nil
+	})
 }
 
 // admit gives a new actor its PID and returns it before its start; name is empty for an actor without a name.

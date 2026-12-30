@@ -75,8 +75,12 @@ func (a Actor) Path() string {
 }
 
 // Handlers returns the actor's handlers in source order: its exported methods with a Ctx first.
+// It leaves out a method that replaces one of actor.Actor, since the runtime calls that one itself.
 func (a Actor) Handlers() []ActorHandler {
-	return handlersAmong(a.decl.Methods)
+	return slices.DeleteFunc(handlersAmong(a.decl.Methods), func(h ActorHandler) bool {
+		_, replaces := reflect.TypeFor[actor.Actor]().MethodByName(h.Name())
+		return replaces
+	})
 }
 
 // Name returns the name of the topic's interface type.

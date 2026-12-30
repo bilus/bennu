@@ -24,7 +24,8 @@ func Spawn[T HasActor](lv livectx.Ctx, factory func() (*T, error)) (actorsys.PID
 
 // SpawnNamed starts an actor under the name, unless a process holds the name, and returns the holder.
 // The factory runs for the caller that got the name alone.
-func SpawnNamed[T HasActor](lv livectx.Ctx, factory func() (*T, error), name string) (actorsys.PID, error) {
+// It does not compile for an actor whose ActorNameConflict has another signature than Actor's.
+func SpawnNamed[T HasActor, P ConflictHandler[T]](lv livectx.Ctx, factory func() (*T, error), name string) (actorsys.PID, error) {
 	sys, ok := livectx.System(lv).(spawner)
 	if !ok {
 		return actorsys.PID{}, errors.New("actor: spawn: the context has no actor system")

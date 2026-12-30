@@ -4,6 +4,7 @@ import (
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/livectx"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // Actor marks the struct that embeds it as an actor.
@@ -16,6 +17,9 @@ type Actor = actor.Actor
 
 // PID identifies one running actor or view.
 type PID = actorsys.PID
+
+// ActorNameConflict tells an actor that another process took its name.
+type ActorNameConflict = bus.NameConflict
 
 // ErrNoProcess is the error of a call or cast to a PID that no process runs under.
 var ErrNoProcess = actorsys.ErrNoProcess
@@ -35,8 +39,11 @@ func Spawn[T actor.HasActor](lv Ctx, factory func() (*T, error)) (PID, error) {
 //
 // When a process holds the name, SpawnNamed returns that process and the
 // factory does not run. The name is free again once the actor has ended.
-func SpawnNamed[T actor.HasActor](lv Ctx, factory func() (*T, error), name string) (PID, error) {
-	return actor.SpawnNamed(lv, factory, name) //nolint:wrapcheck // the actor system names the spawn
+//
+// An actor that loses its name to another process gets ActorNameConflict,
+// which ends it unless the actor has its own method of that name.
+func SpawnNamed[T actor.HasActor, P actor.ConflictHandler[T]](lv Ctx, factory func() (*T, error), name string) (PID, error) {
+	return actor.SpawnNamed[T, P](lv, factory, name) //nolint:wrapcheck // the actor system names the spawn
 }
 
 // Whereis returns the process that holds the name, and false for a free name.

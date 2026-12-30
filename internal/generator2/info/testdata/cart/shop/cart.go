@@ -14,3 +14,5 @@ func (c *Cart) Clear(_ bennu.Ctx)                                 { c.items = ni
 func (c *Cart) Init(bennu.Ctx) error                              { return nil }
 func (c *Cart) Len() int                                          { return len(c.items) }
 func (c *Cart) Rename(name string) error                          { return nil }
+
+func (c *Cart) ActorNameConflict(bennu.Ctx, bennu.ActorNameConflict) {}
