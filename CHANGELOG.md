@@ -28,6 +28,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A view's state may define `Init(lv bennu.Ctx) error`, which runs after each mount.
 - An actor may define `Init(lv bennu.Ctx) error`, which runs once after its factory; a Ref has no `Init`.
 - `bennu.Params` holds a mount's request data: `PathValue`, `Session`, `URL` and `Connected`.
+- `bennu.SpawnNamed(lv, factory, name)` starts one actor per name; a later call returns that actor's PID.
+- `bennu.Whereis(lv, name)` returns the PID of the actor that holds the name.
+- `bennu.Kill(lv, pid)` ends an actor after its running method; waiting callers get `bennu.ErrNoProcess`.
+- An actor's name is free again once the actor has ended.
+- `bennu.WithRegistry(r)` keeps the names in a `bus.Registry`; `bus.LocalRegistry()`, the default, serves one process.
+- An actor that loses its name gets `ActorNameConflict(lv, bennu.ActorNameConflict)`, which ends it by default.
+- An actor's own `ActorNameConflict` method replaces the default; `SpawnNamed` refuses another signature at compile time.
+- The `counters-actors` example keeps each count in an actor that views find by name.
 - `bennu.NewParams(pattern, url, session, connected)` creates `Params`, so a test can call a mount.
 - `bennu.WithBus(b)` makes a topic's broadcasts reach the subscribers in every process on the bus.
 - `bus.Network(transport)` in `bennu/pkg/bus` sends broadcasts as JSON over a `bus.Transport`, such as NATS.
