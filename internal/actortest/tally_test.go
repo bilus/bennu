@@ -8,6 +8,7 @@ import (
 
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/internal/actortest"
+	"github.com/bilus/bennu/test"
 )
 
 type fixture struct {
@@ -102,5 +103,20 @@ func TestTallyRef_Total_errNoProcess(t *testing.T) {
 	}
 	if err := ref.Reset(f.lv); !errors.Is(err, bennu.ErrNoProcess) {
 		t.Fatalf("Reset = %v; want ErrNoProcess", err)
+	}
+}
+
+func TestKill_endsActor(t *testing.T) {
+	f := startApp(t)
+	ref := f.spawnTally(t, "a")
+	if err := bennu.Kill(f.lv, ref.PID); err != nil {
+		t.Fatal(err)
+	}
+	test.AssertEventually(t, func() bool {
+		_, err := ref.Total(f.lv)
+		return errors.Is(err, bennu.ErrNoProcess)
+	}, "ErrNoProcess from the killed tally")
+	if err := bennu.Kill(f.lv, ref.PID); !errors.Is(err, bennu.ErrNoProcess) {
+		t.Fatalf("Kill of the ended tally = %v; want ErrNoProcess", err)
 	}
 }

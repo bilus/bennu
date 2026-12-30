@@ -26,6 +26,8 @@ func (*clock) Broadcast(actorsys.TopicAddress, actorsys.Message) error { return 
 
 func (*clock) Subscribe(bus.Topic, actorsys.PID) error { return nil }
 
+func (*clock) Kill(actorsys.PID) error { return nil }
+
 func TestCall_defaultTimeout(t *testing.T) {
 	t.Parallel()
 	soon, cancel := context.WithTimeout(t.Context(), time.Second)

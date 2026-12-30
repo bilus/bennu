@@ -73,11 +73,12 @@ func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 	s.mu.Lock()
 	self := s.nextPID()
 	p := &actorProcess{
-		spec:  spec,
-		self:  self,
-		ready: make(chan struct{}),
-		ended: make(chan struct{}),
-		inbox: make(chan actorsys.Message, inboxSize),
+		spec:   spec,
+		self:   self,
+		ready:  make(chan struct{}),
+		ended:  make(chan struct{}),
+		killed: make(chan struct{}),
+		inbox:  make(chan actorsys.Message, inboxSize),
 	}
 	s.processes[self] = p
 	s.mu.Unlock()
@@ -135,7 +136,29 @@ func (s *ActorSystem) Cast(ctx context.Context, to actorsys.PID, m actorsys.Mess
 	return nil
 }
 
+// Kill ends the actor to after the handler that runs at that moment; its queued messages do not run.
+// It returns without waiting for the end, so an actor can kill itself inside a handler.
+func (s *ActorSystem) Kill(to actorsys.PID) error {
+	// TODO(bilus): Kill a process of another node through the bus.
+	if to.Node != s.node {
+		return fmt.Errorf("native: kill %v: %w", to, errKillOtherNode)
+	}
+	running, ok := s.process(to)
+	if !ok {
+		return fmt.Errorf("native: kill %v: %w", to, actorsys.ErrNoProcess)
+	}
+	// TODO(bilus): Kill a view; its browser would mount a new one.
+	p, ok := running.(*actorProcess)
+	if !ok {
+		return fmt.Errorf("native: kill %s: %w", running, errKillView)
+	}
+	p.kill()
+	return nil
+}
+
 var (
+	errKillOtherNode  = errors.New("the kill of a process of another node is not supported")
+	errKillView       = errors.New("the kill of a view is not supported")
 	errNeedsCall      = errors.New("the handler returns a result, so its caller must use Call")
 	errGoroutineEnded = errors.New("the actor's goroutine ended")
 	errTookNone       = errors.New("the process took no message, since its mailbox is full or it has ended")
@@ -202,7 +225,13 @@ type actorProcess struct {
 	err   error         //exhaustruct:optional the failure of the start; set before ready closes
 	ended chan struct{} // closed when the actor's goroutine has ended
 	inbox chan actorsys.Message
+
+	killed   chan struct{} // closed by the first kill
+	killOnce sync.Once     //exhaustruct:optional
 }
+
+// kill makes the actor end after the handler that runs now; a second kill changes nothing.
+func (p *actorProcess) kill() { p.killOnce.Do(func() { close(p.killed) }) }
 
 // String returns the spec's name and the PID, for errors and the log.
 func (p *actorProcess) String() string { return fmt.Sprintf("%s %v", p.spec.Name(), p.self) }
@@ -297,7 +326,7 @@ func (p *actorProcess) Deliver(m actorsys.Message) bool {
 }
 
 // run starts the actor by its spec and then runs its handlers in turn, on the actor's own goroutine.
-// When that goroutine ends, by a failed start or by runtime.Goexit, it removes p with its subscriptions.
+// When that goroutine ends, by a failed start, a kill or runtime.Goexit, it removes p with its subscriptions.
 func (s *ActorSystem) run(p *actorProcess) {
 	started := false
 	defer func() {
@@ -323,7 +352,19 @@ func (s *ActorSystem) run(p *actorProcess) {
 	}
 	started = true
 	close(p.ready)
-	for m := range p.inbox {
+	for {
+		var m actorsys.Message
+		// A kill comes before a queued message, also when both are ready.
+		select {
+		case <-p.killed:
+			return
+		default:
+		}
+		select {
+		case <-p.killed:
+			return
+		case m = <-p.inbox:
+		}
 		var value any
 		// A panic becomes the error of its own call; the actor goes on.
 		err := safe.Run(func() (err error) {

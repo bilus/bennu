@@ -26,6 +26,14 @@ type crowdOfMeters struct {
 
 	mu     sync.Mutex
 	meters []actorsys.PID
+	owners map[string]*native.ActorSystem // the system of each node
+}
+
+// owner returns the system that runs the meter.
+func (c *crowdOfMeters) owner(pid actorsys.PID) *native.ActorSystem {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.owners[pid.Node]
 }
 
 func (c *crowdOfMeters) spawn(sys *native.ActorSystem) error {
@@ -36,6 +44,7 @@ func (c *crowdOfMeters) spawn(sys *native.ActorSystem) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.meters = append(c.meters, pid)
+	c.owners[pid.Node] = sys
 	return nil
 }
 
@@ -69,7 +78,7 @@ func TestActorSystem_stressAcrossThreeSystems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	crowd := &crowdOfMeters{systems: nil, spec: spec, mu: sync.Mutex{}, meters: nil}
+	crowd := &crowdOfMeters{systems: nil, spec: spec, mu: sync.Mutex{}, meters: nil, owners: map[string]*native.ActorSystem{}}
 	for i := range 3 {
 		on := transport
 		if i > 0 {
@@ -130,9 +139,15 @@ func TestActorSystem_stressAcrossThreeSystems(t *testing.T) {
 					if err := crowd.spawn(sys); err != nil {
 						fail("Spawn returned an error", err)
 					}
-				case step < 99:
+				case step < 98:
 					if _, err := sys.Call(patient, crowd.pick(r, true), actorsys.Message{Name: "Quit", Args: nil}); err != nil && !ended(err) {
 						fail("Quit returned another error", err)
+					}
+				case step < 99:
+					// A system kills its own meters alone.
+					pid := crowd.pick(r, true)
+					if err := crowd.owner(pid).Kill(pid); err != nil && !ended(err) {
+						fail("Kill returned another error", err)
 					}
 				default:
 					ctx, cancel := context.WithTimeout(t.Context(), 1)

@@ -40,6 +40,11 @@ func (d *desk) Subscribe(topic bus.Topic, sub actorsys.PID) error {
 	return d.err
 }
 
+func (d *desk) Kill(to actorsys.PID) error {
+	d.asked = append(d.asked, fmt.Sprint("kill ", to))
+	return d.err
+}
+
 // at returns the PID with that ID on the node n.
 func at(id uint64) actorsys.PID { return actorsys.PID{Node: "n", ID: id} }
 

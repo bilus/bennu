@@ -103,3 +103,16 @@ func TestCall_toViewRendersView(t *testing.T) {
 		return errors.Is(err, bennu.ErrNoProcess)
 	}, "ErrNoProcess from a call to the ended view")
 }
+
+func TestKill_refusesView(t *testing.T) {
+	lv, conn, page := openDesk(t)
+	if err := bennu.Kill(lv, page); err == nil || !strings.Contains(err.Error(), "the kill of a view is not supported") {
+		t.Fatalf("Kill of the view = %v; want the error that names views", err)
+	}
+	if err := livegen.Cast(lv, page, "Renamed", "fresh"); err != nil {
+		t.Fatalf("Cast to the view after the refused kill = %v", err)
+	}
+	if _, update, err := conn.ReadMessage(); err != nil || !strings.Contains(string(update), "label fresh") {
+		t.Fatalf("the view's update, read with %v, lacks the new label:\n%s", err, update)
+	}
+}

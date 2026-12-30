@@ -62,12 +62,21 @@ func Subscribe(lv Ctx, topic bus.Topic, sub actorsys.PID) error {
 	return lv.actors.Subscribe(topic, sub) //nolint:wrapcheck // the actor system names the call
 }
 
+// Kill ends the actor to after the handler that runs at that moment.
+func Kill(lv Ctx, to actorsys.PID) error {
+	if lv.actors == nil {
+		return errNoActors
+	}
+	return lv.actors.Kill(to) //nolint:wrapcheck // the actor system names the kill
+}
+
 // actorSystem is what a context needs from the engine that runs actors.
 type actorSystem interface {
 	Call(ctx context.Context, to actorsys.PID, m actorsys.Message) (any, error)
 	Cast(ctx context.Context, to actorsys.PID, m actorsys.Message) error
 	Broadcast(topic actorsys.TopicAddress, m actorsys.Message) error
 	Subscribe(topic bus.Topic, sub actorsys.PID) error
+	Kill(to actorsys.PID) error
 }
 
 var errNoActors = errors.New("livectx: the context has no actor system")
