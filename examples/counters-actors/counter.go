@@ -3,6 +3,7 @@ package main
 import "github.com/bilus/bennu"
 
 // Counter owns one count, so a page that opens again shows the count it left.
+// One actor runs per id, under the name "counter/" and the id.
 type Counter struct {
 	bennu.Actor //exhaustruct:optional
 

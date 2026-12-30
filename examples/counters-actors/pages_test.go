@@ -153,7 +153,7 @@ func TestCounters_serveNew_redirectsToNewCounter(t *testing.T) {
 	}
 }
 
-func TestCounters_mount_keepsCountAfterViewRestart(t *testing.T) {
+func TestCounterView_Init_keepsCountAfterViewRestart(t *testing.T) {
 	server, path := startCounters(t)
 	view := join(t, server, path)
 	view.click(t, "Inc")
@@ -171,7 +171,7 @@ func TestCounters_mount_keepsCountAfterViewRestart(t *testing.T) {
 	again.waitForCount(t, 3)
 }
 
-func TestCounters_mount_separateCountPerID(t *testing.T) {
+func TestCounterView_Init_separateCountPerID(t *testing.T) {
 	server, path := startCounters(t)
 	other := newCounter(t, server)
 	view := join(t, server, path)
@@ -182,18 +182,20 @@ func TestCounters_mount_separateCountPerID(t *testing.T) {
 	}
 }
 
-func TestCounters_mount_unknownCounter(t *testing.T) {
+func TestCounterView_Init_startsCounterOfAnyID(t *testing.T) {
 	server, _ := startCounters(t)
-	if status, _ := get(t, server, "/counters/9"); status == http.StatusOK {
-		t.Fatal("GET /counters/9: status 200 for a counter that was never created")
+	if got := shownCount(t, server, "/counters/9"); got != "0" {
+		t.Fatalf("the page of an id without a counter shows %s; want a new counter at 0", got)
 	}
 }
 
-func TestCounterView_Reset_updatesOtherView(t *testing.T) {
+func TestCounterView_Init_sharesCounterAmongViews(t *testing.T) {
 	server, path := startCounters(t)
-	clicking, watching := join(t, server, path), join(t, server, path)
-	clicking.click(t, "Inc")
-	watching.waitForCount(t, 1)
-	clicking.click(t, "Reset")
-	watching.waitForCount(t, 0)
+	first, second := join(t, server, path), join(t, server, path)
+	first.click(t, "Inc")
+	second.waitForCount(t, 1)
+	second.click(t, "Inc")
+	first.waitForCount(t, 2)
+	first.click(t, "Reset")
+	second.waitForCount(t, 0)
 }

@@ -1,25 +1,22 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"strconv"
-	"sync"
+	"sync/atomic"
 
 	"github.com/bilus/bennu"
 )
 
-// counters serves the counter pages and keeps the actor of each counter.
+// counters serves the counter pages.
 //
 // A count lasts as long as the program: no actor ends, and none is stored.
 type counters struct {
 	http.Handler //exhaustruct:optional
 
-	app bennu.App
-
-	mu   sync.Mutex            //exhaustruct:optional
-	refs map[string]CounterRef // the actor of each counter, by the counter's id
+	app  bennu.App
+	last atomic.Int64 //exhaustruct:optional the id of the newest counter
 }
 
 // counterView is the page state of /counters/{id}: the count as the actor last announced it.
@@ -29,63 +26,44 @@ type counterView struct {
 	N int //exhaustruct:optional
 
 	id      string
-	counter CounterRef
+	counter CounterRef //exhaustruct:optional set by Init
 }
 
-// newCounters returns the handler of the counter pages, with no counters.
+// newCounters returns the handler of the counter pages.
 func newCounters() (*counters, error) {
 	app, err := bennu.NewApp()
 	if err != nil {
 		return nil, fmt.Errorf("counters: %w", err)
 	}
-	c := &counters{app: app, refs: map[string]CounterRef{}}
+	c := &counters{app: app}
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", http.RedirectHandler("/counters/new", http.StatusSeeOther))
 	mux.HandleFunc("GET /counters/new", c.serveNew)
-	mux.Handle(c.app.Handler("/counters/{id}", counterPageTree, c.mount))
+	mux.Handle(c.app.Handler("/counters/{id}", counterPageTree, mount))
 	mux.Handle(c.app.Assets())
 	mux.Handle(c.app.Socket())
 	c.Handler = mux
 	return c, nil
 }
 
-// create spawns the actor of a new counter and returns the counter's id.
-func (c *counters) create(ctx context.Context) (string, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	id := strconv.Itoa(len(c.refs) + 1)
-	pid, err := bennu.Spawn(c.app.Ctx(ctx), func() (*Counter, error) { return &Counter{id: id}, nil })
-	if err != nil {
-		return "", fmt.Errorf("counter %s: %w", id, err)
-	}
-	c.refs[id] = CounterRef{PID: pid}
-	return id, nil
-}
-
-// serveNew creates a counter and sends the browser to its page.
+// serveNew sends the browser to the page of an unused id; the page's view starts the counter.
 func (c *counters) serveNew(w http.ResponseWriter, r *http.Request) {
-	id, err := c.create(r.Context())
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	http.Redirect(w, r, "/counters/"+id, http.StatusSeeOther)
+	http.Redirect(w, r, "/counters/"+strconv.FormatInt(c.last.Add(1), 10), http.StatusSeeOther)
 }
 
-// mount creates the view of a counter; an unknown id is an error.
-func (c *counters) mount(params bennu.Params) (*counterView, error) {
-	id := params.PathValue("id")
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	ref, ok := c.refs[id]
-	if !ok {
-		return nil, fmt.Errorf("no counter %q", id)
-	}
-	return &counterView{id: id, counter: ref}, nil
+// mount creates the view of the counter with the id of the path.
+func mount(params bennu.Params) (*counterView, error) {
+	return &counterView{id: params.PathValue("id")}, nil
 }
 
-// Init subscribes before it reads the count, so no change between the two is lost.
+// Init finds the counter's actor by its name and starts it for the first view of the id.
+// It subscribes before it reads the count, so no change between the two is lost.
 func (v *counterView) Init(lv bennu.Ctx) error {
+	pid, err := bennu.SpawnNamed(lv, func() (*Counter, error) { return &Counter{id: v.id}, nil }, "counter/"+v.id)
+	if err != nil {
+		return fmt.Errorf("counter %s: %w", v.id, err)
+	}
+	v.counter = CounterRef{PID: pid}
 	if err := (CounterEventsTopic{Name: v.id}).Subscribe(lv, v); err != nil {
 		return err
 	}
