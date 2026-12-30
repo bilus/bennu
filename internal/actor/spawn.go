@@ -11,7 +11,7 @@ import (
 // Spawn starts an actor with factory's result as its state and returns after its Init.
 // It returns the error of the factory or of Init, and then no process stays.
 // It does not compile for an actor whose Init has another signature than Actor's.
-func Spawn[T HasActor, P Initializer[T]](lv livectx.Ctx, factory func() (*T, error)) (actorsys.PID, error) {
+func Spawn[T HasActor, P InitWitness[T]](lv livectx.Ctx, factory func() (*T, error)) (actorsys.PID, error) {
 	sys, ok := livectx.System(lv).(spawner)
 	if !ok {
 		return actorsys.PID{}, errors.New("actor: spawn: the context has no actor system")
