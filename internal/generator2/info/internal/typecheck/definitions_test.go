@@ -232,6 +232,37 @@ func TestDefinitions_LookupExpression_templateCall(t *testing.T) {
 	}
 }
 
+func TestExpression_PointerParam(t *testing.T) {
+	const state = "import \"bytes\"\n\ntype Middle struct{}\n\nfunc (m *Middle) Inc(lv bennu.Ctx) {}\n\ntype Incer interface{ Inc(lv bennu.Ctx) }\n\ntype Counter struct {\n\tCount int\n\tMid   Middle\n\tPtr   *Middle\n\tFace  Incer\n\tBuf   bytes.Buffer\n}\n"
+	cases := []struct {
+		name    string
+		handler string
+		want    string // the parameter of the method value's receiver; empty for none
+	}{
+		{name: "a field of a named type", handler: "c.Mid.Inc", want: "m *Middle"},
+		{name: "a pointer field", handler: "c.Ptr.Inc", want: "m *Middle"},
+		{name: "a field of an interface type", handler: "c.Face.Inc", want: ""},
+		{name: "a field of a type of another package", handler: "c.Buf.Reset", want: ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			defs, _, attr := handlerPage(t, state, c.handler)
+			value := lookupExpression(t, defs, attr).MethodValue
+			if value == nil {
+				t.Fatal("got no method value")
+			}
+			param, ok := value.Receiver.PointerParam()
+			got := ""
+			if ok {
+				got = param.Name + " " + param.Type.Fragment
+			}
+			if got != c.want {
+				t.Errorf("got the parameter %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 func TestExpression_FieldNames(t *testing.T) {
 	const state = "type Counter struct {\n\tCount int\n\tMid   Middle\n}\n\ntype Middle struct{ Deep *Counter }\n\nfunc (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }\n\nfunc (m *Middle) Inc(lv bennu.Ctx) {}\n"
 	cases := []struct {

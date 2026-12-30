@@ -79,6 +79,31 @@ func (e Expression) FieldNames() []string {
 	return names
 }
 
+// PointerParam returns a parameter for a pointer to the expression's value.
+// It reports false unless the value's type, or the type that it points to,
+// is a named type of the checked package that is no interface.
+//
+//	b.Left of the type Cell, b.Right of the type *Cell    c *Cell
+func (e Expression) PointerParam() (Param, bool) {
+	if e.Type.Type == nil {
+		return Param{Name: "", Type: Type{Type: nil, Fragment: "", Results: nil}, Imports: nil}, false
+	}
+	t := types.Unalias(e.Type.Type)
+	if ptr, ok := t.(*types.Pointer); ok {
+		t = types.Unalias(ptr.Elem())
+	}
+	named, ok := t.(*types.Named)
+	if !ok || types.IsInterface(named) || named.TypeArgs().Len() > 0 || e.root == nil || named.Obj().Pkg() != e.root.Pkg() {
+		return Param{Name: "", Type: Type{Type: nil, Fragment: "", Results: nil}, Imports: nil}, false
+	}
+	name := named.Obj().Name()
+	return Param{
+		Name:    strings.ToLower(name[:1]),
+		Type:    Type{Type: types.NewPointer(named), Fragment: "*" + name, Results: nil},
+		Imports: nil,
+	}, true
+}
+
 // IsLocal reports whether the expression starts at a local variable of that
 // name.
 //
