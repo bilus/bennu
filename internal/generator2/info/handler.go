@@ -22,6 +22,16 @@ func (a HandlerAttribute) Receiver() Param {
 	return a.receiver
 }
 
+// Field returns the receiver of a handler of a field of the state. It
+// reports false for a handler of the state itself.
+func (a HandlerAttribute) Field() (FieldReceiver, bool) {
+	if a.field == nil {
+		var zero FieldReceiver
+		return zero, false
+	}
+	return *a.field, true
+}
+
 // Method returns the name of the handling method.
 func (a HandlerAttribute) Method() string {
 	return a.method
@@ -92,7 +102,7 @@ func newHandlerAttribute(defs *typecheck.Definitions, a *parser.ExpressionAttrib
 		return RejectedHandlerAttribute{attributeNode: attributeNode{node: a}, err: err}, true
 	}
 	state, _ := t.State()
-	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: ctx, receiver: state, method: method.Name(), decl: methodDecl(defs, a), value: method.Expr}, true
+	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: ctx, receiver: state, method: method.Name(), decl: methodDecl(defs, a), value: method.Expr, field: nil}, true
 }
 
 // handlerError returns the reason why a live template's event binding
@@ -189,5 +199,5 @@ func textHandlerAttribute(defs *typecheck.Definitions, a *parser.ExpressionAttri
 	if i < 0 {
 		return nil, false
 	}
-	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: params[0], receiver: params[1:][i], method: sel.Sel.Name, decl: methodDecl(defs, a), value: a.Expression}, true
+	return HandlerAttribute{attributeNode: attributeNode{node: a}, ctx: params[0], receiver: params[1:][i], method: sel.Sel.Name, decl: methodDecl(defs, a), value: a.Expression, field: nil}, true
 }

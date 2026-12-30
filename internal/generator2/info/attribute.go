@@ -29,6 +29,31 @@ type HandlerAttribute struct {
 	method   string
 	decl     *FunctionDecl[Func] // nil when the expression names no declared method
 	value    parser.Expression   // the method value, c.Inc of c.Inc(lv)
+	field    *FieldReceiver      // nil for a handler of the state itself
+}
+
+// FieldReceiver is a handler's receiver that is a field of the state.
+//
+//	b.Left of b.Left.Inc
+type FieldReceiver struct {
+	path    Path
+	expr    parser.Expression
+	pointer bool
+}
+
+// Path returns the way from the state to the field.
+func (r FieldReceiver) Path() Path {
+	return r.path
+}
+
+// Expr returns the receiver as the template writes it.
+func (r FieldReceiver) Expr() parser.Expression {
+	return r.expr
+}
+
+// IsPointer reports whether the receiver's type is a pointer.
+func (r FieldReceiver) IsPointer() bool {
+	return r.pointer
 }
 
 // RejectedHandlerAttribute is an invalid event binding of a live template.
