@@ -22,6 +22,8 @@ func ProxyPath(goPath string) string {
 
 // Proxies returns one proxy file per Go file that declares actors or topics.
 func Proxies(actors []info.Actor, topics []info.Topic) ([]Output, error) {
+	qudyMu.Lock()
+	defer qudyMu.Unlock()
 	var paths []string
 	packages := map[string]string{} // the package name of each Go file with a proxy file
 	for _, a := range actors {

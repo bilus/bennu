@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/bilus/bennu/internal/generator2"
@@ -133,5 +134,47 @@ func TestGenerate_WithCWDRelative(t *testing.T) {
 	err := generator2.Generate(".", generator2.WithCWD("mod"))
 	if want := "the working directory mod is not absolute"; err == nil || err.Error() != want {
 		t.Errorf("got the error %v, want %s", err, want)
+	}
+}
+
+func TestGenerate_concurrentCalls(t *testing.T) {
+	files := map[string]string{
+		"state.go":   "package main\n\nimport \"github.com/bilus/bennu\"\n\ntype Counter struct{ Count int }\n\nfunc (c *Counter) Inc(lv bennu.Ctx) { c.Count++ }\n",
+		"page.templ": "package main\n\nimport \"github.com/bilus/bennu\"\n\ntempl page(lv bennu.Ctx, c *Counter) {\n\t<p>{ c.Count }</p>\n\t<button phx-click={ c.Inc }>+</button>\n}\n",
+	}
+	generated := func(dir string) string {
+		var text strings.Builder
+		for _, name := range []string{"page_templ.go", "page_live.go"} {
+			file, err := os.ReadFile(filepath.Join(dir, name)) //nolint:gosec // The test wrote the directory.
+			if err != nil {
+				t.Error(err)
+			}
+			text.Write(file)
+		}
+		// A line directive names the module's own directory.
+		return strings.ReplaceAll(text.String(), dir, "")
+	}
+	serial := gentest.WriteModule(t, "generate.test", files)
+	if err := generator2.Generate(serial, generator2.WithCWD(serial)); err != nil {
+		t.Fatal(err)
+	}
+	want := generated(serial)
+
+	const calls = 16
+	dirs := make([]string, calls)
+	errs := make([]error, calls)
+	var wg sync.WaitGroup
+	for i := range calls {
+		dirs[i] = gentest.WriteModule(t, "generate.test", files)
+		wg.Go(func() { errs[i] = generator2.Generate(dirs[i], generator2.WithCWD(dirs[i])) })
+	}
+	wg.Wait()
+	for i, dir := range dirs {
+		if errs[i] != nil {
+			t.Fatal(errs[i])
+		}
+		if got := generated(dir); got != want {
+			t.Errorf("call %d generated\n%s\nwant\n%s", i, got, want)
+		}
 	}
 }

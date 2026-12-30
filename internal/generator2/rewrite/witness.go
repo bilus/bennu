@@ -1,6 +1,7 @@
 package rewrite
 
 import (
+	"sync"
 	parser "github.com/a-h/templ/parser/v2"
 
 	"github.com/bilus/bennu/internal/generator2/info"
@@ -13,14 +14,25 @@ import (
 //	c.Inc    livegen.Method[func(bennu.Ctx)](/*line page.templ:6:23*/c.Inc/*line page_templ.go:41:95*/)
 func witnessedHandler(h info.HandlerAttribute, method parser.Expression, templPath string) string {
 	pinned := marked(method, templPath)
-	return qudyCapture(func() { emitHandlerWitness(h, pinned) })
+	return qudyCaptureSafe(func() { emitHandlerWitness(h, pinned) })
 }
 
 // stringCall returns a value inside the runtime's call of its String method.
 //
 //	s.At    livegen.String(s.At)
 func stringCall(value string) string {
-	return qudyCapture(func() { emitStringCall(value) })
+	return qudyCaptureSafe(func() { emitStringCall(value) })
+}
+
+// qudyMu protects the package's shared qudy runtime.
+var qudyMu sync.Mutex
+
+// qudyCaptureSafe runs f and returns the text of its output lines. It is safe
+// for concurrent use. A call of qudyCaptureSafe from f deadlocks.
+func qudyCaptureSafe(f func()) string {
+	qudyMu.Lock()
+	defer qudyMu.Unlock()
+	return qudyCapture(f)
 }
 
 // marked returns an expression's text between two line markers, so the

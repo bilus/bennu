@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
-	goparser "go/parser"
 	"go/printer"
 	"go/token"
 	"go/types"
@@ -15,6 +14,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	goparser "go/parser"
 
 	parser "github.com/a-h/templ/parser/v2"
 	"golang.org/x/tools/go/packages"
@@ -304,7 +305,18 @@ func (l location) String() string {
 // buildCheckFileSource returns the text of a templ file's type check file, for
 // the definitions or for the declarations.
 func buildCheckFileSource(s TemplFile, definitions bool, live map[*parser.HTMLTemplate]bool) []byte {
-	return []byte(qudyCapture(func() { emitCheckFile(s, definitions, live) }))
+	return []byte(qudyCaptureSafe(func() { emitCheckFile(s, definitions, live) }))
+}
+
+// qudyMu protects the package's shared qudy runtime.
+var qudyMu sync.Mutex
+
+// qudyCaptureSafe runs f and returns the text of its output lines. It is safe
+// for concurrent use. A call of qudyCaptureSafe from f deadlocks.
+func qudyCaptureSafe(f func()) string {
+	qudyMu.Lock()
+	defer qudyMu.Unlock()
+	return qudyCapture(f)
 }
 
 // collectTemplates returns each template of the files keyed by the location

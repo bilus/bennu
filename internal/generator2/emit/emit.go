@@ -9,6 +9,7 @@ import (
 	"go/format"
 	"maps"
 	"slices"
+	"sync"
 
 	"github.com/a-h/templ"
 	templgen "github.com/a-h/templ/generator"
@@ -31,8 +32,13 @@ var livegenImport = info.NewImportStatement("", "github.com/bilus/bennu/livegen"
 // templImport is the import of templ's runtime for generated code.
 var templImport = info.NewImportStatement("", "github.com/a-h/templ")
 
+// qudyMu protects the package's shared qudy runtime.
+var qudyMu sync.Mutex
+
 // Emit returns the Go files generated based on a .templ file.
 func Emit(p *info.Package, f info.TemplFile) ([]Output, error) {
+	qudyMu.Lock()
+	defer qudyMu.Unlock()
 	templGo, err := templCode(f)
 	if err != nil {
 		return nil, generr.WrapTemplateError(f.Path(), err)

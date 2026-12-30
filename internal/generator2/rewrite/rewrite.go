@@ -44,7 +44,7 @@ func Handlers(p *info.Package, f info.TemplFile) error {
 			addReferencedImports(f, p.Imports())
 		}
 		var emitErr error
-		a.Node().Expression.Value = qudyCapture(func() { emitErr = emitHandlerCall(h, witnessed) })
+		a.Node().Expression.Value = qudyCaptureSafe(func() { emitErr = emitHandlerCall(h, witnessed) })
 		if emitErr != nil {
 			return emitErr
 		}
@@ -132,7 +132,7 @@ func withPathCtx(call string, path info.Path) (string, error) {
 		parenthesized = true
 	}
 	var emitErr error
-	ctx := qudyCapture(func() { emitErr = emitPathCtx(call[from:to], parenthesized, path) })
+	ctx := qudyCaptureSafe(func() { emitErr = emitPathCtx(call[from:to], parenthesized, path) })
 	if emitErr != nil {
 		return "", emitErr
 	}
