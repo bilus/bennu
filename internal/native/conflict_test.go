@@ -1,7 +1,9 @@
 package native_test
 
 import (
+	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,11 +14,13 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// disputed is a registry whose test reports a name conflict to the node that joined.
+// disputed is a registry whose test takes a name away from the process that holds it.
 type disputed struct {
 	bus.Registry
 
 	report func(bus.NameConflict)
+	mu     sync.Mutex         //exhaustruct:optional
+	keys   map[bus.PID]string // the name that each process registered
 }
 
 func (d *disputed) Join(node string, lost func(bus.NameConflict)) (func(), error) {
@@ -24,10 +28,38 @@ func (d *disputed) Join(node string, lost func(bus.NameConflict)) (func(), error
 	return d.Registry.Join(node, lost) //nolint:wrapcheck // the test reads the error as it is
 }
 
+func (d *disputed) Register(ctx context.Context, name string, pid bus.PID) (bus.PID, error) {
+	d.mu.Lock()
+	d.keys[pid] = name
+	d.mu.Unlock()
+	return d.Registry.Register(ctx, name, pid) //nolint:wrapcheck // the test reads the error as it is
+}
+
+// take tells the node that the process far away took the name of loser.
+func (d *disputed) take(loser bus.PID) {
+	d.mu.Lock()
+	name := d.keys[loser]
+	d.mu.Unlock()
+	d.report(bus.NameConflict{Name: name, Loser: loser, Winner: far})
+}
+
+// far is a process of another node.
+var far = actorsys.PID{Node: "far", ID: 7}
+
+// keeperSpec returns the spec of keepers that pass each conflict to lost.
+func keeperSpec(t *testing.T, lost chan bus.NameConflict) actor.Spec {
+	t.Helper()
+	spec, err := actor.NewSpec[livectx.Ctx](func() (*keeper, error) { return &keeper{Actor: actor.Actor{}, lost: lost}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return spec
+}
+
 // systemWithDisputes returns an actor system and the registry that reports conflicts to it.
 func systemWithDisputes(t *testing.T) (*native.ActorSystem, *disputed) {
 	t.Helper()
-	names := &disputed{Registry: bus.LocalRegistry(), report: nil}
+	names := &disputed{Registry: bus.LocalRegistry(), report: nil, keys: map[bus.PID]string{}}
 	sys, err := native.NewActorSystemWith(bus.Local(), names)
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +84,7 @@ func TestActorSystem_SpawnNamed_conflictEndsActor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	names.report(bus.NameConflict{Name: "meter/1", Loser: pid, Winner: actorsys.PID{Node: "far", ID: 7}})
+	names.take(pid)
 	assertFree(t, sys, "meter/1")
 	if _, err := sys.Call(t.Context(), pid, add(1)); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("a call to the actor that lost its name = %v; want ErrNoProcess", err)
@@ -62,16 +94,13 @@ func TestActorSystem_SpawnNamed_conflictEndsActor(t *testing.T) {
 func TestActorSystem_SpawnNamed_conflictReachesOwnHandler(t *testing.T) {
 	sys, names := systemWithDisputes(t)
 	lost := make(chan bus.NameConflict, 1)
-	spec, err := actor.NewSpec[livectx.Ctx](func() (*keeper, error) { return &keeper{Actor: actor.Actor{}, lost: lost}, nil })
+	pid, err := sys.SpawnNamed(t.Context(), keeperSpec(t, lost), "keeper/1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pid, err := sys.SpawnNamed(t.Context(), spec, "keeper/1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	conflict := bus.NameConflict{Name: "keeper/1", Loser: pid, Winner: actorsys.PID{Node: "far", ID: 7}}
-	names.report(conflict)
+	// The handler gets the name of the spawn, not the name that the registry holds.
+	conflict := bus.NameConflict{Name: "keeper/1", Loser: pid, Winner: far}
+	names.take(pid)
 	select {
 	case got := <-lost:
 		if got != conflict {
@@ -95,7 +124,7 @@ func TestActorSystem_conflictForEndedActor(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertFree(t, sys, "meter/1")
-	names.report(bus.NameConflict{Name: "meter/1", Loser: pid, Winner: actorsys.PID{Node: "far", ID: 7}})
+	names.take(pid)
 	if _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "meter/1"); err != nil {
 		t.Fatalf("SpawnNamed after a conflict for an ended actor = %v", err)
 	}

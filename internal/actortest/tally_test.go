@@ -143,11 +143,14 @@ func TestSpawnNamed_returnsHolderOfName(t *testing.T) {
 	if got, err := (actortest.TallyRef{PID: second}).Total(f.lv); got != 2 || err != nil {
 		t.Fatalf("Total through the second PID = %v, %v; want 2", got, err)
 	}
-	if holder, held, err := bennu.Whereis(f.lv, "tally/a"); holder != first || !held || err != nil {
+	if holder, held, err := bennu.Whereis[actortest.Tally](f.lv, "tally/a"); holder != first || !held || err != nil {
 		t.Fatalf("Whereis = %v, %v, %v; want %v", holder, held, err, first)
 	}
-	if holder, held, err := bennu.Whereis(f.lv, "tally/b"); !holder.IsZero() || held || err != nil {
+	if holder, held, err := bennu.Whereis[actortest.Tally](f.lv, "tally/b"); !holder.IsZero() || held || err != nil {
 		t.Fatalf("Whereis of a free name = %v, %v, %v; want no holder", holder, held, err)
+	}
+	if holder, held, err := bennu.Whereis[actortest.Auditor](f.lv, "tally/a"); !holder.IsZero() || held || err != nil {
+		t.Fatalf("Whereis of an auditor = %v, %v, %v; want no holder, since a tally holds the name", holder, held, err)
 	}
 }
 

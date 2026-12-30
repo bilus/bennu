@@ -37,8 +37,9 @@ func Spawn[T actor.HasActor, P actor.CallbackWitness[T]](lv Ctx, factory func() 
 
 // SpawnNamed starts an actor under the name and returns its PID after its Init.
 //
-// When a process holds the name, SpawnNamed returns that process and the
-// factory does not run. The name is free again once the actor has ended.
+// When an actor of type T holds the name, SpawnNamed returns that actor and
+// the factory does not run. The name is free again once the actor has ended.
+// Each actor type has its own names.
 //
 // An actor that loses its name to another process gets OnActorNameConflict,
 // which ends it unless the actor has its own method of that name.
@@ -46,9 +47,9 @@ func SpawnNamed[T actor.HasActor, P actor.CallbackWitness[T]](lv Ctx, factory fu
 	return actor.SpawnNamed[T, P](lv, factory, name) //nolint:wrapcheck // the actor system names the spawn
 }
 
-// Whereis returns the process that holds the name, and false for a free name.
-func Whereis(lv Ctx, name string) (PID, bool, error) {
-	return actor.Whereis(lv, name) //nolint:wrapcheck // the actor system names the lookup
+// Whereis returns the actor of type T that holds the name, and false for a name that no T holds.
+func Whereis[T actor.HasActor](lv Ctx, name string) (PID, bool, error) {
+	return actor.Whereis[T](lv, name) //nolint:wrapcheck // the actor system names the lookup
 }
 
 // Kill ends the actor after the handler that runs at that moment; its queued messages do not run.

@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/url"
 	"reflect"
+	"strings"
 	"sync"
 
 	"github.com/bilus/bennu/internal/actor"
@@ -81,13 +82,17 @@ func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 	return s.start(s.admit(spec, ""))
 }
 
-// SpawnNamed starts an actor by the spec under the name, unless a process holds the name.
+// SpawnNamed starts an actor by the spec under the name, unless an actor of the spec holds the name.
 // It returns the holder's PID then, without a start, and before the holder's own start has ended.
 // The name is free again when the actor has ended, or when its start failed.
+// Each spec has its own names, so actors of two specs can hold one name at once.
 func (s *ActorSystem) SpawnNamed(ctx context.Context, spec actor.Spec, name string) (actorsys.PID, error) {
+	if name == "" {
+		return actorsys.PID{}, fmt.Errorf("native: spawn %s as %q: %w", spec.Name(), name, errNoName)
+	}
 	// NOTE: The process exists before Register, so a call to the new holder waits for its start.
 	p := s.admit(spec, name)
-	holder, err := s.names.Register(ctx, name, p.self)
+	holder, err := s.names.Register(ctx, registryKey(spec.Name(), name), p.self)
 	if err != nil || holder != p.self {
 		s.dismiss(p)
 	}
@@ -100,11 +105,11 @@ func (s *ActorSystem) SpawnNamed(ctx context.Context, spec actor.Spec, name stri
 	return s.start(p)
 }
 
-// Whereis returns the process that holds the name, and false for a free name.
-func (s *ActorSystem) Whereis(ctx context.Context, name string) (actorsys.PID, bool, error) {
-	holder, held, err := s.names.Whereis(ctx, name)
+// Whereis returns the actor of the named spec that holds the name, and false for a name that none holds.
+func (s *ActorSystem) Whereis(ctx context.Context, spec, name string) (actorsys.PID, bool, error) {
+	holder, held, err := s.names.Whereis(ctx, registryKey(spec, name))
 	if err != nil {
-		return actorsys.PID{}, false, fmt.Errorf("native: whereis %q: %w", name, err)
+		return actorsys.PID{}, false, fmt.Errorf("native: whereis %s %q: %w", spec, name, err)
 	}
 	return holder, held, nil
 }
@@ -173,6 +178,7 @@ func (s *ActorSystem) Kill(to actorsys.PID) error {
 }
 
 var (
+	errNoName         = errors.New("the name is empty")
 	errNeverStarted   = errors.New("the actor never started, since another process holds its name")
 	errKillOtherNode  = errors.New("the kill of a process of another node is not supported")
 	errKillView       = errors.New("the kill of a view is not supported")
@@ -229,8 +235,15 @@ func (in incoming) Call(ctx context.Context, to actorsys.PID, m bus.Message) (an
 }
 
 // conflict casts the lost name to the actor that held it; the actor's handler decides whether it ends.
+// The actor gets the name of its spawn, without its spec.
 // It returns before the cast, so a registry never waits for a full mailbox.
 func (s *ActorSystem) conflict(lost bus.NameConflict) {
+	running, _ := s.process(lost.Loser)
+	p, ok := running.(*actorProcess)
+	if !ok {
+		return // the loser has ended
+	}
+	lost.Name = strings.TrimPrefix(lost.Name, registryKey(p.spec.Name(), ""))
 	safe.Go(func() error {
 		err := s.Cast(context.Background(), lost.Loser, actor.NameConflictMessage(lost))
 		if err != nil && !errors.Is(err, actorsys.ErrNoProcess) {
@@ -239,6 +252,9 @@ func (s *ActorSystem) conflict(lost bus.NameConflict) {
 		return nil
 	})
 }
+
+// registryKey returns the registry's key of a name among the actors of one spec.
+func registryKey(spec, name string) string { return spec + "/" + name }
 
 // admit gives a new actor its PID and returns it before its start; name is empty for an actor without a name.
 func (s *ActorSystem) admit(spec actor.Spec, name string) *actorProcess {
@@ -404,7 +420,7 @@ func (s *ActorSystem) run(p *actorProcess) {
 		s.unregister(p.self)
 		s.mu.Unlock()
 		if p.name != "" {
-			if err := s.names.Unregister(p.name, p.self); err != nil {
+			if err := s.names.Unregister(registryKey(p.spec.Name(), p.name), p.self); err != nil {
 				log.Printf("native: the name %q of %s stays taken: %v", p.name, p, err)
 			}
 		}

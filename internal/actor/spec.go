@@ -104,6 +104,9 @@ func NewSpec[C any, T HasActor](factory func() (*T, error)) (Spec, error) {
 	return Spec{name: name, handlers: handlers, start: start}, nil
 }
 
+// SpecName returns the name of the spec of the actors of type T.
+func SpecName[T HasActor]() string { return nameOf(reflect.TypeFor[T]()) }
+
 // Name returns the name that addresses use for this spec.
 func (s Spec) Name() string { return s.name }
 

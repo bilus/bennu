@@ -3,6 +3,7 @@ package native_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -38,11 +39,11 @@ func (w *workshop) spec(t *testing.T) actor.Spec {
 	return spec
 }
 
-// assertFree waits until no process holds the name.
+// assertFree waits until no meter holds the name.
 func assertFree(t *testing.T, sys *native.ActorSystem, name string) {
 	t.Helper()
 	test.AssertEventually(t, func() bool {
-		_, held, err := sys.Whereis(t.Context(), name)
+		_, held, err := sys.Whereis(t.Context(), actor.SpecName[meter](), name)
 		return err == nil && !held
 	}, "the free name %q", name)
 }
@@ -65,7 +66,7 @@ func TestActorSystem_SpawnNamed_oneActorPerName(t *testing.T) {
 	if got := w.built.Load(); got != 2 {
 		t.Fatalf("the factory ran %d times; want once per name", got)
 	}
-	if holder, held, err := sys.Whereis(t.Context(), "meter/1"); holder != first || !held || err != nil {
+	if holder, held, err := sys.Whereis(t.Context(), actor.SpecName[meter](), "meter/1"); holder != first || !held || err != nil {
 		t.Fatalf("Whereis = %v, %v, %v; want %v", holder, held, err, first)
 	}
 	if got, err := sys.Call(t.Context(), again, add(1)); got != 1 || err != nil {
@@ -147,26 +148,86 @@ func TestActorSystem_SpawnNamed_freesNameWhenActorEnds(t *testing.T) {
 	}
 }
 
-func TestActorSystem_SpawnNamed_errorOfRegistry(t *testing.T) {
-	sys := native.NewActorSystemWithNode("n", bus.Local())
+func TestActorSystem_SpawnNamed_emptyName(t *testing.T) {
 	w := new(workshop)
-	_, err := sys.SpawnNamed(t.Context(), w.spec(t), "")
-	const want = "native: spawn github.com/bilus/bennu/internal/native_test.meter as \"\": bus: register <n.1>: the name is empty"
+	_, err := native.NewActorSystem().SpawnNamed(t.Context(), w.spec(t), "")
+	const want = "native: spawn github.com/bilus/bennu/internal/native_test.meter as \"\": the name is empty"
 	if err == nil || err.Error() != want {
 		t.Fatalf("SpawnNamed = %v\nwant %s", err, want)
 	}
 	if got := w.built.Load(); got != 0 {
 		t.Fatalf("the factory ran %d times; want none", got)
 	}
+}
+
+var errRefused = errors.New("the registry refuses every name")
+
+// refusing is a registry that gives out no name and remembers the process that asked.
+type refusing struct {
+	bus.Registry
+
+	asked bus.PID
+}
+
+func (r *refusing) Register(_ context.Context, _ string, pid bus.PID) (bus.PID, error) {
+	r.asked = pid
+	return bus.PID{}, errRefused
+}
+
+func TestActorSystem_SpawnNamed_errorOfRegistry(t *testing.T) {
+	names := &refusing{Registry: bus.LocalRegistry(), asked: bus.PID{}}
+	sys, err := native.NewActorSystemWith(bus.Local(), names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := new(workshop)
+	_, err = sys.SpawnNamed(t.Context(), w.spec(t), "meter/1")
+	const start = "native: spawn github.com/bilus/bennu/internal/native_test.meter as \"meter/1\": "
+	if !errors.Is(err, errRefused) || !strings.HasPrefix(err.Error(), start) {
+		t.Fatalf("SpawnNamed = %v\nwant the registry's error after %s", err, start)
+	}
+	if got := w.built.Load(); got != 0 {
+		t.Fatalf("the factory ran %d times; want none", got)
+	}
 	soon, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	if _, err := sys.Call(soon, actorsys.PID{Node: "n", ID: 1}, add(1)); !errors.Is(err, actorsys.ErrNoProcess) {
+	if _, err := sys.Call(soon, names.asked, add(1)); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("a call to the refused actor's PID = %v; want ErrNoProcess", err)
 	}
 }
 
+func TestActorSystem_SpawnNamed_sameNameForTwoSpecs(t *testing.T) {
+	sys := native.NewActorSystem()
+	measured, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, err := sys.SpawnNamed(t.Context(), keeperSpec(t, nil), "1")
+	if err != nil || kept == measured {
+		t.Fatalf("SpawnNamed of a keeper = %v, %v; want another actor than the meter %v", kept, err, measured)
+	}
+	if alive, err := sys.Call(t.Context(), kept, actorsys.Message{Name: "Alive", Args: nil}); alive != true || err != nil {
+		t.Fatalf("Alive = %v, %v; want a keeper under the PID %v", alive, err, kept)
+	}
+	for spec, want := range map[string]actorsys.PID{actor.SpecName[meter](): measured, actor.SpecName[keeper](): kept} {
+		if holder, held, err := sys.Whereis(t.Context(), spec, "1"); holder != want || !held || err != nil {
+			t.Errorf("Whereis(%s, 1) = %v, %v, %v; want %v", spec, holder, held, err, want)
+		}
+	}
+}
+
+func TestActorSystem_Whereis_nameOfOtherSpec(t *testing.T) {
+	sys := native.NewActorSystem()
+	if _, err := sys.SpawnNamed(t.Context(), new(workshop).spec(t), "1"); err != nil {
+		t.Fatal(err)
+	}
+	if holder, held, err := sys.Whereis(t.Context(), actor.SpecName[keeper](), "1"); !holder.IsZero() || held || err != nil {
+		t.Fatalf("Whereis of a keeper = %v, %v, %v; want no holder, since a meter holds the name", holder, held, err)
+	}
+}
+
 func TestActorSystem_Whereis_freeName(t *testing.T) {
-	holder, held, err := native.NewActorSystem().Whereis(t.Context(), "meter/1")
+	holder, held, err := native.NewActorSystem().Whereis(t.Context(), actor.SpecName[meter](), "meter/1")
 	if !holder.IsZero() || held || err != nil {
 		t.Fatalf("Whereis = %v, %v, %v; want no holder", holder, held, err)
 	}
