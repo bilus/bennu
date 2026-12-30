@@ -159,6 +159,7 @@ func (s *ActorSystem) Cast(ctx context.Context, to actorsys.PID, m actorsys.Mess
 }
 
 // Kill ends the actor to after the handler that runs at that moment; its queued messages do not run.
+// It cancels the context of the actor's handlers, with ErrNoProcess as the cause.
 // It returns without waiting for the end, so an actor can kill itself inside a handler.
 func (s *ActorSystem) Kill(to actorsys.PID) error {
 	// TODO(bilus): Kill a process of another node through the bus.
@@ -261,14 +262,16 @@ func registryKey(spec, name string) string { return spec + "/" + name }
 func (s *ActorSystem) admit(spec actor.Spec, name string) *actorProcess {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	ctx, cancel := context.WithCancelCause(context.Background())
 	p := &actorProcess{
-		spec:   spec,
-		self:   s.nextPID(),
-		name:   name,
-		ready:  make(chan struct{}),
-		ended:  make(chan struct{}),
-		killed: make(chan struct{}),
-		inbox:  make(chan actorsys.Message, inboxSize),
+		spec:  spec,
+		self:  s.nextPID(),
+		name:  name,
+		ready: make(chan struct{}),
+		ended: make(chan struct{}),
+		ctx:   ctx,
+		kill:  func() { cancel(actorsys.ErrNoProcess) },
+		inbox: make(chan actorsys.Message, inboxSize),
 	}
 	s.processes[p.self] = p
 	return p
@@ -313,12 +316,11 @@ type actorProcess struct {
 	ended chan struct{} // closed when the actor's goroutine has ended
 	inbox chan actorsys.Message
 
-	killed   chan struct{} // closed by the first kill
-	killOnce sync.Once     //exhaustruct:optional
+	// ctx is the context of the factory, Init and every handler; kill cancels it.
+	ctx context.Context //nolint:containedctx // the context lives as long as the actor, not as long as one call
+	// kill makes the actor end after the handler that runs now; a second kill changes nothing.
+	kill func()
 }
-
-// kill makes the actor end after the handler that runs now; a second kill changes nothing.
-func (p *actorProcess) kill() { p.killOnce.Do(func() { close(p.killed) }) }
 
 // String returns the spec's name and the PID, for errors and the log.
 func (p *actorProcess) String() string { return fmt.Sprintf("%s %v", p.spec.Name(), p.self) }
@@ -430,10 +432,11 @@ func (s *ActorSystem) run(p *actorProcess) {
 			close(p.ready)
 		}
 		close(p.ended)
+		p.kill() // frees the context of an actor whose start failed
 	}()
 	root := new(url.URL)
 	root.Path = "/"
-	lv := livectx.WithActors(livectx.New(context.Background(), "", root, nil, false), s)
+	lv := livectx.WithActors(livectx.New(p.ctx, "", root, nil, false), s)
 	var dispatch actor.DispatchFn
 	p.err = safe.Run(func() (err error) {
 		dispatch, err = p.spec.New(lv, p.self)
@@ -448,12 +451,12 @@ func (s *ActorSystem) run(p *actorProcess) {
 		var m actorsys.Message
 		// A kill comes before a queued message, also when both are ready.
 		select {
-		case <-p.killed:
+		case <-p.ctx.Done():
 			return
 		default:
 		}
 		select {
-		case <-p.killed:
+		case <-p.ctx.Done():
 			return
 		case m = <-p.inbox:
 		}

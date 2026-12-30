@@ -76,6 +76,8 @@ func Whereis[R interface {
 
 // Kill ends the actor after the handler that runs at that moment; its queued messages do not run.
 //
+// It cancels the lv of the actor's handlers, so a handler's I/O with lv as
+// its context ends early; context.Cause(lv) is then ErrNoProcess.
 // A caller that waits for the actor gets ErrNoProcess. Kill returns
 // ErrNoProcess for a PID without a process, and an error for a view's PID.
 func Kill(lv Ctx, pid PID) error {

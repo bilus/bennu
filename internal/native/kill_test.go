@@ -1,10 +1,12 @@
 package native_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
@@ -33,6 +35,13 @@ func (s *sentry) Hold(livectx.Ctx) {
 func (s *sentry) Mark(livectx.Ctx) (int64, error) { return s.marked.Add(1), nil }
 
 func (s *sentry) Tap(livectx.Ctx) { s.marked.Add(1) }
+
+// Watch waits for the end of its context and tells whether a kill ended it.
+func (s *sentry) Watch(lv livectx.Ctx) (bool, error) {
+	s.entered <- struct{}{}
+	<-lv.Done()
+	return errors.Is(context.Cause(lv), actorsys.ErrNoProcess), nil
+}
 
 // Leave kills its own actor and returns the error of the kill.
 func (s *sentry) Leave(lv livectx.Ctx) error {
@@ -87,6 +96,30 @@ func TestActorSystem_Kill_endsActorAfterRunningHandler(t *testing.T) {
 	if s.held.Load() != 1 || s.marked.Load() != 0 {
 		t.Fatalf("Hold finished %d times, and Tap and Mark ran %d times; want 1 and 0", s.held.Load(), s.marked.Load())
 	}
+}
+
+func TestActorSystem_Kill_cancelsContextOfRunningHandler(t *testing.T) {
+	sys := native.NewActorSystem()
+	s, pid := posted(t, sys)
+	soon, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	type reply struct {
+		killed any
+		err    error
+	}
+	watched := make(chan reply, 1)
+	go func() {
+		killed, err := sys.Call(soon, pid, actorsys.Message{Name: "Watch", Args: nil})
+		watched <- reply{killed: killed, err: err}
+	}()
+	<-s.entered
+	if err := sys.Kill(pid); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-watched; got.killed != true || got.err != nil {
+		t.Fatalf("Watch = %v, %v; want a context that the kill ended, with ErrNoProcess as its cause", got.killed, got.err)
+	}
+	assertGone(t, sys, pid)
 }
 
 func TestActorSystem_Kill_byActorItself(t *testing.T) {
