@@ -39,16 +39,16 @@ type Entry struct {
 	Process string
 	// Name is the method of an event or a message, the path of a join, or the type of another payload.
 	Name string
-	// Values holds the client's values, from ClientValues.
-	Values []effect.Attr //exhaustruct:optional
-	// Args holds a message's arguments, from Args.
+	// ValueAttrs holds the phx-value attributes and form fields of a client event, from ClientValues.
+	ValueAttrs []effect.Attr //exhaustruct:optional
+	// Args holds a message's arguments, from FormatArgs.
 	Args string //exhaustruct:optional
-	// Reply holds the reply to a call of an actor, from Text.
+	// Reply holds the reply to a call of an actor, from FormatValue.
 	Reply string //exhaustruct:optional
-	// Handler is the handler's duration; a join counts the mount and Init.
-	Handler time.Duration //exhaustruct:optional
-	// Render is zero when the handler failed, and for an actor.
-	Render time.Duration //exhaustruct:optional
+	// HandlerDuration is the handler's duration; a join counts the mount and Init.
+	HandlerDuration time.Duration //exhaustruct:optional
+	// RenderDuration is zero when the handler failed, and for an actor.
+	RenderDuration time.Duration //exhaustruct:optional
 	// Err is empty for an event without a failure.
 	Err string //exhaustruct:optional
 }
@@ -85,15 +85,15 @@ func (e Entry) attrs() []slog.Attr {
 	}
 	text("process", e.Process)
 	text("name", e.Name)
-	values := make([]slog.Attr, 0, len(e.Values))
-	for _, v := range e.Values {
+	values := make([]slog.Attr, 0, len(e.ValueAttrs))
+	for _, v := range e.ValueAttrs {
 		values = append(values, slog.String(v.Key, v.Value))
 	}
 	attrs = append(attrs, slog.Attr{Key: "values", Value: slog.GroupValue(values...)}) // slog omits an empty group
 	text("args", e.Args)
 	text("reply", e.Reply)
-	duration("handler", e.Handler)
-	duration("render", e.Render)
+	duration("handler", e.HandlerDuration)
+	duration("render", e.RenderDuration)
 	text("error", e.Err)
 	return attrs
 }
@@ -121,14 +121,14 @@ func valueText(e event.ClientEvent, key string) string {
 	}
 	list, _ := e.List(key)
 	if len(list) == 1 {
-		return limited(list[0])
+		return truncateWithEllipsis(list[0])
 	}
-	return limited("[" + strings.Join(list, " ") + "]")
+	return truncateWithEllipsis("[" + strings.Join(list, " ") + "]")
 }
 
-// Args returns the arguments as shortened text, or "" without arguments.
+// FormatArgs returns the arguments as shortened text, or "" without arguments.
 // An argument that implements [slog.LogValuer] appears as its log value.
-func Args(args []any) string {
+func FormatArgs(args []any) string {
 	if len(args) == 0 {
 		return ""
 	}
@@ -136,24 +136,24 @@ func Args(args []any) string {
 	for _, arg := range args {
 		texts = append(texts, textOf(arg))
 	}
-	return limited("[" + strings.Join(texts, " ") + "]")
+	return truncateWithEllipsis("[" + strings.Join(texts, " ") + "]")
 }
 
-// Text returns the value as shortened text, a pair of quotes for an empty text, or "" for nil.
+// FormatValue returns the value as shortened text, a pair of quotes for an empty text, or "" for nil.
 // A value that implements [slog.LogValuer] appears as its log value.
-func Text(value any) string {
+func FormatValue(value any) string {
 	if value == nil {
 		return ""
 	}
-	return cmp.Or(limited(textOf(value)), `""`)
+	return cmp.Or(truncateWithEllipsis(textOf(value)), `""`)
 }
 
 func textOf(value any) string {
 	return fmt.Sprintf("%+v", slog.AnyValue(value).Resolve().Any())
 }
 
-// ErrorText returns the error's text, or "" for nil. It leaves out the stack of a [safe.PanicError].
-func ErrorText(err error) string {
+// FormatError returns the error's text, or "" for nil. It leaves out the stack of a [safe.PanicError].
+func FormatError(err error) string {
 	if err == nil {
 		return ""
 	}
@@ -167,8 +167,8 @@ func ErrorText(err error) string {
 // textLimit is the longest text in bytes, without the dots of a shortened one.
 const textLimit = 200
 
-// limited shortens text to textLimit bytes and keeps its last character whole.
-func limited(text string) string {
+// truncateWithEllipsis shortens text to textLimit bytes and keeps its last character whole.
+func truncateWithEllipsis(text string) string {
 	if len(text) <= textLimit {
 		return text
 	}

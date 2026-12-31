@@ -110,11 +110,11 @@ func TestWithEventLog_entryPerEvent(t *testing.T) {
 		if got.ID != id || got.Process != "/tasks" || got.Kind != w.kind || got.Name != w.name || got.Args != w.args || got.Cause != w.cause || got.Err != "" {
 			t.Errorf("entry %d = %+v; want %+v with the id %v", n+1, got, w, id)
 		}
-		if got.Handler < handlerRuns || got.Render < renderRuns || got.Render >= got.Handler {
-			t.Errorf("entry %d: the handler took %v and the render %v; want about %v and %v", n+1, got.Handler, got.Render, handlerRuns, renderRuns)
+		if got.HandlerDuration < handlerRuns || got.RenderDuration < renderRuns || got.RenderDuration >= got.HandlerDuration {
+			t.Errorf("entry %d: the handler took %v and the render %v; want about %v and %v", n+1, got.HandlerDuration, got.RenderDuration, handlerRuns, renderRuns)
 		}
 	}
-	if values := (*entries)[1].Values; len(values) != 1 || values[0].Key != "id" || values[0].Value != "4" {
+	if values := (*entries)[1].ValueAttrs; len(values) != 1 || values[0].Key != "id" || values[0].Value != "4" {
 		t.Errorf("the client event has the values %v; want id=4", values)
 	}
 }
@@ -129,7 +129,7 @@ func TestWithEventLog_failedHandler(t *testing.T) {
 			if len(*entries) != 2 {
 				t.Fatalf("the log holds %+v; want the join and the event", *entries)
 			}
-			if got := (*entries)[1]; got.Err != want || got.Handler < handlerRuns || got.Render != 0 {
+			if got := (*entries)[1]; got.Err != want || got.HandlerDuration < handlerRuns || got.RenderDuration != 0 {
 				t.Fatalf("the entry is %+v; want the error %q, the handler's time and no render", got, want)
 			}
 		})
@@ -151,7 +151,7 @@ func TestWithEventLog_rejectedJoin(t *testing.T) {
 	if _, dead := s.Handle(event.Join{View: "/tasks", URL: "/tasks/4", ClientURL: "/other", Session: nil}); !dead {
 		t.Fatal("the join with another URL was accepted")
 	}
-	if len(entries) != 1 || entries[0].Name != "/tasks/4" || entries[0].Err == "" || entries[0].Handler != 0 {
+	if len(entries) != 1 || entries[0].Name != "/tasks/4" || entries[0].Err == "" || entries[0].HandlerDuration != 0 {
 		t.Fatalf("the log holds %+v; want one failed join of /tasks/4 without a mount", entries)
 	}
 }

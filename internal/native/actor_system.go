@@ -478,20 +478,20 @@ func (p *actorProcess) endsBefore(ctx context.Context) bool {
 // Deliver queues a topic's message as a cast; only an ended actor refuses it.
 func (p *actorProcess) Deliver(m actorsys.Message) bool { return p.inbox.Put(m) }
 
-// entryOf describes the message m after the actor p handled it with this result.
-func entryOf(p *actorProcess, id bus.EventID, m actorsys.Message, handler time.Duration, value any, err error) eventlog.Entry {
+// newEventLogEntry describes the message m after the actor p handled it with this result.
+func newEventLogEntry(p *actorProcess, id bus.EventID, m actorsys.Message, handler time.Duration, value any, err error) eventlog.Entry {
 	e := eventlog.Entry{
-		ID:      id,
-		Cause:   m.Cause,
-		Kind:    eventlog.Cast,
-		Process: p.spec.Name(),
-		Name:    m.Name,
-		Args:    eventlog.Args(m.Args),
-		Handler: handler,
-		Err:     eventlog.ErrorText(err),
+		ID:              id,
+		Cause:           m.Cause,
+		Kind:            eventlog.Cast,
+		Process:         p.spec.Name(),
+		Name:            m.Name,
+		Args:            eventlog.FormatArgs(m.Args),
+		HandlerDuration: handler,
+		Err:             eventlog.FormatError(err),
 	}
 	if m.ExpectsReply() {
-		e.Kind, e.Reply = eventlog.Call, eventlog.Text(value)
+		e.Kind, e.Reply = eventlog.Call, eventlog.FormatValue(value)
 	}
 	return e
 }
@@ -546,7 +546,7 @@ func (s *ActorSystem) run(p *actorProcess) {
 			return err
 		})
 		if s.record != nil {
-			s.record(entryOf(p, id, m, time.Since(began), value, err))
+			s.record(newEventLogEntry(p, id, m, time.Since(began), value, err))
 		}
 		switch {
 		case m.ExpectsReply():

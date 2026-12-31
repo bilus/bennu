@@ -39,19 +39,19 @@ var (
 
 func rename() eventlog.Entry {
 	return eventlog.Entry{
-		ID:      bus.EventID{Process: page, Number: 12},
-		Kind:    eventlog.ClientEvent,
-		Process: "/tasks",
-		Name:    "Tasks.Edit:Rename",
-		Values:  []effect.Attr{effect.NewAttr("id", "4"), effect.NewAttr("title", "Oat milk")},
-		Handler: 3812345 * time.Nanosecond,
-		Render:  800 * time.Microsecond,
+		ID:              bus.EventID{Process: page, Number: 12},
+		Kind:            eventlog.ClientEvent,
+		Process:         "/tasks",
+		Name:            "Tasks.Edit:Rename",
+		ValueAttrs:      []effect.Attr{effect.NewAttr("id", "4"), effect.NewAttr("title", "Oat milk")},
+		HandlerDuration: 3812345 * time.Nanosecond,
+		RenderDuration:  800 * time.Microsecond,
 	}
 }
 
 func TestEntry_Log(t *testing.T) {
 	failed := rename()
-	failed.Err, failed.Values, failed.Render = "save task 4: title is empty", nil, 0
+	failed.Err, failed.ValueAttrs, failed.RenderDuration = "save task 4: title is empty", nil, 0
 	for name, c := range map[string]struct {
 		entry eventlog.Entry
 		want  string
@@ -59,7 +59,7 @@ func TestEntry_Log(t *testing.T) {
 		"client event": {rename(), `level=DEBUG msg="client event" id=k3f9.7/12 process=/tasks name=Tasks.Edit:Rename values.id=4 values.title="Oat milk" handler=3.812ms render=800µs`},
 		"failed event": {failed, `level=ERROR msg="client event" id=k3f9.7/12 process=/tasks name=Tasks.Edit:Rename handler=3.812ms error="save task 4: title is empty"`},
 		"call with a reply": {
-			eventlog.Entry{ID: bus.EventID{Process: actor, Number: 88}, Kind: eventlog.Call, Process: "shop.Tasks", Name: "Rename", Reply: "{ID:4}", Handler: time.Millisecond},
+			eventlog.Entry{ID: bus.EventID{Process: actor, Number: 88}, Kind: eventlog.Call, Process: "shop.Tasks", Name: "Rename", Reply: "{ID:4}", HandlerDuration: time.Millisecond},
 			`level=DEBUG msg=call id=k3f9.3/88 process=shop.Tasks name=Rename reply={ID:4} handler=1ms`,
 		},
 		"message with a cause": {
@@ -69,12 +69,12 @@ func TestEntry_Log(t *testing.T) {
 					Event:  bus.EventID{Process: actor, Number: 88},
 					Origin: bus.EventID{Process: page, Number: 12},
 				},
-				Kind:    eventlog.Cast,
-				Process: "/tasks",
-				Name:    "TaskRenamed",
-				Args:    "[4 Milk]",
-				Handler: time.Millisecond,
-				Render:  time.Millisecond,
+				Kind:            eventlog.Cast,
+				Process:         "/tasks",
+				Name:            "TaskRenamed",
+				Args:            "[4 Milk]",
+				HandlerDuration: time.Millisecond,
+				RenderDuration:  time.Millisecond,
 			},
 			`level=DEBUG msg=cast id=k3f9.7/13 cause=k3f9.3/88 origin=k3f9.7/12 process=/tasks name=TaskRenamed args="[4 Milk]" handler=1ms render=1ms`,
 		},
@@ -139,7 +139,7 @@ type task struct {
 	Title string
 }
 
-func TestText(t *testing.T) {
+func TestFormatValue(t *testing.T) {
 	for want, value := range map[string]any{
 		"":                               nil,
 		`""`:                             "",
@@ -148,13 +148,13 @@ func TestText(t *testing.T) {
 		"card":                           card{number: "4111"},
 		strings.Repeat("x", 200) + "...": strings.Repeat("x", 300),
 	} {
-		if got := eventlog.Text(value); got != want {
-			t.Errorf("Text(%v) = %q; want %q", value, got, want)
+		if got := eventlog.FormatValue(value); got != want {
+			t.Errorf("FormatValue(%v) = %q; want %q", value, got, want)
 		}
 	}
 }
 
-func TestArgs(t *testing.T) {
+func TestFormatArgs(t *testing.T) {
 	for want, args := range map[string][]any{
 		"":                                     nil,
 		"[4 Milk]":                             {4, "Milk"},
@@ -162,13 +162,13 @@ func TestArgs(t *testing.T) {
 		"[card <nil>]":                         {card{number: "4111"}, nil},
 		"[" + strings.Repeat("x", 199) + "...": {strings.Repeat("x", 300)},
 	} {
-		if got := eventlog.Args(args); got != want {
-			t.Errorf("Args(%v) = %q; want %q", args, got, want)
+		if got := eventlog.FormatArgs(args); got != want {
+			t.Errorf("FormatArgs(%v) = %q; want %q", args, got, want)
 		}
 	}
 }
 
-func TestErrorText(t *testing.T) {
+func TestFormatError(t *testing.T) {
 	panicked := safe.Run(func() error { panic("boom") })
 	for want, err := range map[string]error{
 		"":                            nil,
@@ -177,8 +177,8 @@ func TestErrorText(t *testing.T) {
 		"panic: boom":                 panicked,
 		"save task: panic: boom (#4)": fmt.Errorf("save task: %w (#4)", panicked),
 	} {
-		if got := eventlog.ErrorText(err); got != want {
-			t.Errorf("ErrorText(%v) = %q; want %q", err, got, want)
+		if got := eventlog.FormatError(err); got != want {
+			t.Errorf("FormatError(%v) = %q; want %q", err, got, want)
 		}
 	}
 }

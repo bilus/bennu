@@ -51,12 +51,12 @@ func TestWithEventLog_entryPerMessage(t *testing.T) {
 	for n, got := range entries {
 		w, id := want[n], idOf(savings, uint64(n+1))
 		if got.ID != id || got.Process != accounts || got.Kind != w.kind || got.Name != w.name || got.Args != w.args ||
-			got.Reply != w.reply || got.Err != w.err || got.Cause != w.cause || got.Render != 0 {
+			got.Reply != w.reply || got.Err != w.err || got.Cause != w.cause || got.RenderDuration != 0 {
 			t.Errorf("entry %d = %+v; want %+v with the id %v", n+1, got, w, id)
 		}
 	}
 	// Deposit sleeps for a millisecond.
-	if entries[0].Handler < time.Millisecond {
-		t.Errorf("Deposit took %v; want 1ms or more", entries[0].Handler)
+	if entries[0].HandlerDuration < time.Millisecond {
+		t.Errorf("Deposit took %v; want 1ms or more", entries[0].HandlerDuration)
 	}
 }

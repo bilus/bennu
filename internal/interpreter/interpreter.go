@@ -139,7 +139,7 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 	s.name = j.View
 	s.self = j.Self
 	id, cause := s.nextEvent(j)
-	entry := s.entryOf(id, cause, j)
+	entry := s.newEventLogEntry(id, cause, j)
 	var effects []effect.Effect
 	err := s.guardWithTimeout(j, func() error {
 		u, err := url.Parse(j.URL)
@@ -151,7 +151,7 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 			return err
 		}
 		s.lv = livectx.WithCause(s.newCtx(j, u), cause.Next(id))
-		if err := timed(&entry.Handler, func() error {
+		if err := timed(&entry.HandlerDuration, func() error {
 			state, err := start(s.view, s.lv, j.Self)
 			if err == nil {
 				s.state = state
@@ -161,7 +161,7 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 			return err
 		}
 		var t *tree.Tree
-		if err := timed(&entry.Render, func() (err error) {
+		if err := timed(&entry.RenderDuration, func() (err error) {
 			t, err = render(s.view, s.lv, s.state)
 			return err
 		}); err != nil {
@@ -286,10 +286,10 @@ func (s *Interpreter) dead() bool { return s.ctx.Err() != nil }
 func (s *Interpreter) handle(during string, m event.Event, handler func(state any) (any, error)) []effect.Effect {
 	var effects []effect.Effect
 	id, cause := s.nextEvent(m)
-	entry := s.entryOf(id, cause, m)
+	entry := s.newEventLogEntry(id, cause, m)
 	s.lv = livectx.WithCause(s.lv, cause.Next(id))
 	err := s.guardWithTimeout(m, func() error {
-		if err := timed(&entry.Handler, func() error {
+		if err := timed(&entry.HandlerDuration, func() error {
 			state, err := handler(s.state)
 			if err == nil {
 				s.state = state
@@ -299,7 +299,7 @@ func (s *Interpreter) handle(during string, m event.Event, handler func(state an
 			return err
 		}
 		var next *tree.Tree
-		if err := timed(&entry.Render, func() (err error) {
+		if err := timed(&entry.RenderDuration, func() (err error) {
 			next, err = render(s.view, s.lv, s.state)
 			return err
 		}); err != nil {
@@ -329,8 +329,8 @@ func (s *Interpreter) nextEvent(m event.Event) (bus.EventID, bus.Cause) {
 	return id, bus.Cause{}
 }
 
-// entryOf describes the event m before its handler runs; it is empty without an event log.
-func (s *Interpreter) entryOf(id bus.EventID, cause bus.Cause, m event.Event) eventlog.Entry {
+// newEventLogEntry describes the event m before its handler runs; it is empty without an event log.
+func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.Event) eventlog.Entry {
 	if s.record == nil {
 		return eventlog.Entry{}
 	}
@@ -339,14 +339,14 @@ func (s *Interpreter) entryOf(id bus.EventID, cause bus.Cause, m event.Event) ev
 	case event.Join:
 		e.Kind = eventlog.Join
 	case event.ClientEvent:
-		e.Kind, e.Name, e.Values = eventlog.ClientEvent, m.Method.String(), eventlog.ClientValues(m)
+		e.Kind, e.Name, e.ValueAttrs = eventlog.ClientEvent, m.Method.String(), eventlog.ClientValues(m)
 	case event.ServerEvent:
 		sent, ok := m.Payload.(actorsys.Message)
 		if !ok {
 			e.Name = fmt.Sprintf("%T", m.Payload)
 			break
 		}
-		e.Kind, e.Name, e.Args = eventlog.Cast, sent.Name, eventlog.Args(sent.Args)
+		e.Kind, e.Name, e.Args = eventlog.Cast, sent.Name, eventlog.FormatArgs(sent.Args)
 		if sent.ExpectsReply() {
 			e.Kind = eventlog.Call
 		}
@@ -359,7 +359,7 @@ func (s *Interpreter) recordEntry(e eventlog.Entry, err error) {
 	if s.record == nil || s.stoppedByClose(err) {
 		return
 	}
-	e.Err = eventlog.ErrorText(err)
+	e.Err = eventlog.FormatError(err)
 	s.record(e)
 }
 
