@@ -12,7 +12,7 @@ import (
 
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/devtool"
-	"github.com/bilus/bennu/internal/fixtures"
+	testfixtures "github.com/bilus/bennu/internal/test/fixtures"
 )
 
 // failingServer serves the socket and /probe with a failing mount.
@@ -21,7 +21,7 @@ func failingServer(t *testing.T, panics bool, opts ...bennu.AppOption) *httptest
 	t.Helper()
 	app := newApp(t, opts...)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/probe", fixtures.DevProbePage, func(bennu.Params) (*fixtures.DevProbe, error) {
+	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func(bennu.Params) (*testfixtures.DevProbe, error) {
 		if panics {
 			panic("boom")
 		}

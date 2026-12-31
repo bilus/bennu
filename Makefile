@@ -74,7 +74,7 @@ diagram: generate
 		-exclude 'e2e/...' \
 		-exclude 'internal/conformance' \
 		-exclude 'internal/test/cases' \
-		-exclude 'internal/fixtures' \
+		-exclude 'internal/test/fixtures' \
 		-exclude 'internal/gosrc/internal/methodcases/...' \
 		-exclude 'internal/gosrc/internal/tones' \
 		-exclude 'internal/formstruct/internal/fixture/...' \
