@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/bilus/bennu/internal/mailbox"
@@ -15,17 +16,19 @@ const storeTimeout = 5 * time.Second
 
 // thisNode is the node that the registry runs on, between Join and leave.
 type thisNode struct {
-	node        string
-	store       RegistryStore
-	names       *procNameCache
-	nodes       *memberNodeCache
-	stopWatch   func()
-	stopRenewal func()
-	stopSweeps  func()
+	node          string
+	store         RegistryStore
+	names         *procNameCache
+	nodes         *memberNodeCache
+	onConflict    func(NameConflict)
+	stopWatch     func()
+	stopRenewal   func()
+	stopSweeps    func()
+	stopClaimSync func()
 }
 
-// startThisNode adds the node to the store and starts its renewal, the watch and the sweeps.
-func startThisNode(store RegistryStore, node string, refresh time.Duration) (*thisNode, error) {
+// startThisNode adds the node to the store and starts its renewal, the watch, the sweeps and the sync of claims.
+func startThisNode(store RegistryStore, node string, refresh time.Duration, onConflict func(NameConflict)) (*thisNode, error) {
 	ctx, cancel := newStoreContext(context.Background())
 	defer cancel()
 	if taken, err := store.HasNode(ctx, node); err != nil || taken {
@@ -37,7 +40,7 @@ func startThisNode(store RegistryStore, node string, refresh time.Duration) (*th
 	if err := store.RenewNode(ctx, node); err != nil {
 		return nil, err //nolint:wrapcheck // Join names the operation
 	}
-	names := &procNameCache{entries: map[string]cachedProcName{}}
+	names := newProcNameCache(node)
 	nodes := &memberNodeCache{node: node, nodes: map[string]struct{}{}, removedNodes: mailbox.New[string](), renewalRequests: make(chan struct{}, 1)}
 	stopWatch, err := store.Watch(cacheWatcher{procNameCache: names, memberNodeCache: nodes})
 	if err != nil {
@@ -49,16 +52,19 @@ func startThisNode(store RegistryStore, node string, refresh time.Duration) (*th
 		}
 	}
 	n := &thisNode{
-		node:        node,
-		store:       store,
-		names:       names,
-		nodes:       nodes,
-		stopWatch:   stopWatch,
-		stopRenewal: nil,
-		stopSweeps:  nil,
+		node:          node,
+		store:         store,
+		names:         names,
+		nodes:         nodes,
+		onConflict:    onConflict,
+		stopWatch:     stopWatch,
+		stopRenewal:   nil,
+		stopSweeps:    nil,
+		stopClaimSync: nil,
 	}
 	n.stopRenewal = n.startRenewal(refresh)
 	n.stopSweeps = n.startSweeps()
+	n.stopClaimSync = n.startClaimSync()
 	return n, nil
 }
 
@@ -66,6 +72,7 @@ func startThisNode(store RegistryStore, node string, refresh time.Duration) (*th
 func (n *thisNode) leave() {
 	n.stopRenewal()
 	n.stopSweeps()
+	n.stopClaimSync()
 	ctx, cancel := newStoreContext(context.Background())
 	defer cancel()
 	var errs []error
@@ -103,18 +110,26 @@ func (n *thisNode) registerProcess(ctx context.Context, name string, pid PID) (P
 	// A caller that gives up inside a write could leave the name with a process that never starts.
 	ctx, cancel := newStoreContext(ctx)
 	defer cancel()
+	claim := nameClaim{name: name, process: pid}
+	n.names.startClaim(claim)
 	registration, err := n.addProcess(ctx, name, pid)
 	if err != nil {
+		var noRegistration Registration
+		n.names.settleClaim(claim, noRegistration)
 		return PID{}, err
 	}
-	n.names.record(registration)
+	n.names.settleClaim(claim, registration)
 	return registration.Process, nil
 }
 
 // unregisterProcess frees the name, and changes nothing when pid is not registered under it.
 func (n *thisNode) unregisterProcess(name string, pid PID) error {
-	registration, registered := n.names.release(name, pid)
-	if !registered {
+	claim := nameClaim{name: name, process: pid}
+	if n.names.dropClaim(claim) == unclaimed {
+		return nil
+	}
+	_, registration := n.names.inspect(claim)
+	if registration.Process != pid {
 		return nil
 	}
 	ctx, cancel := newStoreContext(context.Background())
@@ -193,6 +208,61 @@ func (n *thisNode) removeProcess(ctx context.Context, r Registration) error {
 	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
 	defer cancel()
 	return n.store.RemoveProcess(ctx, r) //nolint:wrapcheck // sweep names the operation
+}
+
+// startClaimSync syncs the unsynced claims whenever that is due; stop waits for a sync that runs.
+func (n *thisNode) startClaimSync() (stop func()) {
+	stopped, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		for {
+			select {
+			case <-stopped:
+				return
+			case <-n.names.claimSyncRequests:
+				n.syncClaims(stopped)
+			}
+		}
+	}()
+	return sync.OnceFunc(func() {
+		close(stopped)
+		<-ended
+	})
+}
+
+// syncClaims syncs each unsynced claim in turn.
+func (n *thisNode) syncClaims(stopped <-chan struct{}) {
+	for _, claim := range n.names.takeUnsyncedClaims() {
+		select {
+		case <-stopped:
+			return
+		default:
+		}
+		if err := n.syncClaim(claim); err != nil {
+			// TODO(bilus): Sync a claim again after a failure, once the store answers again.
+			log.Printf("bus: the node %s syncs no name with the registry: %v", n.node, err)
+		}
+	}
+}
+
+// syncClaim brings the store and the claim of a process into agreement. It registers a lost name again
+// and reports a name that another process has.
+func (n *thisNode) syncClaim(claim nameClaim) error {
+	ctx, cancel := newStoreContext(context.Background())
+	defer cancel()
+	state, registration := n.names.inspect(claim)
+	if state != registered || registration.Process == claim.process {
+		return nil
+	}
+	r, err := n.addProcess(ctx, claim.name, claim.process)
+	if err != nil {
+		return fmt.Errorf("register %v as %q again: %w", claim.process, claim.name, err)
+	}
+	if r.Process != claim.process && n.names.dropClaim(claim) == registered {
+		n.onConflict(NameConflict{Name: claim.name, Loser: claim.process, Winner: r.Process})
+	}
+	n.names.settleClaim(claim, r)
+	return nil
 }
 
 // startRenewal renews the node at each interval, and at once when its record has expired.

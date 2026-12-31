@@ -54,16 +54,16 @@ type networkRegistry struct {
 	node *thisNode //exhaustruct:optional
 }
 
-func (r *networkRegistry) Join(node string, _ func(NameConflict)) (func(), error) {
-	// TODO(bilus): Report the names that the node lost while it was cut off from the store.
+func (r *networkRegistry) Join(node string, onConflict func(NameConflict)) (func(), error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	n, err := r.join(node)
+	n, err := r.join(node, onConflict)
 	if err != nil {
 		return nil, fmt.Errorf("bus: join the registry as %q: %w", node, err)
 	}
 	r.node = n
 	return func() {
+		n.stopClaimSync() // before the lock, since onConflict can call the registry
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		if r.node == n {
@@ -109,7 +109,7 @@ func (r *networkRegistry) Unregister(name string, pid PID) error {
 }
 
 // join starts the node, unless another one uses the registry or the store would expire it.
-func (r *networkRegistry) join(node string) (*thisNode, error) {
+func (r *networkRegistry) join(node string, onConflict func(NameConflict)) (*thisNode, error) {
 	switch {
 	case r.node != nil:
 		return nil, errAlreadyJoined
@@ -120,7 +120,7 @@ func (r *networkRegistry) join(node string) (*thisNode, error) {
 	case r.refresh >= r.store.NodeTTL():
 		return nil, fmt.Errorf("%w: it refreshes every %v and expires after %v", errLateRefresh, r.refresh, r.store.NodeTTL())
 	}
-	return startThisNode(r.store, node, r.refresh)
+	return startThisNode(r.store, node, r.refresh, onConflict)
 }
 
 // register gives the process a free name, or returns the one that has the name.
