@@ -8,11 +8,11 @@ import (
 
 	"github.com/bilus/bennu/internal/generator2/info"
 	"github.com/bilus/bennu/internal/generator2/internal/generr"
-	"github.com/bilus/bennu/internal/gentest"
+	testgen "github.com/bilus/bennu/internal/test/gen"
 )
 
 func TestLoadActorsAndTopics_actorHandlers(t *testing.T) {
-	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/cart"))
+	dir := testgen.WriteModule(t, "info.test", testgen.LoadFixtureFiles(t, "testdata/cart"))
 	actors, _, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestLoadActorsAndTopics_actorHandlers(t *testing.T) {
 }
 
 func TestLoadActorsAndTopics_errorOnInvalidHandler(t *testing.T) {
-	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/refused"))
+	dir := testgen.WriteModule(t, "info.test", testgen.LoadFixtureFiles(t, "testdata/refused"))
 	_, _, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	want := strings.Join([]string{
 		"shop/cart.go:17:16: the handler Sum of Cart has a variadic parameter",
@@ -59,7 +59,7 @@ func TestLoadActorsAndTopics_errorOnInvalidHandler(t *testing.T) {
 }
 
 func TestLoadActorsAndTopics_topicHandlers(t *testing.T) {
-	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/news"))
+	dir := testgen.WriteModule(t, "info.test", testgen.LoadFixtureFiles(t, "testdata/news"))
 	_, topics, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestLoadActorsAndTopics_topicHandlers(t *testing.T) {
 }
 
 func TestLoadActorsAndTopics_errorOnTopicWithoutType(t *testing.T) {
-	dir := gentest.WriteModule(t, "info.test", gentest.LoadFixtureFiles(t, "testdata/refusedtopic"))
+	dir := testgen.WriteModule(t, "info.test", testgen.LoadFixtureFiles(t, "testdata/refusedtopic"))
 	_, _, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	want := strings.Join([]string{
 		"shop/news.go:7:2: topic method Total has a result",

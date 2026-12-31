@@ -8,11 +8,11 @@ import (
 
 	"github.com/bilus/bennu/internal/generator2/emit"
 	"github.com/bilus/bennu/internal/generator2/info"
-	"github.com/bilus/bennu/internal/gentest"
+	testgen "github.com/bilus/bennu/internal/test/gen"
 )
 
 func TestProxies_refReachesEachHandlerKind(t *testing.T) {
-	dir := gentest.WriteModule(t, "emit.test", gentest.LoadFixtureFiles(t, "testdata/shop"))
+	dir := testgen.WriteModule(t, "emit.test", testgen.LoadFixtureFiles(t, "testdata/shop"))
 	actors, topics, err := info.LoadActorsAndTopics(filepath.Join(dir, "shop"))
 	if err != nil {
 		t.Fatal(err)

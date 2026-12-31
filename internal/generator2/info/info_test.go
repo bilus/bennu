@@ -6,7 +6,7 @@ import (
 	parser "github.com/a-h/templ/parser/v2"
 
 	"github.com/bilus/bennu/internal/generator2/info"
-	"github.com/bilus/bennu/internal/gentest"
+	testgen "github.com/bilus/bennu/internal/test/gen"
 )
 
 // hello is a module with one plain template, in page.templ.
@@ -16,7 +16,7 @@ var hello = map[string]string{"page.templ": "package page\n\ntempl hello() {\n\t
 // returns the first loaded package.
 func firstPackage(t *testing.T, files map[string]string) *info.Package {
 	t.Helper()
-	m, err := info.Load(gentest.WriteModule(t, "info.test", files))
+	m, err := info.Load(testgen.WriteModule(t, "info.test", files))
 	if err != nil {
 		t.Fatal(err)
 	}

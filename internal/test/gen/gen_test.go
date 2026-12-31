@@ -1,10 +1,10 @@
-package gentest_test
+package gen_test
 
 import (
 	"testing"
 
 	"github.com/bilus/bennu/internal/generator"
-	"github.com/bilus/bennu/internal/gentest"
+	testgen "github.com/bilus/bennu/internal/test/gen"
 	"github.com/bilus/bennu/internal/transform"
 )
 
@@ -25,7 +25,7 @@ func (c *Counter) Set(lv bennu.Ctx, count int) { c.Count = count }`
 		t.Chdir(path)
 		return generator.Generate(".", transform.Default()...)
 	}
-	gentest.Run(t, generate, []gentest.Case{
+	testgen.Run(t, generate, []testgen.Case{
 		{
 			Name:  "a method value increments the count",
 			State: counter,
@@ -37,12 +37,12 @@ templ page(lv bennu.Ctx, c *Counter) {
 	<p id="n">{ c.Count }</p>
 }`,
 			New: "&Counter{}",
-			Steps: []gentest.Step{
-				gentest.Want("#n", "0"),
-				gentest.Click("#inc"),
-				gentest.Want("#n", "1"),
-				gentest.Click("#seven"),
-				gentest.Want("#n", "7"),
+			Steps: []testgen.Step{
+				testgen.Want("#n", "0"),
+				testgen.Click("#inc"),
+				testgen.Want("#n", "1"),
+				testgen.Click("#seven"),
+				testgen.Want("#n", "7"),
 			},
 		},
 		{
@@ -64,7 +64,7 @@ func TestRun_SkipsCase(t *testing.T) {
 		t.Error("the generator ran for a skipped case")
 		return nil
 	}
-	gentest.Run(t, generate, []gentest.Case{
+	testgen.Run(t, generate, []testgen.Case{
 		{Name: "a template", Templ: "templ view() {}", Plain: "view()", Skip: "the feature is missing"},
 		{Name: "a body", Body: "<p>x</p>", Skip: "the feature is missing"},
 	})

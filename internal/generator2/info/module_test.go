@@ -8,11 +8,11 @@ import (
 
 	"github.com/bilus/bennu/internal/generator2/info"
 	"github.com/bilus/bennu/internal/generator2/internal/generr"
-	"github.com/bilus/bennu/internal/gentest"
+	testgen "github.com/bilus/bennu/internal/test/gen"
 )
 
 func TestModule_Packages(t *testing.T) {
-	m, err := info.Load(gentest.WriteModule(t, "info.test", hello))
+	m, err := info.Load(testgen.WriteModule(t, "info.test", hello))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestModule_Packages(t *testing.T) {
 
 func TestLoad(t *testing.T) {
 	templ := func(pkg string) string { return "package " + pkg + "\n\ntempl hello() {\n\t<h1>Hi</h1>\n}\n" }
-	dir := gentest.WriteModule(t, "info.test", map[string]string{
+	dir := testgen.WriteModule(t, "info.test", map[string]string{
 		"page.templ":       templ("page"),
 		"sub/a.templ":      templ("sub"),
 		"sub/b.templ":      "package sub\n\ntempl other() {\n\t<h1>Hi</h1>\n}\n",
@@ -58,7 +58,7 @@ func TestLoad(t *testing.T) {
 }
 
 func TestLoad_CompileError(t *testing.T) {
-	dir := gentest.WriteModule(t, "info.test", map[string]string{
+	dir := testgen.WriteModule(t, "info.test", map[string]string{
 		"page.templ": "package page\n\nimport \"github.com/bilus/bennu\"\n\ntempl page(lv bennu.Ctx, c *Missing) {\n\t<h1>Hi</h1>\n}\n",
 	})
 	m, err := info.Load(dir)
@@ -100,7 +100,7 @@ func TestLoad_PointerToCtx(t *testing.T) {
 			if c.state != "" {
 				files["state.go"] = "package page\n\n" + c.state
 			}
-			dir := gentest.WriteModule(t, "info.test", files)
+			dir := testgen.WriteModule(t, "info.test", files)
 			m, err := info.Load(dir)
 			if m != nil {
 				t.Error("got a module beside the error")

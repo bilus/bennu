@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/bilus/bennu/internal/gentest"
+	testgen "github.com/bilus/bennu/internal/test/gen"
 )
 
 const shopPage = `package shop
@@ -50,7 +50,7 @@ func has(t *testing.T, dir, name string) bool {
 }
 
 func TestMain_proxiesForDirectoryAlone(t *testing.T) {
-	dir := gentest.WriteModule(t, "bennu.test", map[string]string{"shop/page.templ": shopPage, "shop/cart.go": shopCart})
+	dir := testgen.WriteModule(t, "bennu.test", map[string]string{"shop/page.templ": shopPage, "shop/cart.go": shopCart})
 	run(t, dir, "shop/page.templ")
 	if !has(t, dir, "shop/page_templ.go") || has(t, dir, "shop/cart_proxy.go") {
 		t.Fatalf("after bennu shop/page.templ: page_templ.go exists: %t, cart_proxy.go exists: %t; want true and false",

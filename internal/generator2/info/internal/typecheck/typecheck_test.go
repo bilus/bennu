@@ -8,7 +8,7 @@ import (
 	parser "github.com/a-h/templ/parser/v2"
 
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
-	"github.com/bilus/bennu/internal/gentest"
+	testgen "github.com/bilus/bennu/internal/test/gen"
 )
 
 // runTypeCheck type checks the declarations of the templ files in the
@@ -26,7 +26,7 @@ func runTypeCheck(t *testing.T, files map[string]string) (decls *typecheck.Decla
 // and returns their error.
 func typeCheck(t *testing.T, files map[string]string) (decls *typecheck.Declarations, dir string, trees map[string]*parser.TemplateFile, err error) {
 	t.Helper()
-	dir = gentest.WriteModule(t, "typecheck.test", files)
+	dir = testgen.WriteModule(t, "typecheck.test", files)
 	trees = map[string]*parser.TemplateFile{}
 	var templFiles []typecheck.TemplFile
 	for name := range files {

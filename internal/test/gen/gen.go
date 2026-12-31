@@ -1,6 +1,6 @@
-// Package gentest tests a template generator by the behavior of the code it
+// Package gen tests a template generator by the behavior of the code it
 // generates, never by that code's text.
-package gentest
+package gen
 
 import (
 	"bytes"
@@ -389,13 +389,13 @@ func main() {
 `, tree, state)
 }
 
-// root returns the directory of the bennu module, two levels above this file.
+// root returns the directory of the bennu module, three levels above this file.
 func root(t *testing.T) string {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
-		t.Fatal("gentest: no path of its own source file")
+		t.Fatal("gen: no path of its own source file")
 	}
-	return filepath.Dir(filepath.Dir(filepath.Dir(file)))
+	return filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(file))))
 }
 
 // goCommand runs the go command in the directory and returns its standard

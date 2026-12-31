@@ -7,13 +7,13 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu"
-	"github.com/bilus/bennu/internal/gentest"
 	testactor "github.com/bilus/bennu/internal/test/actor"
+	testgen "github.com/bilus/bennu/internal/test/gen"
 	"github.com/bilus/bennu/livegen"
 )
 
 func TestSpawn_refusesOtherSignatureOfInit(t *testing.T) {
-	dir := gentest.WriteModule(t, "init.test", gentest.LoadFixtureFiles(t, "testdata/wronginit"))
+	dir := testgen.WriteModule(t, "init.test", testgen.LoadFixtureFiles(t, "testdata/wronginit"))
 	build := exec.Command("go", "build", "-mod=mod", ".")
 	build.Dir = dir
 	out, err := build.CombinedOutput()
@@ -41,7 +41,7 @@ func TestAuditor_OnActorNameConflict_isNoHandler(t *testing.T) {
 }
 
 func TestSpawnNamed_refusesOtherSignatureOfOnActorNameConflict(t *testing.T) {
-	dir := gentest.WriteModule(t, "conflict.test", gentest.LoadFixtureFiles(t, "testdata/wrongconflict"))
+	dir := testgen.WriteModule(t, "conflict.test", testgen.LoadFixtureFiles(t, "testdata/wrongconflict"))
 	build := exec.Command("go", "build", "-mod=mod", ".")
 	build.Dir = dir
 	out, err := build.CombinedOutput()

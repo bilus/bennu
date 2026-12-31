@@ -8,7 +8,7 @@ import (
 	parser "github.com/a-h/templ/parser/v2"
 
 	"github.com/bilus/bennu/internal/generator2/info"
-	"github.com/bilus/bennu/internal/gentest"
+	testgen "github.com/bilus/bennu/internal/test/gen"
 )
 
 // firstTemplateCall returns the first call in the templates of the package's first file.
@@ -138,7 +138,7 @@ func TestPackage_LookupTemplateCall(t *testing.T) {
 }
 
 func TestPackage_LookupTemplateCall_OtherPackage(t *testing.T) {
-	dir := gentest.WriteModule(t, "info.test", map[string]string{
+	dir := testgen.WriteModule(t, "info.test", map[string]string{
 		"ui/card.templ": "package ui\n\nimport \"github.com/bilus/bennu\"\n\ntempl Card(lv bennu.Ctx) {\n\t<p>card</p>\n}\n",
 		"page.templ":    "package page\n\nimport (\n\t\"github.com/bilus/bennu\"\n\n\t\"info.test/ui\"\n)\n\ntempl page(lv bennu.Ctx) {\n\t@ui.Card(lv)\n}\n",
 	})

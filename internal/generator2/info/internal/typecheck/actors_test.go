@@ -8,7 +8,7 @@ import (
 
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
 	"github.com/bilus/bennu/internal/generator2/internal/generr"
-	"github.com/bilus/bennu/internal/gentest"
+	testgen "github.com/bilus/bennu/internal/test/gen"
 )
 
 func texts(params []typecheck.Param) string {
@@ -20,7 +20,7 @@ func texts(params []typecheck.Param) string {
 }
 
 func TestFindActorsAndTopics_actorsBesideUndefinedRef(t *testing.T) {
-	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/marked"))
+	dir := testgen.WriteModule(t, "typecheck.test", testgen.LoadFixtureFiles(t, "testdata/marked"))
 	actors, _, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestFindActorsAndTopics_actorsBesideUndefinedRef(t *testing.T) {
 }
 
 func TestFindActorsAndTopics_handlerOnAlias(t *testing.T) {
-	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/aliased"))
+	dir := testgen.WriteModule(t, "typecheck.test", testgen.LoadFixtureFiles(t, "testdata/aliased"))
 	actors, _, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestFindActorsAndTopics_handlerOnAlias(t *testing.T) {
 }
 
 func TestFindActorsAndTopics_errorOnUnknownActorType(t *testing.T) {
-	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/unresolved"))
+	dir := testgen.WriteModule(t, "typecheck.test", testgen.LoadFixtureFiles(t, "testdata/unresolved"))
 	_, _, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	const want = "bank/account.go:10:2: the embedded Actor of Account has no known type"
 	if err == nil || generr.RelativePaths(dir, err).Error() != want {
@@ -73,9 +73,9 @@ func TestFindActorsAndTopics_errorOnUnknownActorType(t *testing.T) {
 }
 
 func TestFindActorsAndTopics_errorOnSyntax(t *testing.T) {
-	files := gentest.LoadFixtureFiles(t, "testdata/marked")
+	files := testgen.LoadFixtureFiles(t, "testdata/marked")
 	files["bank/broken.go"] = "package bank\n\nfunc {\n"
-	dir := gentest.WriteModule(t, "typecheck.test", files)
+	dir := testgen.WriteModule(t, "typecheck.test", files)
 	_, _, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	const want = "bank/broken.go:3:6: expected 'IDENT', found '{'\n"
 	if err == nil || !strings.HasPrefix(generr.RelativePaths(dir, err).Error(), want) {
@@ -84,7 +84,7 @@ func TestFindActorsAndTopics_errorOnSyntax(t *testing.T) {
 }
 
 func TestFindActorsAndTopics_topics(t *testing.T) {
-	dir := gentest.WriteModule(t, "typecheck.test", gentest.LoadFixtureFiles(t, "testdata/news"))
+	dir := testgen.WriteModule(t, "typecheck.test", testgen.LoadFixtureFiles(t, "testdata/news"))
 	_, topics, err := typecheck.FindActorsAndTopics(filepath.Join(dir, "bank"))
 	if err != nil {
 		t.Fatal(err)

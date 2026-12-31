@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu/internal/generator2"
-	"github.com/bilus/bennu/internal/gentest"
+	testgen "github.com/bilus/bennu/internal/test/gen"
 )
 
 // TestGenerate runs the cases of every YAML file in testdata, one subtest
@@ -23,7 +23,7 @@ func TestGenerate(t *testing.T) {
 	}
 	for _, file := range files {
 		t.Run(strings.TrimSuffix(filepath.Base(file), ".yaml"), func(t *testing.T) {
-			gentest.RunFile(t, func(dir string) error { return generator2.Generate(dir, generator2.WithCWD(dir)) }, file, gentest.Parallel())
+			testgen.RunFile(t, func(dir string) error { return generator2.Generate(dir, generator2.WithCWD(dir)) }, file, testgen.Parallel())
 		})
 	}
 }
@@ -37,7 +37,7 @@ var selective = map[string]string{
 }
 
 func TestGenerateFiles(t *testing.T) {
-	dir := gentest.WriteModule(t, "generate.test", selective)
+	dir := testgen.WriteModule(t, "generate.test", selective)
 	if err := generator2.Generate(dir); err == nil {
 		t.Fatal("Generate accepts counter.templ, so the module proves nothing about a choice of files")
 	}
@@ -58,7 +58,7 @@ func TestGenerateFiles(t *testing.T) {
 }
 
 func TestGenerateFiles_UnknownFile(t *testing.T) {
-	dir := gentest.WriteModule(t, "generate.test", selective)
+	dir := testgen.WriteModule(t, "generate.test", selective)
 	t.Chdir(dir)
 	err := generator2.GenerateFiles(".", []string{"hello.templ", "missing.templ"})
 	if want := "missing.templ: no templ file of this name under ."; err == nil || err.Error() != want {
@@ -70,7 +70,7 @@ func TestGenerateFiles_UnknownFile(t *testing.T) {
 }
 
 func TestGenerateFiles_RelativePaths(t *testing.T) {
-	dir := gentest.WriteModule(t, "generate.test", selective)
+	dir := testgen.WriteModule(t, "generate.test", selective)
 	t.Chdir(dir)
 	if err := generator2.GenerateFiles(".", []string{"hello.templ"}); err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestGenerateFiles_RelativePaths(t *testing.T) {
 }
 
 func TestGenerate_RelativeDir(t *testing.T) {
-	dir := gentest.WriteModule(t, "generate.test", map[string]string{"hello.templ": selective["hello.templ"]})
+	dir := testgen.WriteModule(t, "generate.test", map[string]string{"hello.templ": selective["hello.templ"]})
 	t.Chdir(dir)
 	if err := generator2.Generate("."); err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ var mistaken = map[string]string{
 const mistake = "app/page.templ:6:9: c.Missing undefined (type *Counter has no field or method Missing)"
 
 func TestGenerate_ErrorRelativeToCwd(t *testing.T) {
-	dir := gentest.WriteModule(t, "generate.test", mistaken)
+	dir := testgen.WriteModule(t, "generate.test", mistaken)
 	t.Chdir(dir)
 	if err := generator2.Generate("app"); err == nil || err.Error() != mistake {
 		t.Errorf("got the error %v, want %s", err, mistake)
@@ -112,7 +112,7 @@ func TestGenerate_WithCWD(t *testing.T) {
 	// The test's own working directory holds no app, so the option alone
 	// tells Generate where app stands.
 	t.Run("a module without a mistake", func(t *testing.T) {
-		dir := gentest.WriteModule(t, "generate.test", map[string]string{
+		dir := testgen.WriteModule(t, "generate.test", map[string]string{
 			"app/hello.templ": "package app\n\nimport \"github.com/bilus/bennu\"\n\ntempl hello(lv bennu.Ctx) {\n\t<h1>Hi</h1>\n}\n",
 		})
 		if err := generator2.Generate("app", generator2.WithCWD(dir)); err != nil {
@@ -123,7 +123,7 @@ func TestGenerate_WithCWD(t *testing.T) {
 		}
 	})
 	t.Run("a mistake", func(t *testing.T) {
-		dir := gentest.WriteModule(t, "generate.test", mistaken)
+		dir := testgen.WriteModule(t, "generate.test", mistaken)
 		if err := generator2.Generate("app", generator2.WithCWD(dir)); err == nil || err.Error() != mistake {
 			t.Errorf("got the error %v, want %s", err, mistake)
 		}
@@ -154,7 +154,7 @@ func TestGenerate_concurrentCalls(t *testing.T) {
 		// A line directive names the module's own directory.
 		return strings.ReplaceAll(text.String(), dir, "")
 	}
-	serial := gentest.WriteModule(t, "generate.test", files)
+	serial := testgen.WriteModule(t, "generate.test", files)
 	if err := generator2.Generate(serial, generator2.WithCWD(serial)); err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestGenerate_concurrentCalls(t *testing.T) {
 	errs := make([]error, calls)
 	var wg sync.WaitGroup
 	for i := range calls {
-		dirs[i] = gentest.WriteModule(t, "generate.test", files)
+		dirs[i] = testgen.WriteModule(t, "generate.test", files)
 		wg.Go(func() { errs[i] = generator2.Generate(dirs[i], generator2.WithCWD(dirs[i])) })
 	}
 	wg.Wait()
