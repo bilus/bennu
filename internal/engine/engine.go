@@ -44,7 +44,7 @@ type Engine struct {
 func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, handlerTimeout time.Duration, eventLog *slog.Logger) (*Engine, error) {
 	record := eventlog.Discard
 	if eventLog != nil {
-		record = func(entry func() eventlog.Entry) { entry().Log(eventLog) }
+		record = func(entry func() eventlog.Loggable) { entry().Log(eventLog) }
 	}
 	actors, err := native.NewActorSystemWith(on, names, native.WithEventLog(record))
 	if err != nil {

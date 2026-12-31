@@ -64,12 +64,29 @@ func clientEvent(t *testing.T, method string, values map[string][]string) event.
 	return event.NewClientEvent(m, values)
 }
 
+// common returns the common fields of l.
+func common(l eventlog.Loggable) eventlog.Entry {
+	switch l := l.(type) {
+	case eventlog.JoinEntry:
+		return l.Entry
+	case eventlog.ClientEventEntry:
+		return l.Entry
+	case eventlog.CallEntry:
+		return l.Entry
+	case eventlog.CastEntry:
+		return l.Entry
+	case eventlog.ServerEventEntry:
+		return l.Entry
+	}
+	return eventlog.Entry{ID: bus.EventID{Process: bus.PID{Node: "", ID: 0}, Number: 0}, Process: "", Name: ""}
+}
+
 // joined returns the interpreter of a joined timedPage and its log.
-func joined(t *testing.T) (*interpreter.Interpreter, *[]eventlog.Entry) {
+func joined(t *testing.T) (*interpreter.Interpreter, *[]eventlog.Loggable) {
 	t.Helper()
-	var entries []eventlog.Entry
+	var entries []eventlog.Loggable
 	page := new(timedPage)
-	s := interpreter.New(page, interpreter.WithEventLog(func(entry func() eventlog.Entry) { entries = append(entries, entry()) }))
+	s := interpreter.New(page, interpreter.WithEventLog(func(entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
 	page.closing = s.Close
 	self := actorsys.PID{Node: "n", ID: 7}
 	if _, dead := s.Handle(event.Join{View: "/tasks", URL: "/tasks/4", ClientURL: "/tasks/4", Session: nil, Self: self}); dead {
@@ -93,27 +110,36 @@ func TestWithEventLog_entryPerEvent(t *testing.T) {
 		}
 	}
 	want := []struct {
-		input eventlog.Input
 		name  string
 		cause bus.Cause
+		of    func(eventlog.Entry) eventlog.Loggable
 	}{
-		{eventlog.Join{}, "/tasks/4", bus.Cause{}},
-		{eventlog.ClientEvent{ValueAttrs: []effect.Attr{effect.NewAttr("id", "4")}}, "Rename", bus.Cause{}},
-		{eventlog.Cast{Args: "[4 Milk]"}, "TaskRenamed", cause},
-		{eventlog.Call{Args: "[4 Milk]"}, "TaskRenamed", cause},
-		{eventlog.ServerEvent{}, "int", bus.Cause{}},
+		{"/tasks/4", bus.Cause{}, func(e eventlog.Entry) eventlog.Loggable { return eventlog.JoinEntry{Entry: e} }},
+		{"Rename", bus.Cause{}, func(e eventlog.Entry) eventlog.Loggable {
+			return eventlog.ClientEventEntry{Entry: e, ValueAttrs: []effect.Attr{effect.NewAttr("id", "4")}}
+		}},
+		{"TaskRenamed", cause, func(e eventlog.Entry) eventlog.Loggable { return eventlog.CastEntry{Entry: e, Args: "[4 Milk]"} }},
+		{"TaskRenamed", cause, func(e eventlog.Entry) eventlog.Loggable { return eventlog.CallEntry{Entry: e, Args: "[4 Milk]"} }},
+		{"int", bus.Cause{}, func(e eventlog.Entry) eventlog.Loggable { return eventlog.ServerEventEntry{Entry: e} }},
 	}
 	if len(*entries) != len(want) {
 		t.Fatalf("the log holds %+v; want %d entries", *entries, len(want))
 	}
 	for n, got := range *entries {
-		w := want[n]
-		id := bus.EventID{Process: actorsys.PID{Node: "n", ID: 7}, Number: uint64(n + 1)}
-		if got.ID != id || got.Process != "/tasks" || !reflect.DeepEqual(got.Input, w.input) || got.Name != w.name || got.Cause != w.cause || got.Err != "" {
-			t.Errorf("entry %d = %+v; want %+v with the id %v", n+1, got, w, id)
+		took := common(got)
+		w := want[n].of(eventlog.Entry{
+			ID:              bus.EventID{Process: actorsys.PID{Node: "n", ID: 7}, Number: uint64(n + 1)},
+			Cause:           want[n].cause,
+			Process:         "/tasks",
+			Name:            want[n].name,
+			HandlerDuration: took.HandlerDuration,
+			RenderDuration:  took.RenderDuration,
+		})
+		if !reflect.DeepEqual(got, w) {
+			t.Errorf("entry %d = %+v; want %+v", n+1, got, w)
 		}
-		if got.HandlerDuration < handlerRuns || got.RenderDuration < renderRuns || got.RenderDuration >= got.HandlerDuration {
-			t.Errorf("entry %d: the handler took %v and the render %v; want about %v and %v", n+1, got.HandlerDuration, got.RenderDuration, handlerRuns, renderRuns)
+		if took.HandlerDuration < handlerRuns || took.RenderDuration < renderRuns || took.RenderDuration >= took.HandlerDuration {
+			t.Errorf("entry %d: the handler took %v and the render %v; want about %v and %v", n+1, took.HandlerDuration, took.RenderDuration, handlerRuns, renderRuns)
 		}
 	}
 }
@@ -128,7 +154,7 @@ func TestWithEventLog_failedHandler(t *testing.T) {
 			if len(*entries) != 2 {
 				t.Fatalf("the log holds %+v; want the join and the event", *entries)
 			}
-			if got := (*entries)[1]; got.Err != want || got.HandlerDuration < handlerRuns || got.RenderDuration != 0 {
+			if got := common((*entries)[1]); got.Err != want || got.HandlerDuration < handlerRuns || got.RenderDuration != 0 {
 				t.Fatalf("the entry is %+v; want the error %q, the handler's time and no render", got, want)
 			}
 		})
@@ -145,12 +171,15 @@ func TestWithEventLog_closedPageIsNoFailure(t *testing.T) {
 }
 
 func TestWithEventLog_rejectedJoin(t *testing.T) {
-	var entries []eventlog.Entry
-	s := interpreter.New(new(timedPage), interpreter.WithEventLog(func(entry func() eventlog.Entry) { entries = append(entries, entry()) }))
+	var entries []eventlog.Loggable
+	s := interpreter.New(new(timedPage), interpreter.WithEventLog(func(entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
 	if _, dead := s.Handle(event.Join{View: "/tasks", URL: "/tasks/4", ClientURL: "/other", Session: nil}); !dead {
 		t.Fatal("the join with another URL was accepted")
 	}
-	if len(entries) != 1 || entries[0].Name != "/tasks/4" || entries[0].Err == "" || entries[0].HandlerDuration != 0 {
-		t.Fatalf("the log holds %+v; want one failed join of /tasks/4 without a mount", entries)
+	if len(entries) != 1 {
+		t.Fatalf("the log holds %+v; want one entry", entries)
+	}
+	if got := common(entries[0]); got.Name != "/tasks/4" || got.Err == "" || got.HandlerDuration != 0 {
+		t.Fatalf("the entry is %+v; want a failed join of /tasks/4 without a mount", got)
 	}
 }

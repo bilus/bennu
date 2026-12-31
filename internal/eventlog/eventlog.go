@@ -18,12 +18,10 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// Entry describes one handled event.
+// Entry holds the common fields of all entry types.
 type Entry struct {
 	ID    bus.EventID
 	Cause bus.Cause //exhaustruct:optional
-	// Input is the handled event itself.
-	Input Input
 	// Process is the name of the view, or of the actor's spec.
 	Process string
 	// Name is the method of an event or a message, the path of a join, or the type of another payload.
@@ -38,27 +36,28 @@ type Entry struct {
 
 // Recorder takes a function that builds the entry of a handled event.
 // It calls the function only when it needs the entry.
-type Recorder func(entry func() Entry)
+type Recorder func(entry func() Loggable)
 
 // Discard is a [Recorder] that ignores every event.
-func Discard(func() Entry) {}
+func Discard(func() Loggable) {}
 
-// Log writes the entry to logger, at ERROR for a failure and at DEBUG otherwise.
-// It writes nothing for an entry without an input.
-func (e Entry) Log(logger *slog.Logger) {
+func (Entry) isLoggable() {}
+
+// log writes the entry to logger with the message and the attributes of its type.
+func (e Entry) log(logger *slog.Logger, message string, attrs ...slog.Attr) {
 	level := slog.LevelDebug
 	if e.Err != "" {
 		level = slog.LevelError
 	}
 	ctx := context.Background()
-	if e.Input == nil || !logger.Enabled(ctx, level) {
+	if !logger.Enabled(ctx, level) {
 		return
 	}
-	logger.LogAttrs(ctx, level, e.Input.kind(), e.attrs()...)
+	logger.LogAttrs(ctx, level, message, e.withCommonAttrs(attrs)...)
 }
 
-// attrs returns the entry's fields for a log record, without the empty ones.
-func (e Entry) attrs() []slog.Attr {
+// withCommonAttrs returns the common attributes, with typeAttrs after the name. It omits empty common fields.
+func (e Entry) withCommonAttrs(typeAttrs []slog.Attr) []slog.Attr {
 	attrs := []slog.Attr{slog.String("id", e.ID.String())}
 	text := func(key, value string) { attrs = append(attrs, textAttrs(key, value)...) }
 	duration := func(key string, d time.Duration) {
@@ -72,7 +71,7 @@ func (e Entry) attrs() []slog.Attr {
 	}
 	text("process", e.Process)
 	text("name", e.Name)
-	attrs = append(attrs, e.Input.attrs()...)
+	attrs = append(attrs, typeAttrs...)
 	duration("handler", e.HandlerDuration)
 	duration("render", e.RenderDuration)
 	text("error", e.Err)

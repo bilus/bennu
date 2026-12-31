@@ -328,11 +328,10 @@ func (s *Interpreter) nextEvent(m event.Event) (bus.EventID, bus.Cause) {
 }
 
 // newEventLogEntry describes the event m with its durations and its error.
-func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.Event, took durations, err error) eventlog.Entry {
-	e := eventlog.Entry{
+func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.Event, took durations, err error) eventlog.Loggable {
+	entry := eventlog.Entry{
 		ID:              id,
 		Cause:           cause,
-		Input:           eventlog.ServerEvent{},
 		Process:         s.name,
 		Name:            "",
 		HandlerDuration: took.handler,
@@ -341,25 +340,27 @@ func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.
 	}
 	switch m := m.(type) {
 	case event.Join:
-		e.Input = eventlog.Join{}
 		if u, err := url.Parse(m.URL); err == nil {
-			e.Name = u.Path
+			entry.Name = u.Path
 		}
+		return eventlog.JoinEntry{Entry: entry}
 	case event.ClientEvent:
-		e.Name, e.Input = m.Method.String(), eventlog.ClientEvent{ValueAttrs: eventlog.ClientValues(m)}
+		entry.Name = m.Method.String()
+		return eventlog.ClientEventEntry{Entry: entry, ValueAttrs: eventlog.ClientValues(m)}
 	case event.ServerEvent:
 		sent, ok := m.Payload.(actorsys.Message)
 		if !ok {
-			e.Name = fmt.Sprintf("%T", m.Payload)
+			entry.Name = fmt.Sprintf("%T", m.Payload)
 			break
 		}
+		entry.Name = sent.Name
 		args := eventlog.FormatArgs(sent.Args)
-		e.Name, e.Input = sent.Name, eventlog.Cast{Args: args}
 		if sent.ExpectsReply() {
-			e.Input = eventlog.Call{Args: args}
+			return eventlog.CallEntry{Entry: entry, Args: args}
 		}
+		return eventlog.CastEntry{Entry: entry, Args: args}
 	}
-	return e
+	return eventlog.ServerEventEntry{Entry: entry}
 }
 
 // durations holds the time of an event's handler and render; zero for a part that did not run.
@@ -370,7 +371,7 @@ func (s *Interpreter) recordEvent(id bus.EventID, cause bus.Cause, m event.Event
 	if s.stoppedByClose(err) {
 		return
 	}
-	s.record(func() eventlog.Entry { return s.newEventLogEntry(id, cause, m, took, err) })
+	s.record(func() eventlog.Loggable { return s.newEventLogEntry(id, cause, m, took, err) })
 }
 
 // timed runs f and sets d to its duration, also when f panics.
