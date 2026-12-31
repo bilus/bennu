@@ -28,7 +28,7 @@ type ActorSystem struct {
 	node   string
 	lastID uint64 //exhaustruct:optional the ID of the newest PID
 	// topics holds the processes that subscribed; no entry for a topic without subscribers.
-	// NOTE: detach drops a PID, so each PID here has an entry in processes.
+	// NOTE: unregister drops a PID, so each PID here has an entry in processes.
 	topics map[actorsys.TopicAddress]map[actorsys.PID]struct{}
 	// bus reaches the topics' subscribers in other processes.
 	bus bus.Bus
@@ -79,7 +79,7 @@ func newActorSystem(node string, on bus.Bus, names bus.Registry) (*ActorSystem, 
 // Spawn starts an actor by the spec and returns its PID after the factory and Init.
 // A failed start returns its error and leaves no process and no subscription.
 func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
-	return s.start(s.admit(spec, ""))
+	return s.start(s.registerActor(spec, ""))
 }
 
 // SpawnNamed starts an actor by the spec under the name, unless an actor of the spec is registered under it.
@@ -91,10 +91,10 @@ func (s *ActorSystem) SpawnNamed(ctx context.Context, spec actor.Spec, name stri
 		return actorsys.PID{}, false, fmt.Errorf("native: spawn %s as %q: %w", spec.Name(), name, errNoName)
 	}
 	// NOTE: The process exists before Register, so a call to the new holder waits for its start.
-	p := s.admit(spec, name)
+	p := s.registerActor(spec, name)
 	holder, err = s.names.Register(ctx, registryKey(spec.Name(), name), p.self)
 	if err != nil || holder != p.self {
-		s.dismiss(p)
+		s.unregisterUnstarted(p)
 	}
 	if err != nil {
 		return actorsys.PID{}, false, fmt.Errorf("native: spawn %s as %q: %w", spec.Name(), name, err)
@@ -258,8 +258,8 @@ func (s *ActorSystem) conflict(lost bus.NameConflict) {
 // registryKey returns the registry's key of a name among the actors of one spec.
 func registryKey(spec, name string) string { return spec + "/" + name }
 
-// admit gives a new actor its PID and returns it before its start; name is empty for an actor without a name.
-func (s *ActorSystem) admit(spec actor.Spec, name string) *actorProcess {
+// registerActor gives a new actor its PID and returns it before its start; name is empty for an actor without a name.
+func (s *ActorSystem) registerActor(spec actor.Spec, name string) *actorProcess {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ctx, cancel := context.WithCancelCause(context.Background())
@@ -277,7 +277,7 @@ func (s *ActorSystem) admit(spec actor.Spec, name string) *actorProcess {
 	return p
 }
 
-// start runs the admitted actor and returns its PID after the factory and Init.
+// start runs the registered actor and returns its PID after the factory and Init.
 func (s *ActorSystem) start(p *actorProcess) (actorsys.PID, error) {
 	safe.Go(func() error {
 		s.run(p)
@@ -290,8 +290,8 @@ func (s *ActorSystem) start(p *actorProcess) (actorsys.PID, error) {
 	return p.self, nil
 }
 
-// dismiss removes an admitted actor that never starts.
-func (s *ActorSystem) dismiss(p *actorProcess) {
+// unregisterUnstarted removes a registered actor that never starts.
+func (s *ActorSystem) unregisterUnstarted(p *actorProcess) {
 	s.mu.Lock()
 	delete(s.processes, p.self)
 	s.mu.Unlock()
