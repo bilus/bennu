@@ -52,6 +52,13 @@ func renderDeskPage(_ bennu.Ctx, p *deskPage) (*tree.Tree, error) {
 func openDesk(t *testing.T, options ...bennu.AppOption) (bennu.Ctx, *websocket.Conn, bennu.PID) {
 	t.Helper()
 	app := newApp(t, options...)
+	conn, page := serveDesk(t, app)
+	return app.Ctx(t.Context()), conn, page
+}
+
+// serveDesk serves the desk page of the app, joins it and returns the page's socket and PID.
+func serveDesk(t *testing.T, app bennu.App) (*websocket.Conn, bennu.PID) {
+	t.Helper()
 	joined := make(chan bennu.PID, 1)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/desk", renderDeskPage, func(bennu.Params) (*deskPage, error) {
@@ -62,7 +69,7 @@ func openDesk(t *testing.T, options ...bennu.AppOption) (bennu.Ctx, *websocket.C
 	t.Cleanup(srv.Close)
 	_, body := get(t, srv.URL+"/desk")
 	conn := join(t, srv.URL+"/desk", body, "label old")
-	return app.Ctx(t.Context()), conn, <-joined
+	return conn, <-joined
 }
 
 func TestSend_toViewRendersView(t *testing.T) {

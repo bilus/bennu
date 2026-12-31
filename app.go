@@ -126,6 +126,19 @@ func WithSocketPath(path string) AppOption {
 	return func(o *appOptions) { o.socketPath = path }
 }
 
+// Stop ends the app's actors and the connections of its pages; call it before the program exits.
+//
+// The actors' names are free for other replicas at once. A browser connects
+// again by itself, to another replica behind a load balancer. Stop cancels
+// the lv of running actor methods and waits 5 seconds for them at most; its
+// error names the actors that still run then. A later Spawn returns an error.
+func (app App) Stop() error {
+	if err := app.engine.Stop(); err != nil {
+		return fmt.Errorf("bennu: %w", err)
+	}
+	return nil
+}
+
 // Ctx returns a context outside any view, for calls to actors from other code.
 func (app App) Ctx(ctx context.Context) Ctx { return app.engine.Ctx(ctx) }
 

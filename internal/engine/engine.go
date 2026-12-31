@@ -23,11 +23,13 @@ import (
 // Engine serves live pages: it runs a registered view for each page that a
 // client joins over its connection.
 type Engine struct {
-	signer   token.Signer
-	actors   *native.ActorSystem
-	mu       sync.Mutex
-	views    map[string]interpreter.View
-	devtools string // devtools' view name, or "" without development mode
+	signer    token.Signer
+	actors    *native.ActorSystem
+	mu        sync.Mutex
+	views     map[string]interpreter.View
+	devtools  string        // devtools' view name, or "" without development mode
+	stopped   chan struct{} // closed by killViews
+	killViews func()        // makes every Serve return; later calls do nothing
 }
 
 // New creates an empty view registry whose tokens secret signs and maxAge expires.
@@ -37,11 +39,24 @@ func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry) (*
 	if err != nil {
 		return nil, fmt.Errorf("engine: %w", err)
 	}
+	stopped := make(chan struct{})
 	return &Engine{
-		signer: token.Signer{Secret: secret, MaxAge: maxAge},
-		actors: actors,
-		views:  map[string]interpreter.View{},
+		signer:    token.Signer{Secret: secret, MaxAge: maxAge},
+		actors:    actors,
+		views:     map[string]interpreter.View{},
+		stopped:   stopped,
+		killViews: sync.OnceFunc(func() { close(stopped) }),
 	}, nil
+}
+
+// Stop makes every Serve return, which ends its views, and then ends the actors.
+// Its error names each actor whose handler still runs after a wait of 5 seconds.
+func (e *Engine) Stop() error {
+	e.killViews()
+	if err := e.actors.Stop(); err != nil {
+		return fmt.Errorf("engine: %w", err)
+	}
+	return nil
 }
 
 // RegisterView registers v under name for later joins. It panics if name

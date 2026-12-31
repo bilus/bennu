@@ -43,6 +43,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `bennu.Kill(lv, pid)` ends an actor after its running method; waiting callers get `bennu.ErrNoProcess`.
 - `bennu.Kill` cancels the `lv` of the actor's methods, so I/O that takes `lv` as its context ends early.
 - An actor's name is free again once the actor has ended.
+- `app.Stop()` ends the actors and the pages' connections and frees the names; call it before the program exits.
+- `app.Stop()` waits 5 seconds for running methods; its error names the actors that still run then.
+- After `app.Stop()`, `bennu.Spawn` and `bennu.SpawnNamed` return an error.
 - `bennu.WithRegistry(r)` keeps the names in a `bus.Registry`; `bus.LocalRegistry()`, the default, serves one process.
 - An actor that loses its name gets `OnActorNameConflict(lv, bennu.ActorNameConflict)`, which ends it by default.
 - An actor's own `OnActorNameConflict` method replaces the default; `SpawnNamed` refuses another signature at compile time.

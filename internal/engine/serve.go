@@ -34,7 +34,7 @@ type socket interface {
 // view. A panic outside that recovery in the loop, reader or reply pump
 // returns an internal error. On return, all native connection processes end.
 // The caller must close the client connection afterwards to release any
-// pending read.
+// pending read. Serve returns nil once the engine is stopped.
 func (e *Engine) Serve(ctx context.Context, in socket, out io.Writer) error {
 	return safe.Run(func() error { return e.serve(ctx, in, out) })
 }
@@ -53,6 +53,8 @@ func (e *Engine) serve(ctx context.Context, in socket, out io.Writer) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-e.stopped:
+			return nil
 		case err := <-written:
 			return err
 		case err := <-readDone:

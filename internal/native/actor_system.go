@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
@@ -37,6 +38,10 @@ type ActorSystem struct {
 	feeds map[actorsys.TopicAddress]func()
 	// names registers each actor that SpawnNamed started under its name.
 	names bus.Registry
+	// stopped refuses new actors.
+	stopped bool //exhaustruct:optional
+	// stop does the work of Stop once and returns its error each time.
+	stop func() error //exhaustruct:optional set by newActorSystem
 }
 
 // NewActorSystem returns an actor system without processes.
@@ -65,21 +70,39 @@ func newActorSystem(node string, on bus.Bus, names bus.Registry) (*ActorSystem, 
 		feeds:     map[actorsys.TopicAddress]func(){},
 		names:     names,
 	}
-	// The system serves its node until the program ends.
-	if _, err := on.Serve(node, incoming{system: s}); err != nil {
+	stopServing, err := on.Serve(node, incoming{system: s})
+	if err != nil {
 		return nil, fmt.Errorf("native: the node %s takes no message from other nodes: %w", node, err)
 	}
-	// The system keeps its names until the program ends.
-	if _, err := names.Join(node, s.conflict); err != nil {
+	leave, err := names.Join(node, s.conflict)
+	if err != nil {
+		stopServing()
 		return nil, fmt.Errorf("native: the node %s joins no registry: %w", node, err)
 	}
+	s.stop = sync.OnceValue(func() error {
+		err := s.killProcesses()
+		leave()
+		stopServing()
+		return err
+	})
 	return s, nil
 }
+
+// Stop ends every actor, frees their names and takes no more messages from other nodes.
+//
+// It cancels the context of the actors' handlers and waits stopWait at most.
+// Its error names each actor whose handler still runs then. A later spawn
+// returns an error, and a second Stop returns the first one's error.
+func (s *ActorSystem) Stop() error { return s.stop() }
 
 // Spawn starts an actor by the spec and returns its PID after the factory and Init.
 // A failed start returns its error and leaves no process and no subscription.
 func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
-	return s.start(s.registerActor(spec, ""))
+	p, err := s.registerActor(spec, "")
+	if err != nil {
+		return actorsys.PID{}, err
+	}
+	return s.start(p)
 }
 
 // SpawnNamed starts an actor by the spec under the name, unless an actor of the spec is registered under it.
@@ -91,7 +114,10 @@ func (s *ActorSystem) SpawnNamed(ctx context.Context, spec actor.Spec, name stri
 		return actorsys.PID{}, false, fmt.Errorf("native: spawn %s as %q: %w", spec.Name(), name, errNoName)
 	}
 	// NOTE: The process exists before Register, so a call to the new holder waits for its start.
-	p := s.registerActor(spec, name)
+	p, err := s.registerActor(spec, name)
+	if err != nil {
+		return actorsys.PID{}, false, err
+	}
 	holder, err = s.names.Register(ctx, registryKey(spec.Name(), name), p.self)
 	if err != nil || holder != p.self {
 		s.unregisterUnstarted(p)
@@ -181,6 +207,8 @@ func (s *ActorSystem) Kill(to actorsys.PID) error {
 
 var (
 	errNoName         = errors.New("the name is empty")
+	errStopped        = errors.New("the actor system is stopped")
+	errStillRuns      = errors.New("its handler still runs")
 	errNeverStarted   = errors.New("the actor never started, since another process holds its name")
 	errKillOtherNode  = errors.New("the kill of a process of another node is not supported")
 	errKillView       = errors.New("the kill of a view is not supported")
@@ -191,6 +219,9 @@ var (
 
 // nodeLength is the number of random characters in a node's name: 60 bits.
 const nodeLength = 12
+
+// stopWait bounds the wait of Stop for the handlers that run.
+const stopWait = 5 * time.Second
 
 // inboxSize bounds the waiting calls of one actor; callers of a full actor wait for room.
 const inboxSize = 64
@@ -258,10 +289,39 @@ func (s *ActorSystem) conflict(lost bus.NameConflict) {
 // registryKey returns the registry's key of a name among the actors of one spec.
 func registryKey(spec, name string) string { return spec + "/" + name }
 
+// killProcesses refuses new actors, kills those of this node and waits for their ends.
+func (s *ActorSystem) killProcesses() error {
+	s.mu.Lock()
+	s.stopped = true
+	var running []*actorProcess
+	for _, p := range s.processes {
+		if p, ok := p.(*actorProcess); ok {
+			running = append(running, p)
+		}
+	}
+	s.mu.Unlock()
+	for _, p := range running {
+		p.kill()
+	}
+	timeout, cancel := context.WithTimeout(context.Background(), stopWait)
+	defer cancel()
+	var errs []error
+	for _, p := range running {
+		if !p.endsBefore(timeout) {
+			errs = append(errs, fmt.Errorf("native: stop %s: %w", p, errStillRuns))
+		}
+	}
+	return errors.Join(errs...)
+}
+
 // registerActor gives a new actor its PID and returns it before its start; name is empty for an actor without a name.
-func (s *ActorSystem) registerActor(spec actor.Spec, name string) *actorProcess {
+// It returns an error once the system is stopped.
+func (s *ActorSystem) registerActor(spec actor.Spec, name string) (*actorProcess, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.stopped {
+		return nil, fmt.Errorf("native: spawn %s: %w", spec.Name(), errStopped)
+	}
 	ctx, cancel := context.WithCancelCause(context.Background())
 	p := &actorProcess{
 		spec:  spec,
@@ -274,7 +334,7 @@ func (s *ActorSystem) registerActor(spec actor.Spec, name string) *actorProcess 
 		inbox: make(chan actorsys.Message, inboxSize),
 	}
 	s.processes[p.self] = p
-	return p
+	return p, nil
 }
 
 // start runs the registered actor and returns its PID after the factory and Init.
@@ -403,6 +463,22 @@ func (p *actorProcess) mode(method string) (actor.DispatchMode, error) {
 
 // Params returns the parameter types of the named handler of the actor's spec.
 func (p *actorProcess) Params(method string) ([]reflect.Type, bool) { return p.spec.Params(method) }
+
+// endsBefore waits for the actor's end and reports whether it came before the end of ctx.
+func (p *actorProcess) endsBefore(ctx context.Context) bool {
+	select {
+	case <-p.ended:
+		return true
+	case <-ctx.Done():
+	}
+	// Both can be ready, and select then picks either.
+	select {
+	case <-p.ended:
+		return true
+	default:
+		return false
+	}
+}
 
 // Deliver queues a topic's message as a cast; a full inbox refuses it.
 func (p *actorProcess) Deliver(m actorsys.Message) bool {
