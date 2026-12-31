@@ -134,8 +134,11 @@ func (n *thisNode) unregisterProcess(name string, pid PID) error {
 	}
 	ctx, cancel := newStoreContext(context.Background())
 	defer cancel()
-	// TODO(bilus): Repeat a failed removal once the store answers again.
-	return n.store.RemoveProcess(ctx, registration) //nolint:wrapcheck // Unregister names the operation
+	err := n.store.RemoveProcess(ctx, registration)
+	if err != nil {
+		n.names.postponeClaims(claim)
+	}
+	return err //nolint:wrapcheck // Unregister names the operation
 }
 
 // isRunning reports whether the node is in the store.
@@ -248,23 +251,27 @@ func (n *thisNode) syncClaims(stopped <-chan struct{}) {
 	}
 }
 
-// syncClaim brings the store and the claim of a process into agreement. It registers a lost name again
-// and reports a name that another process has.
+// syncClaim brings the store and the claim of a process into agreement. It registers a lost name again,
+// reports a name that another process has, and removes a name that the process does not claim.
 func (n *thisNode) syncClaim(claim nameClaim) error {
 	ctx, cancel := newStoreContext(context.Background())
 	defer cancel()
 	state, registration := n.names.inspect(claim)
-	if state != registered || registration.Process == claim.process {
-		return nil
+	switch {
+	case state == unclaimed && registration.Process == claim.process:
+		if err := n.store.RemoveProcess(ctx, registration); err != nil {
+			return fmt.Errorf("remove %q: %w", claim.name, err)
+		}
+	case state == registered && registration.Process != claim.process:
+		r, err := n.addProcess(ctx, claim.name, claim.process)
+		if err != nil {
+			return fmt.Errorf("register %v as %q again: %w", claim.process, claim.name, err)
+		}
+		if r.Process != claim.process && n.names.dropClaim(claim) == registered {
+			n.onConflict(NameConflict{Name: claim.name, Loser: claim.process, Winner: r.Process})
+		}
+		n.names.settleClaim(claim, r)
 	}
-	r, err := n.addProcess(ctx, claim.name, claim.process)
-	if err != nil {
-		return fmt.Errorf("register %v as %q again: %w", claim.process, claim.name, err)
-	}
-	if r.Process != claim.process && n.names.dropClaim(claim) == registered {
-		n.onConflict(NameConflict{Name: claim.name, Loser: claim.process, Winner: r.Process})
-	}
-	n.names.settleClaim(claim, r)
 	return nil
 }
 

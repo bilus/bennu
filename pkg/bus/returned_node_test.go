@@ -131,6 +131,37 @@ func TestNetworkRegistry_Join_renewsExpiredNodeAtOnce(t *testing.T) {
 	})
 }
 
+func TestNetworkRegistry_Unregister_whileCutOff(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := testregistry.NewStore()
+		network := testregistry.NewBadNetworkStore(s)
+		here, _ := join(t, network, "here")
+		there, _ := join(t, s, "there")
+		names := []string{"door", "gate", "window"}
+		for i, name := range names {
+			register(t, here, name, bus.PID{Node: "here", ID: uint64(i) + 1})
+		}
+		synctest.Wait()
+		network.CutOff()
+		for i, name := range names {
+			if err := here.Unregister(name, bus.PID{Node: "here", ID: uint64(i) + 1}); !errors.Is(err, testregistry.ErrCutOff) {
+				t.Fatalf("Unregister while cut off = %v; want the store's error", err)
+			}
+			if got := holder(t, here, name); !got.IsZero() {
+				t.Fatalf("Whereis after Unregister = %v; want a free name", got)
+			}
+		}
+		network.Reconnect()
+		time.Sleep(6 * time.Second) // past the next refresh, and before the node's record would expire
+		synctest.Wait()
+		for _, name := range names {
+			if got := holder(t, there, name); !got.IsZero() {
+				t.Fatalf("Whereis(%s) on the other node = %v; want a free name", name, got)
+			}
+		}
+	})
+}
+
 // writeMarker writes a new name and returns its revision, which counts the writes before it.
 func writeMarker(t *testing.T, s *testregistry.Store, name string) uint64 {
 	t.Helper()
@@ -142,7 +173,75 @@ func writeMarker(t *testing.T, s *testregistry.Store, name string) uint64 {
 }
 
 // The node freed two names while it was cut off. One is gone when the node returns, and another process has the other.
+func TestNetworkRegistry_Unregister_expiredWhileCutOff(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := testregistry.NewStore()
+		network := testregistry.NewBadNetworkStore(s)
+		here, _ := join(t, network, "here")
+		there, _ := join(t, s, "there")
+		pid := bus.PID{Node: "here", ID: 1}
+		register(t, here, "door", pid)
+		register(t, here, "gate", pid)
+		synctest.Wait()
+		network.CutOff()
+		for _, name := range []string{"door", "gate"} {
+			if err := here.Unregister(name, pid); !errors.Is(err, testregistry.ErrCutOff) {
+				t.Fatalf("Unregister while cut off = %v; want the store's error", err)
+			}
+		}
+		time.Sleep(s.NodeTTL() + time.Millisecond)
+		synctest.Wait()
+		register(t, there, "gate", bus.PID{Node: "there", ID: 1})
+		before := writeMarker(t, s, "before")
+		network.Reconnect()
+		time.Sleep(6 * time.Second) // past the next refresh
+		if after := writeMarker(t, s, "after"); after != before+1 {
+			t.Fatalf("the returned node changed %d names; want none", after-before-1)
+		}
+	})
+}
+
 // badLostReplyStore is a store that writes the first process it gets and then reports an error.
+type badLostReplyStore struct {
+	*testregistry.Store
+
+	lost *atomic.Bool
+}
+
+func (s badLostReplyStore) AddProcess(ctx context.Context, name string, process bus.PID) (bus.Registration, bool, error) {
+	r, added, err := s.Store.AddProcess(ctx, name, process)
+	if s.lost.CompareAndSwap(false, true) {
+		return bus.Registration{}, false, errBroken
+	}
+	return r, added, err //nolint:wrapcheck // the store under test
+}
+
+func TestNetworkRegistry_Register_lostReply(t *testing.T) {
+	for name, paused := range map[string]bool{"the news arrives first": false, "the news arrives later": true} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := testregistry.NewStore()
+				here, _ := join(t, badLostReplyStore{Store: s, lost: new(atomic.Bool)}, "here")
+				there, _ := join(t, s, "there")
+				resume := func() {}
+				if paused {
+					resume = s.PauseWatchers()
+				}
+				if got, err := here.Register(t.Context(), "door", bus.PID{Node: "here", ID: 1}); !errors.Is(err, errBroken) {
+					t.Fatalf("Register = %v, %v; want the store's error", got, err)
+				}
+				resume()
+				synctest.Wait()
+				for _, r := range []bus.Registry{here, there} {
+					if got := holder(t, r, "door"); !got.IsZero() {
+						t.Fatalf("Whereis = %v; want a free name", got)
+					}
+				}
+			})
+		})
+	}
+}
+
 // badAddHookStore is a store that calls beforeAdd before each AddProcess, which fails with its error.
 type badAddHookStore struct {
 	*testregistry.Store

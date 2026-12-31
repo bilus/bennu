@@ -184,12 +184,16 @@ func (c *procNameCache) observe(name string, revision uint64) (newer bool) {
 
 // compare requests a sync of each claim on the name that differs from its entry; the caller holds mu.
 func (c *procNameCache) compare(name string) {
-	r := c.entries[name]
+	r, known := c.entries[name]
 	for process := range c.claims[name] {
 		if process != r.Process {
 			c.unsyncedClaims[nameClaim{name: name, process: process}] = struct{}{}
 			c.requestClaimSync()
 		}
+	}
+	if known && c.isLeftover(r) {
+		c.unsyncedClaims[nameClaim{name: name, process: r.Process}] = struct{}{}
+		c.requestClaimSync()
 	}
 }
 
