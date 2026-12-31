@@ -97,7 +97,7 @@ func (b *meteredBus) Subscribe(topic bus.Topic, deliver func(bus.Message)) (func
 	return func() { b.open--; unsubscribe() }, err //nolint:wrapcheck // the test reads the error as it is
 }
 
-func TestActorSystem_UnregisterView_endsFeedOfTopicWithLastSubscriber(t *testing.T) {
+func TestActorSystem_UnregisterView_endsBusSubscriptionWithLastSubscriber(t *testing.T) {
 	metered := &meteredBus{Bus: bus.Network(test.NewTransport()), open: 0}
 	s := systemOn(t, metered)
 	views := subscribe(t, s, added, new(listener), new(listener))

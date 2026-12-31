@@ -51,27 +51,27 @@ func (s *ActorSystem) deliverLocal(topic actorsys.TopicAddress, m actorsys.Messa
 	}
 }
 
-// feed makes the bus deliver the topic's messages of other processes to this system; the caller holds s.mu.
-func (s *ActorSystem) feed(topic bus.Topic) error {
-	at := topic.Address()
-	if s.feeds[at] != nil {
+// subscribeToBus makes the bus deliver the topic's messages of other processes to this system; the caller holds s.mu.
+func (s *ActorSystem) subscribeToBus(topic bus.Topic) error {
+	address := topic.Address()
+	if s.busSubscriptions[address] != nil {
 		return nil
 	}
-	stop, err := s.bus.Subscribe(topic, func(m bus.Message) {
-		s.deliverLocal(at, actorsys.Message{Name: m.Name, Args: m.Args})
+	unsubscribe, err := s.bus.Subscribe(topic, func(m bus.Message) {
+		s.deliverLocal(address, actorsys.Message{Name: m.Name, Args: m.Args})
 	})
 	if err != nil {
 		return fmt.Errorf("native: subscribe to other processes: %w", err)
 	}
-	s.feeds[at] = stop
+	s.busSubscriptions[address] = unsubscribe
 	return nil
 }
 
 // Subscribe makes the process sub a subscriber of the topic; a second call for the same pair changes nothing.
 // It refuses a PID without a process, such as a view that has ended.
 func (s *ActorSystem) Subscribe(topic bus.Topic, sub actorsys.PID) error {
-	at := topic.Address()
-	if at.Type == "" {
+	address := topic.Address()
+	if address.Type == "" {
 		return fmt.Errorf("native: subscribe: the topic has no type")
 	}
 	s.mu.Lock()
@@ -79,13 +79,13 @@ func (s *ActorSystem) Subscribe(topic bus.Topic, sub actorsys.PID) error {
 	if _, ok := s.processes[sub]; !ok {
 		return fmt.Errorf("native: subscribe: no process %v", sub)
 	}
-	if err := s.feed(topic); err != nil {
+	if err := s.subscribeToBus(topic); err != nil {
 		return err
 	}
-	if s.topics[at] == nil {
-		s.topics[at] = map[actorsys.PID]struct{}{}
+	if s.topics[address] == nil {
+		s.topics[address] = map[actorsys.PID]struct{}{}
 	}
-	s.topics[at][sub] = struct{}{}
+	s.topics[address][sub] = struct{}{}
 	return nil
 }
 
@@ -97,8 +97,9 @@ func (s *ActorSystem) unregister(self actorsys.PID) {
 		delete(subscribers, self)
 		if len(subscribers) == 0 {
 			delete(s.topics, topic)
-			s.feeds[topic]() // Subscribe gave the topic a feed with its first subscriber
-			delete(s.feeds, topic)
+			unsubscribe := s.busSubscriptions[topic]
+			unsubscribe()
+			delete(s.busSubscriptions, topic)
 		}
 	}
 }

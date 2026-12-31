@@ -34,9 +34,9 @@ type ActorSystem struct {
 	topics map[actorsys.TopicAddress]map[actorsys.PID]struct{}
 	// bus reaches the topics' subscribers in other processes.
 	bus bus.Bus
-	// feeds holds, per topic with subscribers, the function that ends the bus's delivery to this system.
+	// busSubscriptions holds, per topic with subscribers, the function that ends the system's subscription at the bus.
 	// NOTE: Subscribe and unregister keep its keys equal to those of topics.
-	feeds map[actorsys.TopicAddress]func()
+	busSubscriptions map[actorsys.TopicAddress]func()
 	// names registers each actor that SpawnNamed started under its name.
 	names bus.Registry
 	// stopped refuses new actors.
@@ -64,12 +64,12 @@ func NewActorSystemWith(on bus.Bus, names bus.Registry) (*ActorSystem, error) {
 
 func newActorSystem(node string, on bus.Bus, names bus.Registry) (*ActorSystem, error) {
 	s := &ActorSystem{
-		node:      node,
-		processes: map[actorsys.PID]actorsys.Process{},
-		topics:    map[actorsys.TopicAddress]map[actorsys.PID]struct{}{},
-		bus:       on,
-		feeds:     map[actorsys.TopicAddress]func(){},
-		names:     names,
+		node:             node,
+		processes:        map[actorsys.PID]actorsys.Process{},
+		topics:           map[actorsys.TopicAddress]map[actorsys.PID]struct{}{},
+		bus:              on,
+		busSubscriptions: map[actorsys.TopicAddress]func(){},
+		names:            names,
 	}
 	stopServing, err := on.Serve(node, incoming{system: s})
 	if err != nil {
