@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/bilus/bennu"
-	"github.com/bilus/bennu/internal/actortest"
+	testactor "github.com/bilus/bennu/internal/test/actor"
 	"github.com/bilus/bennu/livegen"
 	"github.com/bilus/bennu/pkg/bus"
 	"github.com/bilus/bennu/test"
@@ -19,12 +19,12 @@ func TestWithBus_broadcastReachesActorOfAnotherApp(t *testing.T) {
 	here := newApp(t, bennu.WithBus(bus.Network(transport)))
 	there := newApp(t, bennu.WithBus(bus.Network(transport.Peer())))
 	heard := make(chan int, 1)
-	if _, err := bennu.Spawn(there.Ctx(t.Context()), func() (*actortest.Listener, error) {
-		return actortest.NewListener("t1", heard), nil
+	if _, err := bennu.Spawn(there.Ctx(t.Context()), func() (*testactor.Listener, error) {
+		return testactor.NewListener("t1", heard), nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := (actortest.TallyEventsTopic{Name: "t1"}).Added(here.Ctx(t.Context()), 5); err != nil {
+	if err := (testactor.TallyEventsTopic{Name: "t1"}).Added(here.Ctx(t.Context()), 5); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -45,9 +45,9 @@ func twoApps(t *testing.T) (here, there bennu.App) {
 }
 
 // tallyIn starts a tally in the app and returns its Ref.
-func tallyIn(t *testing.T, app bennu.App) actortest.TallyRef {
+func tallyIn(t *testing.T, app bennu.App) testactor.TallyRef {
 	t.Helper()
-	ref, err := bennu.Spawn(app.Ctx(t.Context()), func() (*actortest.Tally, error) { return actortest.NewTally("t1", nil), nil })
+	ref, err := bennu.Spawn(app.Ctx(t.Context()), func() (*testactor.Tally, error) { return testactor.NewTally("t1", nil), nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestWithBus_callReachesActorOfAnotherApp(t *testing.T) {
 	if total, err := far.Add(lv, 3); total != 3 || err != nil {
 		t.Fatalf("Add after Reset = %d, %v; want 3", total, err)
 	}
-	absent := actortest.TallyRef{PID: bennu.PID{Node: far.PID.Node, ID: far.PID.ID + 1000}, Name: ""}
+	absent := testactor.TallyRef{PID: bennu.PID{Node: far.PID.Node, ID: far.PID.ID + 1000}, Name: ""}
 	if _, err := absent.Add(lv, 1); !errors.Is(err, bennu.ErrNoProcess) {
 		t.Fatalf("Add on a PID without a process = %v; want ErrNoProcess", err)
 	}
@@ -100,13 +100,13 @@ func TestWithBus_pidFromTopicMessageIsCallable(t *testing.T) {
 		err   error
 	}
 	added := make(chan addition, 1)
-	if _, err := bennu.Spawn(there.Ctx(t.Context()), func() (*actortest.Clerk, error) {
-		return actortest.NewClerk("d1", func(total int, err error) { added <- addition{total, err} }), nil
+	if _, err := bennu.Spawn(there.Ctx(t.Context()), func() (*testactor.Clerk, error) {
+		return testactor.NewClerk("d1", func(total int, err error) { added <- addition{total, err} }), nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	lv, near := here.Ctx(t.Context()), tallyIn(t, here)
-	if err := (actortest.TallyOpeningsTopic{Name: "d1"}).Opened(lv, near.PID); err != nil {
+	if err := (testactor.TallyOpeningsTopic{Name: "d1"}).Opened(lv, near.PID); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -125,7 +125,7 @@ func TestWithBus_pidFromTopicMessageIsCallable(t *testing.T) {
 func TestWithBus_callTimeoutForDeadNode(t *testing.T) {
 	here, _ := twoApps(t)
 	lv := here.Ctx(t.Context()).WithActorCallTimeout(20 * time.Millisecond)
-	gone := actortest.TallyRef{PID: bennu.PID{Node: "gone", ID: 1}, Name: ""}
+	gone := testactor.TallyRef{PID: bennu.PID{Node: "gone", ID: 1}, Name: ""}
 	if _, err := gone.Add(lv, 1); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Add on a node that left = %v; want the deadline's error", err)
 	}

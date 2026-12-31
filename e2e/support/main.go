@@ -12,7 +12,7 @@ import (
 
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/devtool"
-	"github.com/bilus/bennu/internal/actortest"
+	testactor "github.com/bilus/bennu/internal/test/actor"
 )
 
 func main() {
@@ -34,7 +34,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	counts := &tallies{refs: map[string]actortest.TallyRef{}, echo: echo}
+	counts := &tallies{refs: map[string]testactor.TallyRef{}, echo: echo}
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/hello", helloTree, mountHello))
 	mux.Handle(app.Handler("/counter", counterPageTree, mountCounter))

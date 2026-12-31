@@ -1,5 +1,5 @@
-// Package actortest holds actors and a topic for the tests of the generated proxies.
-package actortest
+// Package actor holds actors and a topic for the tests of the generated proxies.
+package actor
 
 import "github.com/bilus/bennu"
 

@@ -1,4 +1,4 @@
-package actortest_test
+package actor_test
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/bilus/bennu"
-	"github.com/bilus/bennu/internal/actortest"
+	testactor "github.com/bilus/bennu/internal/test/actor"
 	"github.com/bilus/bennu/pkg/bus"
 	"github.com/bilus/bennu/test"
 )
@@ -26,9 +26,9 @@ func startApp(t *testing.T) fixture {
 	return fixture{lv: app.Ctx(t.Context()), gate: make(chan struct{})}
 }
 
-func (f fixture) spawnTally(t *testing.T, name string) actortest.TallyRef {
+func (f fixture) spawnTally(t *testing.T, name string) testactor.TallyRef {
 	t.Helper()
-	ref, err := bennu.Spawn(f.lv, func() (*actortest.Tally, error) { return actortest.NewTally(name, f.gate), nil })
+	ref, err := bennu.Spawn(f.lv, func() (*testactor.Tally, error) { return testactor.NewTally(name, f.gate), nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestTallyRef_CastReset_returnsBeforeHandler(t *testing.T) {
 
 func TestTallyRef_Total_errNoProcess(t *testing.T) {
 	f := startApp(t)
-	ref := actortest.TallyRef{PID: bennu.PID{Node: "elsewhere", ID: 99}, Name: ""}
+	ref := testactor.TallyRef{PID: bennu.PID{Node: "elsewhere", ID: 99}, Name: ""}
 	if _, err := ref.Total(f.lv); !errors.Is(err, bennu.ErrNoProcess) {
 		t.Fatalf("Total = %v; want ErrNoProcess", err)
 	}
@@ -125,9 +125,9 @@ func TestKill_endsActor(t *testing.T) {
 func TestSpawnNamed_returnsHolderOfName(t *testing.T) {
 	f := startApp(t)
 	built := 0
-	hire := func() (*actortest.Tally, error) {
+	hire := func() (*testactor.Tally, error) {
 		built++
-		return actortest.NewTally("a", f.gate), nil
+		return testactor.NewTally("a", f.gate), nil
 	}
 	first, started, err := bennu.SpawnNamed(f.lv, hire, "a")
 	if err != nil || !started {
@@ -143,24 +143,24 @@ func TestSpawnNamed_returnsHolderOfName(t *testing.T) {
 	if got, err := second.Total(f.lv); got != 2 || err != nil {
 		t.Fatalf("Total through the second Ref = %v, %v; want 2", got, err)
 	}
-	found, held, err := bennu.Whereis[actortest.TallyRef](f.lv, "a")
+	found, held, err := bennu.Whereis[testactor.TallyRef](f.lv, "a")
 	if found != first || !held || err != nil {
 		t.Fatalf("Whereis = %v, %v, %v; want %v", found, held, err, first)
 	}
 	if got, err := found.Total(f.lv); got != 2 || err != nil {
 		t.Fatalf("Total through the Ref of Whereis = %v, %v; want 2", got, err)
 	}
-	if holder, held, err := bennu.Whereis[actortest.TallyRef](f.lv, "b"); !holder.PID.IsZero() || held || err != nil {
+	if holder, held, err := bennu.Whereis[testactor.TallyRef](f.lv, "b"); !holder.PID.IsZero() || held || err != nil {
 		t.Fatalf("Whereis of a free name = %v, %v, %v; want no holder", holder, held, err)
 	}
-	if holder, held, err := bennu.Whereis[actortest.AuditorRef](f.lv, "a"); !holder.PID.IsZero() || held || err != nil {
+	if holder, held, err := bennu.Whereis[testactor.AuditorRef](f.lv, "a"); !holder.PID.IsZero() || held || err != nil {
 		t.Fatalf("Whereis of an auditor = %v, %v, %v; want no holder, since a tally holds the name", holder, held, err)
 	}
 }
 
 func TestSpawnNamed_refReachesNextHolder(t *testing.T) {
 	f := startApp(t)
-	hire := func() (*actortest.Tally, error) { return actortest.NewTally("a", f.gate), nil }
+	hire := func() (*testactor.Tally, error) { return testactor.NewTally("a", f.gate), nil }
 	ref, _, err := bennu.SpawnNamed(f.lv, hire, "a")
 	if err != nil {
 		t.Fatal(err)
@@ -169,7 +169,7 @@ func TestSpawnNamed_refReachesNextHolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	test.AssertEventually(t, func() bool {
-		_, held, err := bennu.Whereis[actortest.TallyRef](f.lv, "a")
+		_, held, err := bennu.Whereis[testactor.TallyRef](f.lv, "a")
 		return err == nil && !held
 	}, "the free name of the killed tally")
 	if _, err := ref.Total(f.lv); !errors.Is(err, bennu.ErrNoProcess) {
@@ -182,11 +182,11 @@ func TestSpawnNamed_refReachesNextHolder(t *testing.T) {
 	if _, err := ref.Add(f.lv, 2); err != nil {
 		t.Fatalf("Add through the Ref of the killed tally = %v; want the next holder of the name", err)
 	}
-	byHand := actortest.TallyRef{PID: bennu.PID{}, Name: "a"}
+	byHand := testactor.TallyRef{PID: bennu.PID{}, Name: "a"}
 	if total, err := byHand.Total(f.lv); total != 2 || err != nil {
 		t.Fatalf("Total through a Ref with the name alone = %d, %v; want 2", total, err)
 	}
-	if _, err := (actortest.TallyRef{PID: ref.PID, Name: ""}).Total(f.lv); !errors.Is(err, bennu.ErrNoProcess) {
+	if _, err := (testactor.TallyRef{PID: ref.PID, Name: ""}).Total(f.lv); !errors.Is(err, bennu.ErrNoProcess) {
 		t.Fatalf("Total through the killed tally's PID alone = %v; want ErrNoProcess", err)
 	}
 }
@@ -204,9 +204,9 @@ func TestWithRegistry_keepsNamesOfSpawnNamed(t *testing.T) {
 		t.Fatal(err)
 	}
 	built := 0
-	ref, started, err := bennu.SpawnNamed(app.Ctx(t.Context()), func() (*actortest.Tally, error) {
+	ref, started, err := bennu.SpawnNamed(app.Ctx(t.Context()), func() (*testactor.Tally, error) {
 		built++
-		return actortest.NewTally("a", nil), nil
+		return testactor.NewTally("a", nil), nil
 	}, "a")
 	if want := (bennu.PID{Node: "far", ID: 7}); ref.PID != want || started || err != nil || built != 0 {
 		t.Fatalf("SpawnNamed = %v, %v, %v after %d runs of the factory; want the registry's holder %v and no run", ref, started, err, built, want)

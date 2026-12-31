@@ -1,4 +1,4 @@
-package actortest
+package actor
 
 import (
 	"errors"

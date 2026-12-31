@@ -1,4 +1,4 @@
-package actortest_test
+package actor_test
 
 import (
 	"errors"
@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu"
-	"github.com/bilus/bennu/internal/actortest"
+	testactor "github.com/bilus/bennu/internal/test/actor"
 	"github.com/bilus/bennu/livegen"
 )
 
-func (f fixture) spawnAuditor(tally string) (actortest.AuditorRef, error) {
-	return bennu.Spawn(f.lv, func() (*actortest.Auditor, error) { return actortest.NewAuditor(tally), nil }) //nolint:wrapcheck // the test reads the error as it is
+func (f fixture) spawnAuditor(tally string) (testactor.AuditorRef, error) {
+	return bennu.Spawn(f.lv, func() (*testactor.Auditor, error) { return testactor.NewAuditor(tally), nil }) //nolint:wrapcheck // the test reads the error as it is
 }
 
 func TestAuditor_Init_subscribesToTally(t *testing.T) {
@@ -29,7 +29,7 @@ func TestAuditor_Init_subscribesToTally(t *testing.T) {
 		t.Fatal(err)
 	}
 	// NOTE: The second tally announces its total 0 on another topic, which the auditor must not see.
-	for _, announcer := range []actortest.TallyRef{tally, f.spawnTally(t, "t2")} {
+	for _, announcer := range []testactor.TallyRef{tally, f.spawnTally(t, "t2")} {
 		if _, err := announcer.Announce(f.lv); err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +53,7 @@ func TestAuditor_Init_isNoHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = livegen.Call[any](f.lv, livegen.NewActorAddress[actortest.Auditor](auditor.PID, ""), "Init")
+	_, err = livegen.Call[any](f.lv, livegen.NewActorAddress[testactor.Auditor](auditor.PID, ""), "Init")
 	if !errors.Is(err, bennu.ErrBadCall) || !strings.Contains(err.Error(), "has no handler Init") {
 		t.Fatalf("a call of Init = %v; want the error of a missing handler", err)
 	}

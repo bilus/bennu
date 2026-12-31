@@ -6,7 +6,7 @@ import (
 	"sync"
 
 	"github.com/bilus/bennu"
-	"github.com/bilus/bennu/internal/actortest"
+	testactor "github.com/bilus/bennu/internal/test/actor"
 )
 
 // Echo is an actor that calls back the one view that pings it.
@@ -23,22 +23,22 @@ func (e *Echo) Ping(lv bennu.Ctx, view bennu.PID) error {
 // tallies holds the one tally of each key, which the first page of the key spawns.
 type tallies struct {
 	mu   sync.Mutex
-	refs map[string]actortest.TallyRef
+	refs map[string]testactor.TallyRef
 	echo EchoRef
 }
 
 // at returns the tally of key and spawns it at the first request.
-func (ts *tallies) at(lv bennu.Ctx, key string) (actortest.TallyRef, error) {
+func (ts *tallies) at(lv bennu.Ctx, key string) (testactor.TallyRef, error) {
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
 	if ref, ok := ts.refs[key]; ok {
 		return ref, nil
 	}
-	ref, err := bennu.Spawn(lv, func() (*actortest.Tally, error) {
-		return actortest.NewTally(key, nil), nil // no page calls Pause, so the tally needs no gate
+	ref, err := bennu.Spawn(lv, func() (*testactor.Tally, error) {
+		return testactor.NewTally(key, nil), nil // no page calls Pause, so the tally needs no gate
 	})
 	if err != nil {
-		return actortest.TallyRef{}, err //nolint:wrapcheck // Spawn names the actor
+		return testactor.TallyRef{}, err //nolint:wrapcheck // Spawn names the actor
 	}
 	ts.refs[key] = ref
 	return ref, nil
@@ -53,17 +53,17 @@ type tallyPage struct {
 
 	key     string
 	tallies *tallies
-	tally   actortest.TallyRef // set by Init
+	tally   testactor.TallyRef // set by Init
 }
 
 // mount creates the page of the tally that the path names.
 func (ts *tallies) mount(p bennu.Params) (*tallyPage, error) {
-	return &tallyPage{Total: 0, Reached: "no", key: p.PathValue("key"), tallies: ts, tally: actortest.TallyRef{PID: bennu.PID{}, Name: ""}}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
+	return &tallyPage{Total: 0, Reached: "no", key: p.PathValue("key"), tallies: ts, tally: testactor.TallyRef{PID: bennu.PID{}, Name: ""}}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
 // Init subscribes to the tally's events and then reads its total.
 func (p *tallyPage) Init(lv bennu.Ctx) error {
-	if err := (actortest.TallyEventsTopic{Name: p.key}).Subscribe(lv, p); err != nil {
+	if err := (testactor.TallyEventsTopic{Name: p.key}).Subscribe(lv, p); err != nil {
 		return fmt.Errorf("subscribe to the tally %s: %w", p.key, err)
 	}
 	tally, err := p.tallies.at(lv, p.key)

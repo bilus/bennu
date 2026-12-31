@@ -1,4 +1,4 @@
-package actortest
+package actor
 
 import "github.com/bilus/bennu"
 

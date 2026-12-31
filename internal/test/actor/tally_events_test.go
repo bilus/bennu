@@ -1,4 +1,4 @@
-package actortest_test
+package actor_test
 
 import "testing"
 

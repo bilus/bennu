@@ -1,4 +1,4 @@
-package actortest_test
+package actor_test
 
 import (
 	"errors"
@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu"
-	"github.com/bilus/bennu/internal/actortest"
 	"github.com/bilus/bennu/internal/gentest"
+	testactor "github.com/bilus/bennu/internal/test/actor"
 	"github.com/bilus/bennu/livegen"
 )
 
@@ -31,7 +31,7 @@ func TestAuditor_OnActorNameConflict_isNoHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = livegen.Cast(f.lv, livegen.NewActorAddress[actortest.Auditor](auditor.PID, ""), "OnActorNameConflict", bennu.ActorNameConflict{Name: "t1", Loser: auditor.PID, Winner: auditor.PID})
+	err = livegen.Cast(f.lv, livegen.NewActorAddress[testactor.Auditor](auditor.PID, ""), "OnActorNameConflict", bennu.ActorNameConflict{Name: "t1", Loser: auditor.PID, Winner: auditor.PID})
 	if !errors.Is(err, bennu.ErrBadCall) || !strings.Contains(err.Error(), "has no handler OnActorNameConflict") {
 		t.Fatalf("a cast of OnActorNameConflict = %v; want the error of a missing handler", err)
 	}

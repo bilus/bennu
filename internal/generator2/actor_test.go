@@ -7,13 +7,13 @@ import (
 	"github.com/bilus/bennu/internal/generator2"
 )
 
-func TestActorSources_actortestProxiesCurrent(t *testing.T) {
-	sources, err := generator2.ActorSources("../actortest")
+func TestActorSources_testactorProxiesCurrent(t *testing.T) {
+	sources, err := generator2.ActorSources("../test/actor")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"tally_proxy.go", "tally_events_proxy.go"} {
-		want, err := os.ReadFile("../actortest/" + name) //nolint:gosec // The names are the two constants above.
+		want, err := os.ReadFile("../test/actor/" + name) //nolint:gosec // The names are the two constants above.
 		if err != nil {
 			t.Fatal(err)
 		}

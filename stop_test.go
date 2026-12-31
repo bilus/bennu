@@ -8,14 +8,14 @@ import (
 	"time"
 
 	"github.com/bilus/bennu"
-	"github.com/bilus/bennu/internal/actortest"
+	testactor "github.com/bilus/bennu/internal/test/actor"
 	"github.com/gorilla/websocket"
 )
 
 // hireTally starts a tally under the name in the app, unless one holds it.
-func hireTally(t *testing.T, app bennu.App, name string) (ref actortest.TallyRef, started bool, err error) {
+func hireTally(t *testing.T, app bennu.App, name string) (ref testactor.TallyRef, started bool, err error) {
 	t.Helper()
-	return bennu.SpawnNamed(app.Ctx(t.Context()), func() (*actortest.Tally, error) { return actortest.NewTally(name, nil), nil }, name) //nolint:wrapcheck // the test reads the error as it is
+	return bennu.SpawnNamed(app.Ctx(t.Context()), func() (*testactor.Tally, error) { return testactor.NewTally(name, nil), nil }, name) //nolint:wrapcheck // the test reads the error as it is
 }
 
 func TestApp_Stop_freesNames(t *testing.T) {
@@ -52,7 +52,7 @@ func TestApp_Stop_refusesLaterSpawn(t *testing.T) {
 	if _, _, err := hireTally(t, app, "a"); err == nil || !strings.HasSuffix(err.Error(), "the actor system is stopped") {
 		t.Fatalf("SpawnNamed in the stopped app = %v; want the error of a stopped system", err)
 	}
-	if _, err := bennu.Spawn(lv, func() (*actortest.Tally, error) { return actortest.NewTally("b", nil), nil }); err == nil {
+	if _, err := bennu.Spawn(lv, func() (*testactor.Tally, error) { return testactor.NewTally("b", nil), nil }); err == nil {
 		t.Fatal("Spawn in the stopped app started a tally")
 	}
 }
@@ -101,7 +101,7 @@ func TestWithBus_localRegistriesKeepOwnNames(t *testing.T) {
 	if total, err := theirs.Total(there.Ctx(t.Context())); total != 0 || err != nil {
 		t.Fatalf("Total there = %d, %v; want 0, since the name means each replica's own tally", total, err)
 	}
-	if total, err := (actortest.TallyRef{PID: mine.PID, Name: ""}).Total(there.Ctx(t.Context())); total != 2 || err != nil {
+	if total, err := (testactor.TallyRef{PID: mine.PID, Name: ""}).Total(there.Ctx(t.Context())); total != 2 || err != nil {
 		t.Fatalf("Total by PID from the other replica = %d, %v; want 2", total, err)
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu"
-	"github.com/bilus/bennu/internal/actortest"
+	testactor "github.com/bilus/bennu/internal/test/actor"
 	"github.com/bilus/bennu/pkg/bus"
 	"github.com/bilus/bennu/test"
 	testregistry "github.com/bilus/bennu/test/registry"
@@ -32,7 +32,7 @@ func TestSpawnNamed_nameMustBeUnique(t *testing.T) {
 	}
 	for i, call := range []struct {
 		app bennu.App
-		ref actortest.TallyRef
+		ref testactor.TallyRef
 	}{{app: there, ref: first}, {app: here, ref: again}} {
 		if total, err := call.ref.Add(call.app.Ctx(t.Context()), 1); total != i+1 || err != nil {
 			t.Fatalf("call %d = %v, %v; want the sum of both replicas", i+1, total, err)
@@ -42,7 +42,7 @@ func TestSpawnNamed_nameMustBeUnique(t *testing.T) {
 		t.Fatal(err)
 	}
 	test.AssertEventually(t, func() bool {
-		_, running, err := bennu.Whereis[actortest.TallyRef](here.Ctx(t.Context()), "a")
+		_, running, err := bennu.Whereis[testactor.TallyRef](here.Ctx(t.Context()), "a")
 		return err == nil && !running
 	}, "the name to be free in the other replica")
 	if next, started, err := hireTally(t, here, "a"); err != nil || !started {
