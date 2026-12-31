@@ -8,7 +8,18 @@ linters:
     - gochecksumtype
     - exhaustruct_v5
     - exhaustive
+    - depguard
   settings:
+    depguard:
+      rules:
+        production-code:
+          # The test packages themselves and the servers of the end-to-end tests use them too.
+          files: ["!$test", "!**/test/**", "!**/e2e/**"]
+          deny:
+            - pkg: github.com/bilus/bennu/internal/test
+              desc: only tests use it
+            - pkg: github.com/bilus/bennu/test
+              desc: only tests use it
     exhaustruct_v5:
       # A field left out of these library types keeps the library's default.
       ignore-patterns:
