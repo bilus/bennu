@@ -9,7 +9,7 @@ description: Use when reviewing or editing the test rows of bennu, the YAML file
 
 Every table-driven test of bennu reads its rows from a YAML file under a
 package's `testdata/testcases/`, through `testcases.Read` in
-`internal/testcases`. A file is a list of rows, and a row is a mapping.
+`internal/test/cases`. A file is a list of rows, and a row is a mapping.
 `go run ./skills/spec-table` serves every such file as an HTML page: a
 section per row, a diff where a column is a rewrite of another, and a
 search box with column filters. The server reads the files on every

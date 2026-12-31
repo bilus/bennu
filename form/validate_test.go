@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu/form"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 // matrix is a form with a field for each kind of input and rule.

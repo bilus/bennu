@@ -1,7 +1,7 @@
 // Code generated from BOOK.org by make tangle. DO NOT EDIT.
 
-// Package testcases reads test cases from the YAML files of the tangle.
-package testcases
+// Package cases reads test cases from the YAML files of the tangle.
+package cases
 
 import (
 	"os"

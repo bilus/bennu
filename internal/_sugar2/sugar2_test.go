@@ -10,7 +10,7 @@ import (
 	"github.com/bilus/bennu/internal/formstruct"
 	"github.com/bilus/bennu/internal/gosrc"
 	"github.com/bilus/bennu/internal/srcmatch"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 type specRow struct{ Name, State, Template, Want, Want2, ExpectedError, ExpectedError2, Sugar2 string }

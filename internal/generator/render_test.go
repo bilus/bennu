@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 // TestRenderMatchesTempl checks each template's tree against templ's render, in every state.

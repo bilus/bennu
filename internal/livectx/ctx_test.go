@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bilus/bennu/internal/livectx"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 	"pgregory.net/rapid"
 )
 

@@ -16,7 +16,7 @@ import (
 	templgen "github.com/a-h/templ/generator"
 	parser "github.com/a-h/templ/parser/v2"
 	"github.com/bilus/bennu/internal/generator"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 	"github.com/bilus/bennu/internal/transform"
 )
 

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu/internal/srcmatch"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 // TestMatch checks that the source of each test case matches its pattern with the wanted bindings.

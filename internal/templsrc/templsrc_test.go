@@ -8,7 +8,7 @@ import (
 
 	parser "github.com/a-h/templ/parser/v2"
 	"github.com/bilus/bennu/internal/templsrc"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 // parseFile parses templates as a templ file of package p, with bennu imported.

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu/form"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 // TestDecodeReadsTheClientsUnusedMarker checks each input with the client's marker counts as unused.

@@ -12,7 +12,7 @@ import (
 	"github.com/bilus/bennu/internal/formstruct"
 	"github.com/bilus/bennu/internal/gosrc"
 	"github.com/bilus/bennu/internal/srcmatch"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 	"github.com/bilus/bennu/internal/transform"
 )
 

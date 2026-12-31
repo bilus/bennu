@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu/internal/forminfo"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 // TestCheckField checks each test case's field alone against the rules.

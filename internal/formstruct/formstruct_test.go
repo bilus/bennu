@@ -15,7 +15,7 @@ import (
 	"github.com/bilus/bennu/internal/formstruct"
 	"github.com/bilus/bennu/internal/formstruct/internal/fixture"
 	"github.com/bilus/bennu/internal/gosrc"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 // TestReadRejects checks the message of Read for each test case's form struct.

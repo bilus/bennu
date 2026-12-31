@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu/form"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 // decodeCase is a test case of TestDecodeSkipsOnlyAnUntouchedEmptyInput.

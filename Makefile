@@ -73,7 +73,7 @@ diagram: generate
 	$(DEPGRAPH) \
 		-exclude 'e2e/...' \
 		-exclude 'internal/conformance' \
-		-exclude 'internal/testcases' \
+		-exclude 'internal/test/cases' \
 		-exclude 'internal/fixtures' \
 		-exclude 'internal/gosrc/internal/methodcases/...' \
 		-exclude 'internal/gosrc/internal/tones' \

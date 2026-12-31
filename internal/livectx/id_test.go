@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu/internal/livectx"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 func TestParseIDRejects(t *testing.T) {

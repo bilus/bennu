@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu/internal/gosrc"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 // TestDeclaringType checks the type that declares each method of a selected type.

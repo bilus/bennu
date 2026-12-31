@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu/internal/event"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 )
 
 func TestParseMethodReadsTheParts(t *testing.T) {

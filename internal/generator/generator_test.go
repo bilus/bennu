@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/bilus/bennu/internal/generator"
-	"github.com/bilus/bennu/internal/testcases"
+	testcases "github.com/bilus/bennu/internal/test/cases"
 	"github.com/bilus/bennu/internal/transform"
 )
 
