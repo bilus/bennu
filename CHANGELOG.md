@@ -47,6 +47,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `app.Stop()` waits 5 seconds for running methods; its error names the actors that still run then.
 - After `app.Stop()`, `bennu.Spawn` and `bennu.SpawnNamed` return an error.
 - `bennu.WithRegistry(r)` keeps the names in a `bus.Registry`; `bus.LocalRegistry()`, the default, serves one process.
+- `bus.NetworkRegistry(store)` gives a name to one actor among all processes; bennu-nats has a store, `NewRegistryStore`.
+- `bus.WithRefresh(d)` sets how often a process renews its record in the store; the default is 5 seconds.
+- A process that crashed frees its actors' names once its record in the store expires.
+- `bus.RegistryStore` is the interface for a store of your own.
 - An actor that loses its name gets `OnActorNameConflict(lv, bennu.ActorNameConflict)`, which ends it by default.
 - An actor's own `OnActorNameConflict` method replaces the default; `SpawnNamed` refuses another signature at compile time.
 - The `counters-actors` example keeps each count in an actor that views find by name.
@@ -61,6 +65,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A call to a process whose program has stopped returns `context.DeadlineExceeded` after the call's wait.
 - A cast to another process returns nil once the bus took the message.
 - `test.NewTransport()` and its `Peer()` connect several apps inside one test.
+- `registry.NewStore()` in `bennu/test/registry` shares names between several apps inside one test.
 - `bennu.WithPageHandlerTimeout(d)` limits each handler of a page: 60 seconds by default, 0 for no limit.
 - The example `examples/counters-nats` runs two replicas that share counters over NATS.
 
