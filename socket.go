@@ -5,8 +5,10 @@ package bennu
 import (
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -22,9 +24,13 @@ func (app App) Socket() (string, http.Handler) {
 	return "GET " + app.socketPath + "/websocket", http.HandlerFunc(app.serveSocket)
 }
 
+// silenceLimit ends the connection of a browser that vanished without closing it.
+// NOTE: It exceeds heartbeatIntervalMs of phoenix.js, the 30 seconds between two heartbeats of a page.
+const silenceLimit = 60 * time.Second
+
 // serveSocket upgrades a request with the supported serializer version
 // and delegates the connection to the engine. It closes the connection
-// on return and logs errors other than WebSocket closure.
+// on return and logs errors other than WebSocket closure and silence.
 func (app App) serveSocket(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("vsn") != "2.0.0" {
 		http.Error(w, "unsupported vsn", http.StatusBadRequest)
@@ -35,9 +41,21 @@ func (app App) serveSocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close()
-	if err := app.engine.Serve(r.Context(), conn, newWSWriter(conn)); err != nil && !closed(err) {
+	if err := app.engine.Serve(r.Context(), wsReader{conn: conn}, newWSWriter(conn)); err != nil && !closed(err) {
 		log.Println("socket:", err)
 	}
+}
+
+// wsReader fails a read when the browser sends nothing for silenceLimit.
+type wsReader struct {
+	conn *websocket.Conn
+}
+
+func (r wsReader) ReadMessage() (int, []byte, error) {
+	if err := r.conn.SetReadDeadline(time.Now().Add(silenceLimit)); err != nil {
+		return 0, nil, err
+	}
+	return r.conn.ReadMessage()
 }
 
 // wsWriter holds a gorilla connection and a mutex for concurrent writes.
@@ -51,17 +69,22 @@ type wsWriter struct {
 func newWSWriter(conn *websocket.Conn) *wsWriter { return &wsWriter{conn: conn} }
 
 // Write holds the mutex while sending p as one WebSocket text message.
+// It fails when the browser takes nothing of p for silenceLimit.
 func (w *wsWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if err := w.conn.SetWriteDeadline(time.Now().Add(silenceLimit)); err != nil {
+		return 0, err
+	}
 	if err := w.conn.WriteMessage(websocket.TextMessage, p); err != nil {
 		return 0, err
 	}
 	return len(p), nil
 }
 
-// closed recognizes gorilla close errors and ErrCloseSent.
+// closed recognizes gorilla close errors, ErrCloseSent and a passed silenceLimit.
 func closed(err error) bool {
 	var ce *websocket.CloseError
-	return errors.As(err, &ce) || errors.Is(err, websocket.ErrCloseSent)
+	var ne net.Error
+	return errors.As(err, &ce) || errors.Is(err, websocket.ErrCloseSent) || errors.As(err, &ne) && ne.Timeout()
 }
