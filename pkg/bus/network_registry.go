@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"sync"
 	"time"
 )
@@ -34,9 +33,6 @@ func WithRefresh(every time.Duration) RegistryOption {
 // defaultRefresh is the time between two renewals of a node.
 const defaultRefresh = 5 * time.Second
 
-// storeTimeout bounds the wait of one operation for the store.
-const storeTimeout = 5 * time.Second
-
 var (
 	errNotJoined     = errors.New("no node has joined the registry")
 	errAlreadyJoined = errors.New("a node has already joined the registry")
@@ -53,25 +49,25 @@ type networkRegistry struct {
 	// mu is locked by Join and leave, and shared by an operation until its end,
 	// so no name is written after leave.
 	mu sync.RWMutex //exhaustruct:optional
-	// member is the node that uses the registry; nil before Join and after leave.
-	member *member //exhaustruct:optional
+	// node is nil before Join and after leave.
+	node *thisNode //exhaustruct:optional
 }
 
 func (r *networkRegistry) Join(node string, _ func(NameConflict)) (func(), error) {
 	// TODO(bilus): Report the names that the node lost while it was cut off from the store.
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	m, err := r.join(node)
+	n, err := r.join(node)
 	if err != nil {
 		return nil, fmt.Errorf("bus: join the registry as %q: %w", node, err)
 	}
-	r.member = m
+	r.node = n
 	return func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		if r.member == m {
-			r.member = nil
-			m.leave()
+		if r.node == n {
+			r.node = nil
+			n.leave()
 		}
 	}, nil
 }
@@ -89,36 +85,29 @@ func (r *networkRegistry) Register(ctx context.Context, name string, pid PID) (P
 func (r *networkRegistry) Whereis(_ context.Context, name string) (PID, bool, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	if r.member == nil {
+	if r.node == nil {
 		return PID{}, false, fmt.Errorf("bus: whereis %q: %w", name, errNotJoined)
 	}
-	process, registered := r.member.cache.lookup(name)
+	process, registered := r.node.lookupProcess(name)
 	return process, registered, nil
 }
 
 func (r *networkRegistry) Unregister(name string, pid PID) error {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	if r.member == nil {
+	if r.node == nil {
 		return nil // leave has freed the names
 	}
-	registration, registered := r.member.cache.release(name, pid)
-	if !registered {
-		return nil
-	}
-	ctx, cancel := newStoreContext(context.Background())
-	defer cancel()
-	// TODO(bilus): Repeat a failed removal once the store answers again.
-	if err := r.store.RemoveProcess(ctx, registration); err != nil {
+	if err := r.node.unregisterProcess(name, pid); err != nil {
 		return fmt.Errorf("bus: unregister %q: %w", name, err)
 	}
 	return nil
 }
 
-// join adds the node to the store and starts its renewal and the watch.
-func (r *networkRegistry) join(node string) (*member, error) {
+// join starts the node, unless another one uses the registry or the store would expire it.
+func (r *networkRegistry) join(node string) (*thisNode, error) {
 	switch {
-	case r.member != nil:
+	case r.node != nil:
 		return nil, errAlreadyJoined
 	case node == "":
 		return nil, errNoName
@@ -127,111 +116,18 @@ func (r *networkRegistry) join(node string) (*member, error) {
 	case r.refresh >= r.store.NodeTTL():
 		return nil, fmt.Errorf("%w: it refreshes every %v and expires after %v", errLateRefresh, r.refresh, r.store.NodeTTL())
 	}
-	ctx, cancel := newStoreContext(context.Background())
-	defer cancel()
-	if taken, err := r.store.HasNode(ctx, node); err != nil || taken {
-		if err == nil {
-			err = errNodeTaken
-		}
-		return nil, err
-	}
-	if err := r.store.RenewNode(ctx, node); err != nil {
-		return nil, err //nolint:wrapcheck // Join names the operation
-	}
-	cache := &procNameCache{entries: map[string]cachedProcName{}}
-	stopWatch, err := r.store.Watch(cache)
-	if err != nil {
-		return nil, errors.Join(err, r.store.RemoveNode(ctx, node))
-	}
-	return &member{
-		node:        node,
-		store:       r.store,
-		cache:       cache,
-		stopWatch:   stopWatch,
-		stopRenewal: startRenewal(r.store, node, r.refresh),
-	}, nil
+	return startThisNode(r.store, node, r.refresh)
 }
 
-// register adds the process to the store, or returns the one that has the name.
+// register gives the process a free name, or returns the one that has the name.
 func (r *networkRegistry) register(ctx context.Context, name string, pid PID) (PID, error) {
 	switch {
 	case name == "":
 		return PID{}, errNoName
 	case pid.IsZero():
 		return PID{}, errNoOwner
-	case r.member == nil:
+	case r.node == nil:
 		return PID{}, errNotJoined
-	case pid.Node != r.member.node:
-		return PID{}, errOtherNode
 	}
-	if err := ctx.Err(); err != nil {
-		return PID{}, err //nolint:wrapcheck // Register names the operation
-	}
-	// A caller that gives up inside AddProcess could leave the name with a process that never starts.
-	ctx, cancel := newStoreContext(ctx)
-	defer cancel()
-	// TODO(bilus): Take over the name of a node that no longer runs.
-	registration, _, err := r.store.AddProcess(ctx, name, pid)
-	if err != nil {
-		return PID{}, err //nolint:wrapcheck // Register names the operation
-	}
-	r.member.cache.record(registration)
-	return registration.Process, nil
-}
-
-// member is a registry's node between Join and leave.
-type member struct {
-	node        string
-	store       RegistryStore
-	cache       *procNameCache
-	stopWatch   func()
-	stopRenewal func()
-}
-
-// leave frees the names of the node's processes and removes the node from the store.
-func (m *member) leave() {
-	m.stopRenewal()
-	ctx, cancel := newStoreContext(context.Background())
-	defer cancel()
-	var errs []error
-	for _, registration := range m.cache.registrations(m.node) {
-		errs = append(errs, m.store.RemoveProcess(ctx, registration))
-	}
-	m.stopWatch()
-	// NOTE: The node goes last, so no other node takes these names for those of a dead node.
-	errs = append(errs, m.store.RemoveNode(ctx, m.node))
-	if err := errors.Join(errs...); err != nil {
-		log.Printf("bus: the node %s leaves names in the registry: %v", m.node, err)
-	}
-}
-
-// startRenewal renews the node at each interval; stop waits for a renewal that runs.
-func startRenewal(store RegistryStore, node string, every time.Duration) (stop func()) {
-	stopped, ended := make(chan struct{}), make(chan struct{})
-	go func() {
-		defer close(ended)
-		ticker := time.NewTicker(every)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-stopped:
-				return
-			case <-ticker.C:
-			}
-			ctx, cancel := newStoreContext(context.Background())
-			if err := store.RenewNode(ctx, node); err != nil {
-				log.Printf("bus: renew the node %s in the registry: %v", node, err)
-			}
-			cancel()
-		}
-	}()
-	return func() {
-		close(stopped)
-		<-ended
-	}
-}
-
-// newStoreContext returns a context for one operation on the store, which goes on when ctx ends.
-func newStoreContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), storeTimeout)
+	return r.node.registerProcess(ctx, name, pid)
 }
