@@ -19,7 +19,7 @@ func twoReplicas(t *testing.T) (here, there bennu.App) {
 	return here, there
 }
 
-func TestSpawnNamed_oneActorAcrossReplicas(t *testing.T) {
+func TestSpawnNamed_nameMustBeUnique(t *testing.T) {
 	here, there := twoReplicas(t)
 	first, started, err := hireTally(t, there, "a")
 	if err != nil || !started {

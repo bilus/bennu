@@ -13,7 +13,7 @@ import (
 )
 
 // Three nodes spawn and kill the actors of a few names; at each moment a name has one actor at most.
-func TestActorSystem_SpawnNamed_oneActorAmongNodes(t *testing.T) {
+func TestActorSystem_SpawnNamed_nameMustBeUnique(t *testing.T) {
 	const nodes, callers, rounds = 3, 4, 50
 	store, transport := registrytest.NewStore(), test.NewTransport()
 	var running [2]atomic.Int64 // the started actors per name whose Kill has not begun
