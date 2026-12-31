@@ -6,7 +6,6 @@ package native
 
 import (
 	"context"
-	"errors"
 	"log"
 	"reflect"
 	"sync"
@@ -15,12 +14,10 @@ import (
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/interpreter"
+	"github.com/bilus/bennu/internal/mailbox"
 	"github.com/bilus/bennu/internal/message"
 	"github.com/bilus/bennu/internal/safe"
 )
-
-// mailboxSize bounds one process's buffered messages.
-const mailboxSize = 64
 
 // outboxSize bounds the replies waiting for the connection to write them.
 const outboxSize = 64
@@ -73,15 +70,14 @@ func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessag
 	// rejoin replaces the crashed or stale process
 	c.deleteTopic(join.Topic)
 	c.topics[join.Topic] = w
-	w.mbox <- join.Any()
+	w.mbox.Put(join.Any())
 }
 
-// Deliver returns true when m enters its topic's mailbox without waiting.
-// It returns false and drops m when the topic is unknown or its mailbox
-// is full.
+// Deliver queues m for its topic's process without waiting.
+// It returns false and drops m when the topic has no running process.
 func (c *Conn[T]) Deliver(m message.AnyMessage) bool {
 	if w, ok := c.worker(m.Topic); ok {
-		return w.offer(m)
+		return w.mbox.Put(m)
 	}
 	return false
 }
@@ -113,9 +109,8 @@ func (c *Conn[T]) Close() {
 type topicWorker struct {
 	interp  *interpreter.Interpreter
 	topic   string
-	joinRef string // join reference used for server events to this process
-	mbox    chan message.AnyMessage
-	stop    chan struct{} // deleteTopic closes this channel to stop the worker
+	joinRef string                               // join reference used for server events to this process
+	mbox    *mailbox.Mailbox[message.AnyMessage] // deleteTopic closes it to stop the worker
 	// monitors lists the topics to notify when this process ends.
 	monitors []string
 	// self is the view's PID in the actor system; zero without one.
@@ -131,8 +126,7 @@ func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinM
 		interp:   interp,
 		topic:    join.Topic,
 		joinRef:  join.JoinRef,
-		mbox:     make(chan message.AnyMessage, mailboxSize),
-		stop:     make(chan struct{}),
+		mbox:     mailbox.New[message.AnyMessage](),
 		monitors: monitors,
 		ended:    make(chan struct{}),
 	}
@@ -173,26 +167,25 @@ func (c *Conn[T]) run(w *topicWorker) error {
 // report and encoding error to run, with nil for each absent result.
 func (c *Conn[T]) loop(w *topicWorker) (*effect.CrashReport, error) {
 	for {
-		select {
-		case <-w.stop:
+		m, ok := w.mbox.Take(nil)
+		if !ok {
 			return nil, nil
-		case m := <-w.mbox:
-			effects, ended := w.interp.Handle(m.Event)
-			if ended {
-				// NOTE: Before the reply, which can wait for room in the outbox.
-				w.end()
+		}
+		effects, ended := w.interp.Handle(m.Event)
+		if ended {
+			// NOTE: Before the reply, which can wait for room in the outbox.
+			w.end()
+		}
+		effects, casts := splitCasts(effects, w.monitors)
+		if len(effects) > 0 {
+			queued, err := c.reply(m.Reply(effects))
+			if err != nil || !queued {
+				return nil, err
 			}
-			effects, casts := splitCasts(effects, w.monitors)
-			if len(effects) > 0 {
-				queued, err := c.reply(m.Reply(effects))
-				if err != nil || !queued {
-					return nil, err
-				}
-			}
-			c.route(w.topic, casts)
-			if ended {
-				return crashOf(effects), nil
-			}
+		}
+		c.route(w.topic, casts)
+		if ended {
+			return crashOf(effects), nil
 		}
 	}
 }
@@ -233,24 +226,16 @@ func splitCasts(effects []effect.Effect, monitors []string) (rest []effect.Effec
 func (c *Conn[T]) route(from string, casts []effect.Cast) {
 	for _, cast := range casts {
 		if w, ok := c.worker(cast.To); ok {
-			w.offer(w.serverEvent(from, cast.Payload))
+			w.mbox.Put(w.serverEvent(from, cast.Payload))
 		}
 	}
 }
 
 // down sends termination notices and an optional crash report to monitors.
-// For each monitor, it waits for mailbox space, the monitor's exit or
-// the connection's closure.
 func (c *Conn[T]) down(w *topicWorker, crash *effect.CrashReport) {
 	for _, topic := range w.monitors {
-		mon, ok := c.worker(topic)
-		if !ok {
-			continue
-		}
-		select {
-		case mon.mbox <- mon.serverEvent(w.topic, event.NewDown(crash)):
-		case <-mon.ended:
-		case <-c.done:
+		if mon, ok := c.worker(topic); ok {
+			mon.mbox.Put(mon.serverEvent(w.topic, event.NewDown(crash)))
 		}
 	}
 }
@@ -265,15 +250,16 @@ func crashOf(effects []effect.Effect) *effect.CrashReport {
 	return nil
 }
 
-// end marks the worker as ended; later calls change nothing.
-func (w *topicWorker) end() { w.ending.Do(func() { close(w.ended) }) }
+// end marks the worker as ended and drops its waiting messages; later calls change nothing.
+func (w *topicWorker) end() {
+	w.mbox.Close()
+	w.ending.Do(func() { close(w.ended) })
+}
 
 // serverEvent wraps a payload for this worker with the sender's topic.
 func (w *topicWorker) serverEvent(from string, payload any) message.AnyMessage {
 	return message.NewMessage(w.topic, w.joinRef, "", event.NewServerEvent(from, payload))
 }
-
-var errViewTookNone = errors.New("the view took no message, since its mailbox is full or it has ended")
 
 // String returns the view's PID, for errors and the log.
 func (w *topicWorker) String() string { return w.self.String() }
@@ -283,48 +269,23 @@ func (w *topicWorker) Params(method string) ([]reflect.Type, bool) {
 	return w.interp.HandlerParams(method)
 }
 
-// Cast queues the message as Deliver does and returns an error for a view that took none.
+// Cast queues the message as Deliver does and returns ErrNoProcess for an ended view.
 func (w *topicWorker) Cast(_ context.Context, m actorsys.Message) error {
 	if !w.Deliver(m) {
-		return errViewTookNone
+		return actorsys.ErrNoProcess
 	}
 	return nil
 }
 
-// Deliver queues a topic's message as a server event and reports whether the mailbox took it.
-// A full mailbox drops the message with a logged warning, and a stopped or ended process takes none.
-func (w *topicWorker) Deliver(m actorsys.Message) bool {
-	select {
-	case <-w.stop:
-		return false
-	case <-w.ended:
-		return false
-	default:
-	}
-	select {
-	case w.mbox <- w.serverEvent("", m):
-		return true
-	default:
-		log.Printf("native: warning: mailbox full on %s, dropping the message %s", w.topic, m.Name)
-		return false
-	}
-}
+// Deliver queues a topic's message as a server event; only an ended view refuses it.
+func (w *topicWorker) Deliver(m actorsys.Message) bool { return w.mbox.Put(w.serverEvent("", m)) }
 
 // Call queues the message and returns the result of its handler.
 // It returns ErrNoProcess when the view ends before the result, and the error of ctx when ctx ends first.
 func (w *topicWorker) Call(ctx context.Context, m actorsys.Message) (any, error) {
 	call := m.ExpectReply()
-	select {
-	case <-w.ended:
+	if !w.mbox.Put(w.serverEvent("", call)) {
 		return nil, actorsys.ErrNoProcess
-	default:
-	}
-	select {
-	case w.mbox <- w.serverEvent("", call):
-	case <-w.ended:
-		return nil, actorsys.ErrNoProcess
-	case <-ctx.Done():
-		return nil, ctx.Err() //nolint:wrapcheck // the actor system names the call
 	}
 	select {
 	case res := <-call.Result():
@@ -338,18 +299,6 @@ func (w *topicWorker) Call(ctx context.Context, m actorsys.Message) (any, error)
 		}
 	case <-ctx.Done():
 		return nil, ctx.Err() //nolint:wrapcheck // the actor system names the call
-	}
-}
-
-// offer reports whether m entered the mailbox without waiting for space.
-// A full mailbox drops m, logs the drop and returns false.
-func (w *topicWorker) offer(m message.AnyMessage) bool {
-	select {
-	case w.mbox <- m:
-		return true
-	default:
-		log.Printf("native: mailbox full on %s, dropping %T", w.topic, m.Event)
-		return false
 	}
 }
 
@@ -381,12 +330,12 @@ func (c *Conn[T]) worker(topic string) (*topicWorker, bool) {
 	return w, ok
 }
 
-// deleteTopic cancels the interpreter, signals its worker and removes it.
+// deleteTopic cancels the interpreter, stops its worker and removes it.
 // The caller must hold c.mu.
 func (c *Conn[T]) deleteTopic(topic string) {
 	if w, ok := c.topics[topic]; ok {
 		w.interp.Close()
-		close(w.stop)
+		w.mbox.Close()
 		delete(c.topics, topic)
 	}
 }

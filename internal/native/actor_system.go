@@ -167,8 +167,7 @@ func (s *ActorSystem) callHere(ctx context.Context, to actorsys.PID, m actorsys.
 }
 
 // Cast enqueues the message to the actor's handler. The handler method on the actor type
-// must have no return value (use Call for those). The method never waits for the recipient;
-// a view with a full mailbox refuses the message.
+// must have no return value (use Call for those). The method never waits for the recipient.
 // An actor inside its start takes the message and handles it after Init.
 // A cast to a process of another node returns once the bus took the message.
 func (s *ActorSystem) Cast(ctx context.Context, to actorsys.PID, m actorsys.Message) error {
@@ -215,7 +214,6 @@ var (
 	errKillView       = errors.New("the kill of a view is not supported")
 	errNeedsCall      = errors.New("the handler returns a result, so its caller must use Call")
 	errGoroutineEnded = errors.New("the actor's goroutine ended")
-	errTookNone       = errors.New("the process took no message, since its mailbox is full or it has ended")
 )
 
 // nodeLength is the number of random characters in a node's name: 60 bits.
@@ -249,14 +247,14 @@ func (in incoming) Params(to actorsys.PID, method string) ([]reflect.Type, error
 	return params, nil
 }
 
-// Cast queues the message without waiting, so a full mailbox does not hold up the node's other messages.
+// Cast queues the message without waiting, so no process holds up the node's other messages.
 func (in incoming) Cast(to actorsys.PID, m bus.Message) error {
 	running, ok := in.system.process(to)
 	if !ok {
 		return fmt.Errorf("native: cast %s to %v: %w", m.Name, to, actorsys.ErrNoProcess)
 	}
 	if !running.Deliver(actorsys.Message{Name: m.Name, Args: m.Args}) {
-		return fmt.Errorf("native: cast %s to %s: %w", m.Name, running, errTookNone)
+		return fmt.Errorf("native: cast %s to %s: %w", m.Name, running, actorsys.ErrNoProcess)
 	}
 	return nil
 }
@@ -267,7 +265,6 @@ func (in incoming) Call(ctx context.Context, to actorsys.PID, m bus.Message) (an
 
 // conflict casts the lost name to the actor that held it; the actor's handler decides whether it ends.
 // The actor gets the name of its spawn, without its spec.
-// It returns before the cast, so a registry never waits for a full mailbox.
 func (s *ActorSystem) conflict(lost bus.NameConflict) {
 	running, _ := s.process(lost.Loser)
 	p, ok := running.(*actorProcess)
@@ -275,13 +272,10 @@ func (s *ActorSystem) conflict(lost bus.NameConflict) {
 		return // the loser has ended
 	}
 	lost.Name = strings.TrimPrefix(lost.Name, registryKey(p.spec.Name(), ""))
-	safe.Go(func() error {
-		err := s.Cast(context.Background(), lost.Loser, actor.NameConflictMessage(lost))
-		if err != nil && !errors.Is(err, actorsys.ErrNoProcess) {
-			log.Printf("native: %v keeps the name %q that %v took: %v", lost.Loser, lost.Name, lost.Winner, err)
-		}
-		return nil
-	})
+	err := s.Cast(context.Background(), lost.Loser, actor.NameConflictMessage(lost))
+	if err != nil && !errors.Is(err, actorsys.ErrNoProcess) {
+		log.Printf("native: %v keeps the name %q that %v took: %v", lost.Loser, lost.Name, lost.Winner, err)
+	}
 }
 
 // registryKey returns the registry's key of a name among the actors of one spec.

@@ -1,10 +1,7 @@
 package native_test
 
 import (
-	"bytes"
 	"errors"
-	"log"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -209,10 +206,8 @@ func TestActorSystem_Subscribe_errorForEndedView(t *testing.T) {
 	b.idle(t)
 }
 
-func TestActorSystem_Broadcast_dropsForFullViewAlone(t *testing.T) {
-	var logged bytes.Buffer
-	log.SetOutput(&logged)
-	defer log.SetOutput(os.Stderr)
+func TestActorSystem_Broadcast_reachesBusyView(t *testing.T) {
+	const broadcasts = 1000
 	a := newArena(t)
 	busy, idle := newBoard(), newBoard()
 	busy.hold = make(chan struct{})
@@ -221,27 +216,16 @@ func TestActorSystem_Broadcast_dropsForFullViewAlone(t *testing.T) {
 	a.conn.Deliver(eventOf("lv:busy"))
 	<-busy.entered // the busy view reads no further message
 
-	for n := range 64 {
+	for n := range broadcasts {
 		a.score(t, n)
-		idle.applied(t)
+		if got := idle.applied(t); got.Args[0] != n {
+			t.Fatalf("the idle view applied %+v; want the call with %d", got, n)
+		}
 	}
-	a.score(t, 64) // the mailbox of the busy view is full
-	if got := idle.applied(t); got.Args[0] != 64 {
-		t.Fatalf("the idle view applied %+v; want the call with 64", got)
-	}
-	const warning = "native: warning: mailbox full on lv:busy, dropping the message Added"
-	if !strings.Contains(logged.String(), warning) {
-		t.Errorf("the log lacks %q:\n%s", warning, logged.String())
-	}
-
 	close(busy.hold)
-	for n := range 64 {
+	for n := range broadcasts {
 		if got := busy.applied(t); got.Args[0] != n {
 			t.Fatalf("the busy view applied %+v as call %d; want the call with %d", got, n+1, n)
 		}
-	}
-	a.score(t, 65)
-	if got := busy.applied(t); got.Args[0] != 65 {
-		t.Fatalf("after it caught up, the busy view applied %+v; want the call with 65, since its full mailbox dropped 64", got)
 	}
 }

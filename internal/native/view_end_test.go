@@ -24,7 +24,7 @@ func crash(t *testing.T, sys *native.ActorSystem, b *board) error {
 	return err //nolint:wrapcheck // the tests compare the system's own error
 }
 
-func TestActorSystem_Call_errNoProcessWhenViewCrashesWithFullMonitor(t *testing.T) {
+func TestActorSystem_Call_errNoProcessWhenViewCrashesWithBusyMonitor(t *testing.T) {
 	a := newArena(t)
 	monitor, child := newBoard(), newBoard()
 	monitor.hold = make(chan struct{})
@@ -35,18 +35,13 @@ func TestActorSystem_Call_errNoProcessWhenViewCrashesWithFullMonitor(t *testing.
 	test.AssertEventually(t, func() bool { return len(a.in.got()) == 2 }, "the child's join")
 	a.conn.Deliver(eventOf("lv:monitor"))
 	<-monitor.entered // the monitor reads no further message
-	for n := range 64 {
-		if err := a.sys.Cast(context.Background(), monitor.PID(), actorsys.Message{Name: "Added", Args: []any{n}}); err != nil {
-			t.Fatalf("cast %d to the monitor: %v", n+1, err)
-		}
-	}
 
 	if err := crash(t, a.sys, child); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("the call to the crashed view returned %v; want ErrNoProcess", err)
 	}
 }
 
-func TestActorSystem_Call_timeoutWhenViewBusyOrMailboxFull(t *testing.T) {
+func TestActorSystem_Call_timeoutWhenViewBusy(t *testing.T) {
 	a := newArena(t)
 	busy := newBoard()
 	busy.hold = make(chan struct{})
@@ -54,23 +49,11 @@ func TestActorSystem_Call_timeoutWhenViewBusyOrMailboxFull(t *testing.T) {
 	a.open(t, "lv:busy", busy)
 	a.conn.Deliver(eventOf("lv:busy"))
 	<-busy.entered // the view reads no further message
-	call := func() error {
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-		defer cancel()
-		_, err := a.sys.Call(ctx, busy.PID(), actorsys.Message{Name: "Added", Args: []any{0}})
-		return err //nolint:wrapcheck // the test compares the system's own error
-	}
 
-	if err := call(); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("a call that waits for the busy view's reply returned %v; want the deadline's error", err)
-	}
-	for {
-		if err := a.sys.Cast(context.Background(), busy.PID(), actorsys.Message{Name: "Added", Args: []any{0}}); err != nil {
-			break
-		}
-	}
-	if err := call(); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("a call that waits for room in the busy view's mailbox returned %v; want the deadline's error", err)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := a.sys.Call(ctx, busy.PID(), actorsys.Message{Name: "Added", Args: []any{0}}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a call to the busy view returned %v; want the deadline's error", err)
 	}
 }
 
@@ -109,8 +92,7 @@ func TestActorSystem_Call_errNoProcessWhenViewCrashesWithFullOutbox(t *testing.T
 	if err := crash(t, sys, b); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("the call to the crashed view returned %v; want ErrNoProcess", err)
 	}
-	want := "native: cast Added to " + b.PID().String() + ": the view took no message, since its mailbox is full or it has ended"
-	if err := sys.Cast(context.Background(), b.PID(), actorsys.Message{Name: "Added", Args: []any{1}}); err == nil || err.Error() != want {
-		t.Fatalf("a cast to the crashed view = %v; want %q", err, want)
+	if err := sys.Cast(context.Background(), b.PID(), actorsys.Message{Name: "Added", Args: []any{1}}); !errors.Is(err, actorsys.ErrNoProcess) {
+		t.Fatalf("a cast to the crashed view = %v; want ErrNoProcess", err)
 	}
 }

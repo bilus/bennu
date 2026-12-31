@@ -24,7 +24,7 @@ func (s *ActorSystem) UnregisterView(view actorsys.PID) {
 }
 
 // Broadcast delivers the message to every subscriber of the topic, here and on the system's bus.
-// A subscriber that joins during the call may miss it, and one with a full mailbox does.
+// A subscriber that joins during the call may miss it.
 // An error of the bus comes back after the subscribers here took the message.
 func (s *ActorSystem) Broadcast(topic actorsys.TopicAddress, m actorsys.Message) error {
 	if topic.Type == "" {

@@ -429,9 +429,8 @@ func TestAPanicWhileEncodingCrashesTheProcess(t *testing.T) {
 	}, "t's crash reply")
 }
 
-// TestFullMailboxDropsRatherThanBlocks checks that excess messages are
-// dropped without blocking delivery to a stalled process.
-func TestFullMailboxDropsRatherThanBlocks(t *testing.T) {
+func TestConn_Deliver_neverWaitsForBusyProcess(t *testing.T) {
+	const events = 1000
 	p := &page{gate: make(chan struct{})}
 	c, in := newConn(t)
 	defer c.Close()
@@ -441,7 +440,7 @@ func TestFullMailboxDropsRatherThanBlocks(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		for i := range 80 {
+		for i := range events {
 			c.Deliver(message.NewMessage("t", "", strconv.Itoa(i), event.ClientEvent{}))
 		}
 		close(done)
@@ -449,12 +448,13 @@ func TestFullMailboxDropsRatherThanBlocks(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(time.Second):
-		t.Fatal("Deliver blocked on a full mailbox")
+		t.Fatal("Deliver waits for the busy process")
 	}
 	close(p.gate)
-	test.AssertEventually(t, func() bool { return len(in.got()) == 65 }, "the buffered replies")
-	time.Sleep(50 * time.Millisecond)
-	if got := len(in.got()); got != 65 {
-		t.Fatalf("%d replies, want the join's plus a full mailbox of 64", got)
+	test.AssertEventually(t, func() bool { return len(in.got()) == events+1 }, "the replies to the join and every event")
+	for i, r := range in.got()[1:] {
+		if r.Ref != strconv.Itoa(i) {
+			t.Fatalf("reply %d answers event %s; want the events in their order", i, r.Ref)
+		}
 	}
 }
