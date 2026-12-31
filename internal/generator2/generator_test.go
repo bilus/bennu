@@ -23,7 +23,8 @@ func TestGenerate(t *testing.T) {
 	}
 	for _, file := range files {
 		t.Run(strings.TrimSuffix(filepath.Base(file), ".yaml"), func(t *testing.T) {
-			testgen.RunFile(t, func(dir string) error { return generator2.Generate(dir, generator2.WithCWD(dir)) }, file, testgen.Parallel())
+			// 4 parallel cases take less time than the default of 15.
+			testgen.RunFile(t, func(dir string) error { return generator2.Generate(dir, generator2.WithCWD(dir)) }, file, testgen.Parallel(4))
 		})
 	}
 }

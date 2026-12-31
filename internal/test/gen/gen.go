@@ -81,13 +81,15 @@ type Option func(*options)
 
 // options holds the settings of one call of Run.
 type options struct {
-	parallel bool
+	// limit caps the number of concurrent cases. Zero disables parallel
+	// execution.
+	limit int
 }
 
-// Parallel runs the cases in parallel. The generator must be safe for
-// concurrent use.
-func Parallel() Option {
-	return func(o *options) { o.parallel = true }
+// Parallel lets Run execute up to limit cases at once. A limit below one
+// counts as one. The generator must be safe for concurrent use.
+func Parallel(limit int) Option {
+	return func(o *options) { o.limit = max(limit, 1) }
 }
 
 // RunFile runs the cases of a YAML file against the generator.
@@ -204,13 +206,16 @@ func Click(selector string) Step {
 // Run runs each case as a subtest against the generator.
 func Run(t *testing.T, generate Generator, cases []Case, opts ...Option) {
 	t.Helper()
-	o := options{parallel: false}
+	o := options{limit: 0}
 	for _, opt := range opts {
 		opt(&o)
 	}
+	slots := make(chan struct{}, o.limit)
 	runCase := func(t *testing.T, c Case) {
-		if o.parallel {
+		if o.limit > 0 {
 			t.Parallel()
+			slots <- struct{}{}
+			defer func() { <-slots }()
 		}
 		run(t, generate, c)
 	}
@@ -220,7 +225,7 @@ func Run(t *testing.T, generate Generator, cases []Case, opts ...Option) {
 	for _, c := range cases {
 		if c.Body != "" {
 			t.Run(c.Name, func(t *testing.T) {
-				if o.parallel {
+				if o.limit > 0 {
 					t.Parallel()
 				}
 				for kind, c := range c.plainAndLive() {

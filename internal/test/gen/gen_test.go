@@ -1,7 +1,11 @@
 package gen_test
 
 import (
+	"errors"
+	"fmt"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/bilus/bennu/internal/generator"
 	testgen "github.com/bilus/bennu/internal/test/gen"
@@ -68,4 +72,33 @@ func TestRun_SkipsCase(t *testing.T) {
 		{Name: "a template", Templ: "templ view() {}", Plain: "view()", Skip: "the feature is missing"},
 		{Name: "a body", Body: "<p>x</p>", Skip: "the feature is missing"},
 	})
+}
+
+func TestRun_limitsParallelCases(t *testing.T) {
+	for _, tt := range []struct{ limit, want int }{{limit: 2, want: 2}, {limit: 0, want: 1}} {
+		var mu sync.Mutex
+		running, most := 0, 0
+		count := func(n int) {
+			mu.Lock()
+			defer mu.Unlock()
+			running += n
+			most = max(most, running)
+		}
+		generate := func(string) error {
+			count(1)
+			defer count(-1)
+			time.Sleep(20 * time.Millisecond)
+			return errors.New("stop")
+		}
+		cases := make([]testgen.Case, 8)
+		for i := range cases {
+			cases[i] = testgen.Case{Name: fmt.Sprint(i), Error: "stop"}
+		}
+		t.Run(fmt.Sprint("limit ", tt.limit), func(t *testing.T) {
+			testgen.Run(t, generate, cases, testgen.Parallel(tt.limit))
+		})
+		if most > tt.want {
+			t.Errorf("limit %d: %d cases ran at once, want at most %d", tt.limit, most, tt.want)
+		}
+	}
 }
