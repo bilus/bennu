@@ -41,11 +41,11 @@ func Dispatch[C any](lv C, receiver any, m actorsys.Message) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	in, err := h.values(m.Args)
+	in, err := h.arguments(reflect.ValueOf(receiver), reflect.ValueOf(&lv).Elem(), m.Args)
 	if err != nil {
 		return nil, fmt.Errorf("actor: handler %s of a %T %w", m.Name, receiver, err)
 	}
-	return h.call(reflect.ValueOf(receiver), reflect.ValueOf(&lv).Elem(), in)
+	return h.call(in)
 }
 
 // HandlerParams returns the parameter types, after the context C, of the named handler of a state of the type.

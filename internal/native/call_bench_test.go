@@ -1,6 +1,7 @@
 package native_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/bilus/bennu/internal/actor"
@@ -66,8 +67,11 @@ func BenchmarkActorSystem_Call_localFromManyCallers(b *testing.B) {
 	add := actorsys.Message{Name: "Add", Args: []any{1}}
 	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {
+		// Each page has its own context; callers that share one wait for each other on its Done channel.
+		ctx, cancel := context.WithCancel(b.Context())
+		defer cancel()
 		for i := 0; pb.Next(); i += 7 {
-			if _, err := sys.Call(b.Context(), tallies[i%len(tallies)], add); err != nil {
+			if _, err := sys.Call(ctx, tallies[i%len(tallies)], add); err != nil {
 				b.Error(err)
 				return
 			}

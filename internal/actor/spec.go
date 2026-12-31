@@ -86,19 +86,18 @@ func NewSpec[C any, T HasActor](factory func() (*T, error)) (Spec, error) {
 		}
 		receiver := reflect.ValueOf(a)
 		return func(lv any, m actorsys.Message) (any, error) {
-			c, ok := lv.(C)
-			if !ok {
+			if _, ok := lv.(C); !ok {
 				return nil, contextError[C](name, lv)
 			}
 			h, ok := handlers[m.Name]
 			if !ok {
 				return nil, fmt.Errorf("actor spec %s: no handler %s: %w", name, m.Name, bus.ErrBadCall)
 			}
-			in, err := h.values(m.Args)
+			in, err := h.arguments(receiver, reflect.ValueOf(lv), m.Args)
 			if err != nil {
 				return nil, fmt.Errorf("actor spec %s: handler %s %w", name, m.Name, err)
 			}
-			return h.call(receiver, reflect.ValueOf(&c).Elem(), in)
+			return h.call(in)
 		}, nil
 	}
 	return Spec{name: name, handlers: handlers, start: start}, nil
@@ -133,12 +132,14 @@ type handler struct {
 
 var errorType = reflect.TypeFor[error]()
 
-// values checks args against the handler's parameters and returns ErrBadCall for a mismatch.
-func (h handler) values(args []any) ([]reflect.Value, error) {
+// arguments returns self, lv and args as the values that call takes.
+// It returns ErrBadCall when args do not fit the handler's parameters.
+func (h handler) arguments(self, lv reflect.Value, args []any) ([]reflect.Value, error) {
 	if len(args) != len(h.params) {
 		return nil, fmt.Errorf("takes %d arguments, not %d: %w", len(h.params), len(args), bus.ErrBadCall)
 	}
-	in := make([]reflect.Value, 0, len(args))
+	in := make([]reflect.Value, 0, len(args)+2)
+	in = append(in, self, lv)
 	for n, arg := range args {
 		v := reflect.ValueOf(arg)
 		switch {
@@ -161,9 +162,9 @@ func isNilable(t reflect.Type) bool {
 	return false
 }
 
-// call runs the handler on self and returns its reply and its error.
-func (h handler) call(self, lv reflect.Value, args []reflect.Value) (any, error) {
-	out := h.fn.Call(append([]reflect.Value{self, lv}, args...))
+// call runs the handler on the values from arguments and returns its reply and its error.
+func (h handler) call(in []reflect.Value) (any, error) {
+	out := h.fn.Call(in)
 	if h.mode == DispatchCast {
 		return nil, nil
 	}
