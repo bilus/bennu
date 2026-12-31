@@ -16,6 +16,9 @@ import (
 // RefPIDField is the name of a Ref's field for the actor's process.
 const RefPIDField = "PID"
 
+// RefNameField is the name of a Ref's field for the name that the actor is registered under.
+const RefNameField = "Name"
+
 // RefersToMethod is the name of the generated method that ties a Ref to its actor type.
 const RefersToMethod = "RefersTo"
 
@@ -259,7 +262,9 @@ func handlersAmong(methods []typecheck.MethodDecl) []ActorHandler {
 }
 
 // isReservedMethod reports whether a Ref type has its own member of the name.
-func isReservedMethod(name string) bool { return name == RefPIDField || name == RefersToMethod }
+func isReservedMethod(name string) bool {
+	return name == RefPIDField || name == RefNameField || name == RefersToMethod
+}
 
 // isActorCallback reports whether actor.Actor declares a method of the name that takes a Ctx.
 func isActorCallback(name string) bool {

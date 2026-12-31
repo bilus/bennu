@@ -44,7 +44,7 @@ func Proxies(actors []info.Actor, topics []info.Topic) ([]Output, error) {
 		var handlers []info.ActorHandler
 		for _, a := range actors {
 			if a.Path() == path {
-				w.emitRef(a.Name(), a.RefName(), info.RefPIDField, info.RefersToMethod, xslices.Map(a.Handlers(), func(h info.ActorHandler) proxyMethod { return newProxyMethod(h, "ref", info.RefPIDField) }))
+				w.emitRef(a.Name(), a.RefName(), info.RefPIDField, info.RefNameField, info.RefersToMethod, xslices.Map(a.Handlers(), func(h info.ActorHandler) proxyMethod { return newRefMethod(h, a.Name()) }))
 				handlers = append(handlers, a.Handlers()...)
 			}
 		}
@@ -56,7 +56,7 @@ func Proxies(actors []info.Actor, topics []info.Topic) ([]Output, error) {
 				return nil, fmt.Errorf("internal error: the topic %s has no handler", t.Name())
 			}
 			ctx := t.Handlers()[0].Ctx().Type().String()
-			w.emitTopic(t.Name(), t.ProxyName(), ctx, xslices.Map(t.Handlers(), func(h info.ActorHandler) proxyMethod { return newProxyMethod(h, "topic", "Name") }))
+			w.emitTopic(t.Name(), t.ProxyName(), ctx, xslices.Map(t.Handlers(), newTopicMethod))
 			handlers = append(handlers, t.Handlers()...)
 		}
 		names := map[string]string{} // the path of each import by the name that the file gives it
@@ -92,15 +92,27 @@ type proxyMethod struct {
 	cast     string // the name of the method that does not wait; empty for a handler with a result
 }
 
-// newProxyMethod returns the method that reaches the handler, on a receiver with the address in a field.
+// newRefMethod returns the method of the actor's Ref that reaches the handler.
+func newRefMethod(h info.ActorHandler, actor string) proxyMethod {
+	return newProxyMethod(h, "ref", func(ref string) string {
+		return fmt.Sprintf("livegen.NewActorAddress[%s](%s.%s, %s.%s)", actor, ref, info.RefPIDField, ref, info.RefNameField)
+	})
+}
+
+// newTopicMethod returns the method of a Topic that reaches the handler.
+func newTopicMethod(h info.ActorHandler) proxyMethod {
+	return newProxyMethod(h, "topic", func(topic string) string { return topic + ".Name" })
+}
+
+// newProxyMethod returns the method that reaches the handler at the address that a receiver of the name holds.
 // Every name inside the method is generated, so none hides a type or a package of the handler's signature.
 //
 //	Add(lv bennu.Ctx, n int)     lv_qd2 bennu.Ctx, n_qd3 int
 //	Add(bennu.Ctx, int)          lv_qd2 bennu.Ctx, arg_qd3 int
-func newProxyMethod(h info.ActorHandler, receiver, field string) proxyMethod {
+func newProxyMethod(h info.ActorHandler, receiver string, address func(receiver string) string) proxyMethod {
 	defer qudyScope()()
 	receiver, lv := qudyGensym(receiver), qudyGensym("lv")
-	m := proxyMethod{name: h.Name(), receiver: receiver, params: lv + " " + h.Ctx().Type().String(), args: fmt.Sprintf("%s, %s.%s, %q", lv, receiver, field, h.Name()), reply: "", err: "", cast: ""}
+	m := proxyMethod{name: h.Name(), receiver: receiver, params: lv + " " + h.Ctx().Type().String(), args: fmt.Sprintf("%s, %s, %q", lv, address(receiver), h.Name()), reply: "", err: "", cast: ""}
 	for _, a := range h.Args() {
 		name := a.Name()
 		if name == "" || name == "_" {

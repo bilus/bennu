@@ -7,9 +7,10 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// CounterRef addresses the Counter that runs as the process PID.
+// CounterRef addresses the Counter registered under Name or, without a Name, the process PID.
 type CounterRef struct {
-	PID livegen.PID
+	PID  livegen.PID
+	Name string
 }
 
 // Ref returns the address of the actor's own process, zero before it runs.
@@ -22,41 +23,41 @@ func (CounterRef) RefersTo(*Counter) {}
 
 // Get runs the handler Get and returns its reply.
 func (ref_qd1 CounterRef) Get(lv_qd2 bennu.Ctx) (Count, error) {
-	return livegen.Call[Count](lv_qd2, ref_qd1.PID, "Get")
+	return livegen.Call[Count](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Get")
 }
 
 // Add runs the handler Add and returns its reply.
 func (ref_qd1 CounterRef) Add(lv_qd2 bennu.Ctx, delta_qd3 int) (Count, error) {
-	return livegen.Call[Count](lv_qd2, ref_qd1.PID, "Add", delta_qd3)
+	return livegen.Call[Count](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Add", delta_qd3)
 }
 
 // Reset runs the handler Reset and returns its reply.
 func (ref_qd1 CounterRef) Reset(lv_qd2 bennu.Ctx) (Count, error) {
-	return livegen.Call[Count](lv_qd2, ref_qd1.PID, "Reset")
+	return livegen.Call[Count](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Reset")
 }
 
 // Changed runs the handler Changed and returns after it.
 func (ref_qd1 CounterRef) Changed(lv_qd2 bennu.Ctx, count_qd3 Count) error {
-	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Changed", count_qd3)
+	_, err_qd4 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Changed", count_qd3)
 	return err_qd4
 }
 
 // CastChanged queues the handler Changed and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 CounterRef) CastChanged(lv_qd2 bennu.Ctx, count_qd3 Count) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Changed", count_qd3)
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Changed", count_qd3)
 }
 
 // Joined runs the handler Joined and returns after it.
 func (ref_qd1 CounterRef) Joined(lv_qd2 bennu.Ctx) error {
-	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Joined")
+	_, err_qd3 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Joined")
 	return err_qd3
 }
 
 // CastJoined queues the handler Joined and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 CounterRef) CastJoined(lv_qd2 bennu.Ctx) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Joined")
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Joined")
 }
 
 // CounterEventsTopic addresses the CounterEvents topic at Name.

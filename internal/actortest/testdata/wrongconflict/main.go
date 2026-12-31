@@ -13,7 +13,10 @@ type Wrong struct {
 func (w *Wrong) OnActorNameConflict(lv bennu.Ctx, name string) {}
 
 // WrongRef and Ref stand in for the generated proxy file.
-type WrongRef struct{ PID bennu.PID }
+type WrongRef struct {
+	PID  bennu.PID
+	Name string
+}
 
 func (w *Wrong) Ref() WrongRef { return WrongRef{PID: w.PID()} }
 

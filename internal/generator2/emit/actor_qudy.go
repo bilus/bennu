@@ -7,7 +7,8 @@ package emit
 // emitRef writes the Ref type of an actor with one method per handler, example:
 //
 //	type TallyRef struct {
-//		PID livegen.PID
+//		PID  livegen.PID
+//		Name string
 //	}
 //
 //	func (actor_qd1 *Tally) Ref() TallyRef {
@@ -17,21 +18,22 @@ package emit
 //	func (TallyRef) RefersTo(*Tally) {}
 //
 //	func (ref_qd1 TallyRef) Add(lv_qd2 bennu.Ctx, n_qd3 int) (int, error) {
-//		return livegen.Call[int](lv_qd2, ref_qd1.PID, "Add", n_qd3)
+//		return livegen.Call[int](lv_qd2, livegen.NewActorAddress[Tally](ref_qd1.PID, ref_qd1.Name), "Add", n_qd3)
 //	}
 //
 // A handler without a result gets a second method, which does not wait:
 //
 //	func (ref_qd1 TallyRef) CastReset(lv_qd2 bennu.Ctx) error {
-//		return livegen.Cast(lv_qd2, ref_qd1.PID, "Reset")
+//		return livegen.Cast(lv_qd2, livegen.NewActorAddress[Tally](ref_qd1.PID, ref_qd1.Name), "Reset")
 //	}
-func (w *codeEmitter) emitRef(actor, ref, pid, refersTo string, methods []proxyMethod) {
+func (w *codeEmitter) emitRef(actor, ref, pid, name, refersTo string, methods []proxyMethod) {
 	defer qudyScope()()
 	self := qudyGensym("actor")
 	//`
-	//`// ~ref addresses the ~actor that runs as the process ~pid.
+	//`// ~ref addresses the ~actor registered under ~name or, without a ~name, the process ~pid.
 	//`type ~ref struct {
-	//`	~pid livegen.PID
+	//`	~pid  livegen.PID
+	//`	~name string
 	//`}
 	//`
 	//`// Ref returns the address of the actor's own process, zero before it runs.

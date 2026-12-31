@@ -7,9 +7,10 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// ClerkRef addresses the Clerk that runs as the process PID.
+// ClerkRef addresses the Clerk registered under Name or, without a Name, the process PID.
 type ClerkRef struct {
-	PID livegen.PID
+	PID  livegen.PID
+	Name string
 }
 
 // Ref returns the address of the actor's own process, zero before it runs.
@@ -22,14 +23,14 @@ func (ClerkRef) RefersTo(*Clerk) {}
 
 // Opened runs the handler Opened and returns after it.
 func (ref_qd1 ClerkRef) Opened(lv_qd2 bennu.Ctx, tally_qd3 bennu.PID) error {
-	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Opened", tally_qd3)
+	_, err_qd4 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[Clerk](ref_qd1.PID, ref_qd1.Name), "Opened", tally_qd3)
 	return err_qd4
 }
 
 // CastOpened queues the handler Opened and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 ClerkRef) CastOpened(lv_qd2 bennu.Ctx, tally_qd3 bennu.PID) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Opened", tally_qd3)
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[Clerk](ref_qd1.PID, ref_qd1.Name), "Opened", tally_qd3)
 }
 
 // TallyOpeningsTopic addresses the TallyOpenings topic at Name.

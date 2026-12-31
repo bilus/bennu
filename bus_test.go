@@ -66,7 +66,7 @@ func TestWithBus_callReachesActorOfAnotherApp(t *testing.T) {
 	if total, err := far.Add(lv, 3); total != 3 || err != nil {
 		t.Fatalf("Add after Reset = %d, %v; want 3", total, err)
 	}
-	absent := actortest.TallyRef{PID: bennu.PID{Node: far.PID.Node, ID: far.PID.ID + 1000}}
+	absent := actortest.TallyRef{PID: bennu.PID{Node: far.PID.Node, ID: far.PID.ID + 1000}, Name: ""}
 	if _, err := absent.Add(lv, 1); !errors.Is(err, bennu.ErrNoProcess) {
 		t.Fatalf("Add on a PID without a process = %v; want ErrNoProcess", err)
 	}
@@ -76,18 +76,19 @@ func TestWithBus_callReachesViewOfAnotherApp(t *testing.T) {
 	transport := test.NewTransport()
 	here := newApp(t, bennu.WithBus(bus.Network(transport)))
 	_, conn, page := openDesk(t, bennu.WithBus(bus.Network(transport.Peer())))
+	desk := livegen.NewActorAddress[deskPage](page, "")
 	lv := here.Ctx(t.Context())
-	if before, err := livegen.Call[string](lv, page, "Rename", "new"); before != "old" || err != nil {
+	if before, err := livegen.Call[string](lv, desk, "Rename", "new"); before != "old" || err != nil {
 		t.Fatalf("Rename = %q, %v; want the label before, old", before, err)
 	}
 	if _, update, err := conn.ReadMessage(); err != nil || !strings.Contains(string(update), "label new") {
 		t.Fatalf("the view's update, read with %v, lacks the new label:\n%s", err, update)
 	}
-	kept, err := livegen.Call[string](lv, page, "Rename", "")
+	kept, err := livegen.Call[string](lv, desk, "Rename", "")
 	if kept != "new" || err == nil || !strings.HasSuffix(err.Error(), errNoLabel.Error()) {
 		t.Fatalf("Rename without a label = %q, %v; want the kept label new beside the text of the handler's error", kept, err)
 	}
-	if _, err := livegen.Call[string](lv, page, "Vanish"); !errors.Is(err, bennu.ErrBadCall) {
+	if _, err := livegen.Call[string](lv, desk, "Vanish"); !errors.Is(err, bennu.ErrBadCall) {
 		t.Fatalf("a call of a method that the view lacks = %v; want ErrBadCall", err)
 	}
 }
@@ -124,7 +125,7 @@ func TestWithBus_pidFromTopicMessageIsCallable(t *testing.T) {
 func TestWithBus_callTimeoutForDeadNode(t *testing.T) {
 	here, _ := twoApps(t)
 	lv := here.Ctx(t.Context()).WithActorCallTimeout(20 * time.Millisecond)
-	gone := actortest.TallyRef{PID: bennu.PID{Node: "gone", ID: 1}}
+	gone := actortest.TallyRef{PID: bennu.PID{Node: "gone", ID: 1}, Name: ""}
 	if _, err := gone.Add(lv, 1); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Add on a node that left = %v; want the deadline's error", err)
 	}

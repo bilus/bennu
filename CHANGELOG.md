@@ -34,6 +34,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `bennu.SpawnNamed(lv, factory, name)` starts one actor per name and returns its Ref and `true`.
 - A later `SpawnNamed` of the name returns the running actor's Ref and `false`; its factory does not run.
 - `bennu.Whereis[CounterRef](lv, name)` returns the Ref of the Counter registered under the name, and `false` for a free name.
+- `CounterRef{Name: "1"}` reaches whichever Counter is registered under the name at each call.
+- In a Ref with a `PID` and a `Name`, the name decides; a free name returns `bennu.ErrNoProcess`.
+- The Refs of `SpawnNamed` and `Whereis` hold the name, so they reach the actor's successor after a restart.
+- `CounterRef{PID: ref.PID}` reaches that one process alone.
+- An actor cannot have a method `Name(lv bennu.Ctx, ...)`, since its Ref has a field of that name.
 - Each actor type has its own names: a `Counter` and a `Timer` can both run under `"1"`.
 - `bennu.Kill(lv, pid)` ends an actor after its running method; waiting callers get `bennu.ErrNoProcess`.
 - `bennu.Kill` cancels the `lv` of the actor's methods, so I/O that takes `lv` as its context ends early.

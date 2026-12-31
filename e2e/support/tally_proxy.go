@@ -7,9 +7,10 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// EchoRef addresses the Echo that runs as the process PID.
+// EchoRef addresses the Echo registered under Name or, without a Name, the process PID.
 type EchoRef struct {
-	PID livegen.PID
+	PID  livegen.PID
+	Name string
 }
 
 // Ref returns the address of the actor's own process, zero before it runs.
@@ -22,13 +23,14 @@ func (EchoRef) RefersTo(*Echo) {}
 
 // Ping runs the handler Ping and returns its error.
 func (ref_qd1 EchoRef) Ping(lv_qd2 bennu.Ctx, view_qd3 bennu.PID) error {
-	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Ping", view_qd3)
+	_, err_qd4 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[Echo](ref_qd1.PID, ref_qd1.Name), "Ping", view_qd3)
 	return err_qd4
 }
 
-// tallyPageRef addresses the tallyPage that runs as the process PID.
+// tallyPageRef addresses the tallyPage registered under Name or, without a Name, the process PID.
 type tallyPageRef struct {
-	PID livegen.PID
+	PID  livegen.PID
+	Name string
 }
 
 // Ref returns the address of the actor's own process, zero before it runs.
@@ -41,48 +43,48 @@ func (tallyPageRef) RefersTo(*tallyPage) {}
 
 // Add runs the handler Add and returns after it.
 func (ref_qd1 tallyPageRef) Add(lv_qd2 bennu.Ctx) error {
-	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Add")
+	_, err_qd3 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[tallyPage](ref_qd1.PID, ref_qd1.Name), "Add")
 	return err_qd3
 }
 
 // CastAdd queues the handler Add and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 tallyPageRef) CastAdd(lv_qd2 bennu.Ctx) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Add")
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[tallyPage](ref_qd1.PID, ref_qd1.Name), "Add")
 }
 
 // Ping runs the handler Ping and returns after it.
 func (ref_qd1 tallyPageRef) Ping(lv_qd2 bennu.Ctx) error {
-	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Ping")
+	_, err_qd3 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[tallyPage](ref_qd1.PID, ref_qd1.Name), "Ping")
 	return err_qd3
 }
 
 // CastPing queues the handler Ping and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 tallyPageRef) CastPing(lv_qd2 bennu.Ctx) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Ping")
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[tallyPage](ref_qd1.PID, ref_qd1.Name), "Ping")
 }
 
 // Pinged runs the handler Pinged and returns after it.
 func (ref_qd1 tallyPageRef) Pinged(lv_qd2 bennu.Ctx) error {
-	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Pinged")
+	_, err_qd3 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[tallyPage](ref_qd1.PID, ref_qd1.Name), "Pinged")
 	return err_qd3
 }
 
 // CastPinged queues the handler Pinged and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 tallyPageRef) CastPinged(lv_qd2 bennu.Ctx) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Pinged")
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[tallyPage](ref_qd1.PID, ref_qd1.Name), "Pinged")
 }
 
 // Added runs the handler Added and returns after it.
 func (ref_qd1 tallyPageRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
-	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Added", total_qd3)
+	_, err_qd4 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[tallyPage](ref_qd1.PID, ref_qd1.Name), "Added", total_qd3)
 	return err_qd4
 }
 
 // CastAdded queues the handler Added and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 tallyPageRef) CastAdded(lv_qd2 bennu.Ctx, total_qd3 int) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Added", total_qd3)
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[tallyPage](ref_qd1.PID, ref_qd1.Name), "Added", total_qd3)
 }

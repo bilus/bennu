@@ -67,8 +67,9 @@ func openDesk(t *testing.T, options ...bennu.AppOption) (bennu.Ctx, *websocket.C
 
 func TestSend_toViewRendersView(t *testing.T) {
 	lv, conn, page := openDesk(t)
+	desk := livegen.NewActorAddress[deskPage](page, "")
 
-	if err := livegen.Cast(lv, page, "Renamed", "fresh"); err != nil {
+	if err := livegen.Cast(lv, desk, "Renamed", "fresh"); err != nil {
 		t.Fatalf("Cast to the view = %v", err)
 	}
 	if _, update, err := conn.ReadMessage(); err != nil || !strings.Contains(string(update), "label fresh") {
@@ -77,39 +78,41 @@ func TestSend_toViewRendersView(t *testing.T) {
 
 	_ = conn.Close()
 	test.AssertEventually(t, func() bool {
-		return errors.Is(livegen.Cast(lv, page, "Renamed", "late"), bennu.ErrNoProcess)
+		return errors.Is(livegen.Cast(lv, desk, "Renamed", "late"), bennu.ErrNoProcess)
 	}, "ErrNoProcess from a cast to the ended view")
 }
 
 func TestCall_toViewRendersView(t *testing.T) {
 	lv, conn, page := openDesk(t)
+	desk := livegen.NewActorAddress[deskPage](page, "")
 
-	if before, err := livegen.Call[string](lv, page, "Rename", "new"); before != "old" || err != nil {
+	if before, err := livegen.Call[string](lv, desk, "Rename", "new"); before != "old" || err != nil {
 		t.Fatalf("Rename = %q, %v; want the label before, old", before, err)
 	}
 	if _, update, err := conn.ReadMessage(); err != nil || !strings.Contains(string(update), "label new") {
 		t.Fatalf("the view's update, read with %v, lacks the new label:\n%s", err, update)
 	}
-	if kept, err := livegen.Call[string](lv, page, "Rename", ""); kept != "new" || !errors.Is(err, errNoLabel) {
+	if kept, err := livegen.Call[string](lv, desk, "Rename", ""); kept != "new" || !errors.Is(err, errNoLabel) {
 		t.Fatalf("Rename without a label = %q, %v; want the kept label new beside the handler's error", kept, err)
 	}
-	if before, err := livegen.Call[string](lv, page, "Rename", "last"); before != "new" || err != nil {
+	if before, err := livegen.Call[string](lv, desk, "Rename", "last"); before != "new" || err != nil {
 		t.Fatalf("Rename after a refused one = %q, %v; want new, since the view goes on", before, err)
 	}
 
 	_ = conn.Close()
 	test.AssertEventually(t, func() bool {
-		_, err := livegen.Call[string](lv, page, "Rename", "late")
+		_, err := livegen.Call[string](lv, desk, "Rename", "late")
 		return errors.Is(err, bennu.ErrNoProcess)
 	}, "ErrNoProcess from a call to the ended view")
 }
 
 func TestKill_refusesView(t *testing.T) {
 	lv, conn, page := openDesk(t)
+	desk := livegen.NewActorAddress[deskPage](page, "")
 	if err := bennu.Kill(lv, page); err == nil || !strings.Contains(err.Error(), "the kill of a view is not supported") {
 		t.Fatalf("Kill of the view = %v; want the error that names views", err)
 	}
-	if err := livegen.Cast(lv, page, "Renamed", "fresh"); err != nil {
+	if err := livegen.Cast(lv, desk, "Renamed", "fresh"); err != nil {
 		t.Fatalf("Cast to the view after the refused kill = %v", err)
 	}
 	if _, update, err := conn.ReadMessage(); err != nil || !strings.Contains(string(update), "label fresh") {

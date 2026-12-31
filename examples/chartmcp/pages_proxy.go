@@ -7,9 +7,10 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// chartViewRef addresses the chartView that runs as the process PID.
+// chartViewRef addresses the chartView registered under Name or, without a Name, the process PID.
 type chartViewRef struct {
-	PID livegen.PID
+	PID  livegen.PID
+	Name string
 }
 
 // Ref returns the address of the actor's own process, zero before it runs.
@@ -22,24 +23,24 @@ func (chartViewRef) RefersTo(*chartView) {}
 
 // More runs the handler More and returns after it.
 func (ref_qd1 chartViewRef) More(lv_qd2 bennu.Ctx) error {
-	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "More")
+	_, err_qd3 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[chartView](ref_qd1.PID, ref_qd1.Name), "More")
 	return err_qd3
 }
 
 // CastMore queues the handler More and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 chartViewRef) CastMore(lv_qd2 bennu.Ctx) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "More")
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[chartView](ref_qd1.PID, ref_qd1.Name), "More")
 }
 
 // Changed runs the handler Changed and returns after it.
 func (ref_qd1 chartViewRef) Changed(lv_qd2 bennu.Ctx, c_qd3 Chart) error {
-	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Changed", c_qd3)
+	_, err_qd4 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[chartView](ref_qd1.PID, ref_qd1.Name), "Changed", c_qd3)
 	return err_qd4
 }
 
 // CastChanged queues the handler Changed and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 chartViewRef) CastChanged(lv_qd2 bennu.Ctx, c_qd3 Chart) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Changed", c_qd3)
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[chartView](ref_qd1.PID, ref_qd1.Name), "Changed", c_qd3)
 }

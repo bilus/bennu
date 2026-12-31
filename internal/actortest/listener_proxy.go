@@ -7,9 +7,10 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// ListenerRef addresses the Listener that runs as the process PID.
+// ListenerRef addresses the Listener registered under Name or, without a Name, the process PID.
 type ListenerRef struct {
-	PID livegen.PID
+	PID  livegen.PID
+	Name string
 }
 
 // Ref returns the address of the actor's own process, zero before it runs.
@@ -22,12 +23,12 @@ func (ListenerRef) RefersTo(*Listener) {}
 
 // Added runs the handler Added and returns after it.
 func (ref_qd1 ListenerRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
-	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Added", total_qd3)
+	_, err_qd4 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[Listener](ref_qd1.PID, ref_qd1.Name), "Added", total_qd3)
 	return err_qd4
 }
 
 // CastAdded queues the handler Added and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 ListenerRef) CastAdded(lv_qd2 bennu.Ctx, total_qd3 int) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Added", total_qd3)
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[Listener](ref_qd1.PID, ref_qd1.Name), "Added", total_qd3)
 }

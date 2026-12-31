@@ -7,9 +7,10 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// CounterRef addresses the Counter that runs as the process PID.
+// CounterRef addresses the Counter registered under Name or, without a Name, the process PID.
 type CounterRef struct {
-	PID livegen.PID
+	PID  livegen.PID
+	Name string
 }
 
 // Ref returns the address of the actor's own process, zero before it runs.
@@ -22,17 +23,17 @@ func (CounterRef) RefersTo(*Counter) {}
 
 // Get runs the handler Get and returns its reply.
 func (ref_qd1 CounterRef) Get(lv_qd2 bennu.Ctx) (int, error) {
-	return livegen.Call[int](lv_qd2, ref_qd1.PID, "Get")
+	return livegen.Call[int](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Get")
 }
 
 // Add runs the handler Add and returns its reply.
 func (ref_qd1 CounterRef) Add(lv_qd2 bennu.Ctx, delta_qd3 int) (int, error) {
-	return livegen.Call[int](lv_qd2, ref_qd1.PID, "Add", delta_qd3)
+	return livegen.Call[int](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Add", delta_qd3)
 }
 
 // Reset runs the handler Reset and returns its reply.
 func (ref_qd1 CounterRef) Reset(lv_qd2 bennu.Ctx) (int, error) {
-	return livegen.Call[int](lv_qd2, ref_qd1.PID, "Reset")
+	return livegen.Call[int](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Reset")
 }
 
 // CounterEventsTopic addresses the CounterEvents topic at Name.

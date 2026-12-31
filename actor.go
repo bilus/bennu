@@ -32,8 +32,13 @@ var ErrBadCall = bus.ErrBadCall
 // Topic marks the interface that embeds it as a topic.
 type Topic = actor.Topic
 
-// refShape is the form of every generated Ref type: a struct with the actor's PID alone.
-type refShape interface{ ~struct{ PID PID } }
+// refShape is the form of every generated Ref type: a struct with an actor's PID and its name.
+type refShape interface {
+	~struct {
+		PID  PID
+		Name string
+	}
+}
 
 // Spawn starts an actor with factory's result as its state and returns its Ref after its Init.
 //
@@ -47,7 +52,7 @@ func Spawn[P interface {
 		a, err := factory()
 		return (*T)(a), err
 	})
-	return R{PID: pid}, err //nolint:wrapcheck // the actor system names the spawn
+	return R{PID: pid, Name: ""}, err //nolint:wrapcheck // the actor system names the spawn
 }
 
 // SpawnNamed starts an actor under the name and returns its Ref after its Init.
@@ -56,6 +61,11 @@ func Spawn[P interface {
 // returns that actor's Ref with started false, and the factory does not run.
 // The name is free again once the actor has ended. Each actor type has its
 // own names.
+//
+// The Ref holds the name and the PID, and the name decides: a later call
+// reaches whichever actor is then registered under it, also after a restart.
+// R{PID: ref.PID} reaches this one actor alone. Without a registry shared by
+// all nodes, the name in a Ref sent to another node means that node's actor.
 //
 // An actor that loses its name to another process gets OnActorNameConflict,
 // which ends it unless the actor has its own method of that name.
@@ -67,16 +77,23 @@ func SpawnNamed[P interface {
 		a, err := factory()
 		return (*T)(a), err
 	}, name)
-	return R{PID: pid}, started, err //nolint:wrapcheck // the actor system names the spawn
+	if err != nil {
+		return R{}, false, err //nolint:wrapcheck // the actor system names the spawn
+	}
+	return R{PID: pid, Name: name}, started, nil
 }
 
 // Whereis returns the Ref of the actor registered under the name, and false for a name free among R's actors.
+// As with SpawnNamed, the Ref holds the name, which decides over its PID.
 func Whereis[R interface {
 	refShape
 	RefersTo(*T)
 }, T actor.HasActor](lv Ctx, name string) (R, bool, error) {
 	pid, held, err := actor.Whereis[T](lv, name)
-	return R{PID: pid}, held, err //nolint:wrapcheck // the actor system names the lookup
+	if err != nil || !held {
+		return R{}, false, err //nolint:wrapcheck // the actor system names the lookup
+	}
+	return R{PID: pid, Name: name}, true, nil
 }
 
 // Kill ends the actor after the handler that runs at that moment; its queued messages do not run.

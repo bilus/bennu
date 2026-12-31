@@ -7,9 +7,10 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// AuditorRef addresses the Auditor that runs as the process PID.
+// AuditorRef addresses the Auditor registered under Name or, without a Name, the process PID.
 type AuditorRef struct {
-	PID livegen.PID
+	PID  livegen.PID
+	Name string
 }
 
 // Ref returns the address of the actor's own process, zero before it runs.
@@ -22,17 +23,17 @@ func (AuditorRef) RefersTo(*Auditor) {}
 
 // Added runs the handler Added and returns after it.
 func (ref_qd1 AuditorRef) Added(lv_qd2 bennu.Ctx, total_qd3 int) error {
-	_, err_qd4 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Added", total_qd3)
+	_, err_qd4 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[Auditor](ref_qd1.PID, ref_qd1.Name), "Added", total_qd3)
 	return err_qd4
 }
 
 // CastAdded queues the handler Added and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 AuditorRef) CastAdded(lv_qd2 bennu.Ctx, total_qd3 int) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Added", total_qd3)
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[Auditor](ref_qd1.PID, ref_qd1.Name), "Added", total_qd3)
 }
 
 // Seen runs the handler Seen and returns its reply.
 func (ref_qd1 AuditorRef) Seen(lv_qd2 bennu.Ctx) ([]int, error) {
-	return livegen.Call[[]int](lv_qd2, ref_qd1.PID, "Seen")
+	return livegen.Call[[]int](lv_qd2, livegen.NewActorAddress[Auditor](ref_qd1.PID, ref_qd1.Name), "Seen")
 }

@@ -7,9 +7,10 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-// TallyRef addresses the Tally that runs as the process PID.
+// TallyRef addresses the Tally registered under Name or, without a Name, the process PID.
 type TallyRef struct {
-	PID livegen.PID
+	PID  livegen.PID
+	Name string
 }
 
 // Ref returns the address of the actor's own process, zero before it runs.
@@ -22,39 +23,39 @@ func (TallyRef) RefersTo(*Tally) {}
 
 // Add runs the handler Add and returns its reply.
 func (ref_qd1 TallyRef) Add(lv_qd2 bennu.Ctx, n_qd3 int) (int, error) {
-	return livegen.Call[int](lv_qd2, ref_qd1.PID, "Add", n_qd3)
+	return livegen.Call[int](lv_qd2, livegen.NewActorAddress[Tally](ref_qd1.PID, ref_qd1.Name), "Add", n_qd3)
 }
 
 // Total runs the handler Total and returns its reply.
 func (ref_qd1 TallyRef) Total(lv_qd2 bennu.Ctx) (int, error) {
-	return livegen.Call[int](lv_qd2, ref_qd1.PID, "Total")
+	return livegen.Call[int](lv_qd2, livegen.NewActorAddress[Tally](ref_qd1.PID, ref_qd1.Name), "Total")
 }
 
 // Reset runs the handler Reset and returns after it.
 func (ref_qd1 TallyRef) Reset(lv_qd2 bennu.Ctx) error {
-	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Reset")
+	_, err_qd3 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[Tally](ref_qd1.PID, ref_qd1.Name), "Reset")
 	return err_qd3
 }
 
 // CastReset queues the handler Reset and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 TallyRef) CastReset(lv_qd2 bennu.Ctx) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Reset")
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[Tally](ref_qd1.PID, ref_qd1.Name), "Reset")
 }
 
 // Pause runs the handler Pause and returns after it.
 func (ref_qd1 TallyRef) Pause(lv_qd2 bennu.Ctx) error {
-	_, err_qd3 := livegen.Call[any](lv_qd2, ref_qd1.PID, "Pause")
+	_, err_qd3 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[Tally](ref_qd1.PID, ref_qd1.Name), "Pause")
 	return err_qd3
 }
 
 // CastPause queues the handler Pause and returns before it runs.
 // An error on another node is logged there and not returned.
 func (ref_qd1 TallyRef) CastPause(lv_qd2 bennu.Ctx) error {
-	return livegen.Cast(lv_qd2, ref_qd1.PID, "Pause")
+	return livegen.Cast(lv_qd2, livegen.NewActorAddress[Tally](ref_qd1.PID, ref_qd1.Name), "Pause")
 }
 
 // Announce runs the handler Announce and returns its reply.
 func (ref_qd1 TallyRef) Announce(lv_qd2 bennu.Ctx) (int, error) {
-	return livegen.Call[int](lv_qd2, ref_qd1.PID, "Announce")
+	return livegen.Call[int](lv_qd2, livegen.NewActorAddress[Tally](ref_qd1.PID, ref_qd1.Name), "Announce")
 }

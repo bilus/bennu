@@ -53,7 +53,7 @@ func TestAuditor_Init_isNoHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = livegen.Call[any](f.lv, auditor.PID, "Init")
+	_, err = livegen.Call[any](f.lv, livegen.NewActorAddress[actortest.Auditor](auditor.PID, ""), "Init")
 	if !errors.Is(err, bennu.ErrBadCall) || !strings.Contains(err.Error(), "has no handler Init") {
 		t.Fatalf("a call of Init = %v; want the error of a missing handler", err)
 	}

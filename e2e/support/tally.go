@@ -17,7 +17,7 @@ type Echo struct {
 // Ping tells the view that the ping arrived.
 // NOTE: the view waits for Ping in its own handler, so a call of Pinged would wait for the view in turn.
 func (e *Echo) Ping(lv bennu.Ctx, view bennu.PID) error {
-	return tallyPageRef{PID: view}.CastPinged(lv)
+	return tallyPageRef{PID: view, Name: ""}.CastPinged(lv)
 }
 
 // tallies holds the one tally of each key, which the first page of the key spawns.
@@ -58,7 +58,7 @@ type tallyPage struct {
 
 // mount creates the page of the tally that the path names.
 func (ts *tallies) mount(p bennu.Params) (*tallyPage, error) {
-	return &tallyPage{Total: 0, Reached: "no", key: p.PathValue("key"), tallies: ts, tally: actortest.TallyRef{PID: bennu.PID{}}}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
+	return &tallyPage{Total: 0, Reached: "no", key: p.PathValue("key"), tallies: ts, tally: actortest.TallyRef{PID: bennu.PID{}, Name: ""}}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
 // Init subscribes to the tally's events and then reads its total.

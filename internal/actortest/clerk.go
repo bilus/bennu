@@ -28,5 +28,5 @@ func (c *Clerk) Init(lv bennu.Ctx) error {
 
 // Opened adds one to the opened tally and passes on the call's result.
 func (c *Clerk) Opened(lv bennu.Ctx, tally bennu.PID) {
-	c.added(TallyRef{PID: tally}.Add(lv, 1))
+	c.added(TallyRef{PID: tally, Name: ""}.Add(lv, 1))
 }

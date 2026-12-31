@@ -98,7 +98,7 @@ func TestTallyRef_CastReset_returnsBeforeHandler(t *testing.T) {
 
 func TestTallyRef_Total_errNoProcess(t *testing.T) {
 	f := startApp(t)
-	ref := actortest.TallyRef{PID: bennu.PID{Node: "elsewhere", ID: 99}}
+	ref := actortest.TallyRef{PID: bennu.PID{Node: "elsewhere", ID: 99}, Name: ""}
 	if _, err := ref.Total(f.lv); !errors.Is(err, bennu.ErrNoProcess) {
 		t.Fatalf("Total = %v; want ErrNoProcess", err)
 	}
@@ -155,6 +155,39 @@ func TestSpawnNamed_returnsHolderOfName(t *testing.T) {
 	}
 	if holder, held, err := bennu.Whereis[actortest.AuditorRef](f.lv, "a"); !holder.PID.IsZero() || held || err != nil {
 		t.Fatalf("Whereis of an auditor = %v, %v, %v; want no holder, since a tally holds the name", holder, held, err)
+	}
+}
+
+func TestSpawnNamed_refReachesNextHolder(t *testing.T) {
+	f := startApp(t)
+	hire := func() (*actortest.Tally, error) { return actortest.NewTally("a", f.gate), nil }
+	ref, _, err := bennu.SpawnNamed(f.lv, hire, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bennu.Kill(f.lv, ref.PID); err != nil {
+		t.Fatal(err)
+	}
+	test.AssertEventually(t, func() bool {
+		_, held, err := bennu.Whereis[actortest.TallyRef](f.lv, "a")
+		return err == nil && !held
+	}, "the free name of the killed tally")
+	if _, err := ref.Total(f.lv); !errors.Is(err, bennu.ErrNoProcess) {
+		t.Fatalf("Total without a holder of the name = %v; want ErrNoProcess", err)
+	}
+	next, started, err := bennu.SpawnNamed(f.lv, hire, "a")
+	if err != nil || !started || next.PID == ref.PID {
+		t.Fatalf("SpawnNamed after the kill = %v, %v, %v; want another process than %v", next, started, err, ref.PID)
+	}
+	if _, err := ref.Add(f.lv, 2); err != nil {
+		t.Fatalf("Add through the Ref of the killed tally = %v; want the next holder of the name", err)
+	}
+	byHand := actortest.TallyRef{PID: bennu.PID{}, Name: "a"}
+	if total, err := byHand.Total(f.lv); total != 2 || err != nil {
+		t.Fatalf("Total through a Ref with the name alone = %d, %v; want 2", total, err)
+	}
+	if _, err := (actortest.TallyRef{PID: ref.PID, Name: ""}).Total(f.lv); !errors.Is(err, bennu.ErrNoProcess) {
+		t.Fatalf("Total through the killed tally's PID alone = %v; want ErrNoProcess", err)
 	}
 }
 

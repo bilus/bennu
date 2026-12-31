@@ -24,17 +24,20 @@ type visits struct {
 }
 
 // visitsRef and Ref stand in for the generated proxy file.
-type visitsRef struct{ PID bennu.PID }
+type visitsRef struct {
+	PID  bennu.PID
+	Name string
+}
 
-func (v *visits) Ref() visitsRef { return visitsRef{PID: v.PID()} }
+func (v *visits) Ref() visitsRef { return visitsRef{PID: v.PID(), Name: ""} }
 
-func spawnVisits(t *testing.T, lv bennu.Ctx, page string) bennu.PID {
+func spawnVisits(t *testing.T, lv bennu.Ctx, page string) livegen.ActorAddress {
 	t.Helper()
 	ref, err := bennu.Spawn(lv, func() (*visits, error) { return &visits{Actor: bennu.Actor{}, page: page, n: 0}, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ref.PID
+	return livegen.NewActorAddress[visits](ref.PID, ref.Name)
 }
 
 func (v *visits) Next(bennu.Ctx) (string, error) {
@@ -67,7 +70,7 @@ func TestSpawn_actorCallableOutsidePage(t *testing.T) {
 // visitPage shows the visits that its Init and its render count on one actor.
 type visitPage struct {
 	label string
-	home  bennu.PID
+	home  livegen.ActorAddress
 }
 
 func (p *visitPage) Init(lv bennu.Ctx) error {

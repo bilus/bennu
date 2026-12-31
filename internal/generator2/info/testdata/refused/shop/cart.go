@@ -20,3 +20,4 @@ func (c *Cart) Pair(bennu.Ctx) (int, int, error)      { return 0, 0, nil }
 func (c *Cart) PID(bennu.Ctx) (string, error)         { return "", nil } // refused: conflicts with the field of CartRef
 func (c *Cart) CastClear(bennu.Ctx) error             { return nil }
 func (c *Cart) RefersTo(bennu.Ctx) error              { return nil }
+func (c *Cart) Name(bennu.Ctx) (string, error)        { return "", nil } // refused: conflicts with the field of CartRef
