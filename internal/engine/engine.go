@@ -30,22 +30,26 @@ type Engine struct {
 	devtools  string        // devtools' view name, or "" without development mode
 	stopped   chan struct{} // closed by killViews
 	killViews func()        // makes every Serve return; later calls do nothing
+
+	handlerTimeout time.Duration // limits each handler of a view; zero sets no limit
 }
 
 // New creates an empty view registry whose tokens secret signs and maxAge expires.
 // Its topics also reach the other processes on the bus.
-func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry) (*Engine, error) {
+// A view ends once one of its handlers has run for handlerTimeout; zero sets no limit.
+func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, handlerTimeout time.Duration) (*Engine, error) {
 	actors, err := native.NewActorSystemWith(on, names)
 	if err != nil {
 		return nil, fmt.Errorf("engine: %w", err)
 	}
 	stopped := make(chan struct{})
 	return &Engine{
-		signer:    token.Signer{Secret: secret, MaxAge: maxAge},
-		actors:    actors,
-		views:     map[string]interpreter.View{},
-		stopped:   stopped,
-		killViews: sync.OnceFunc(func() { close(stopped) }),
+		signer:         token.Signer{Secret: secret, MaxAge: maxAge},
+		actors:         actors,
+		views:          map[string]interpreter.View{},
+		stopped:        stopped,
+		killViews:      sync.OnceFunc(func() { close(stopped) }),
+		handlerTimeout: handlerTimeout,
 	}, nil
 }
 
@@ -93,7 +97,7 @@ func (e *Engine) BootView(name string) (*interpreter.Interpreter, error) {
 	if !ok {
 		return nil, fmt.Errorf("unknown view %q", name)
 	}
-	return interpreter.New(v, interpreter.WithCtxHook(e.withActors)), nil
+	return interpreter.New(v, interpreter.WithCtxHook(e.withActors), interpreter.WithHandlerTimeout(e.handlerTimeout)), nil
 }
 
 // viewID derives a stable DOM ID from name. The container and the

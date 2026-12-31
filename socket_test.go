@@ -42,11 +42,7 @@ func TestApp_Socket_endsSilentConnection(t *testing.T) {
 func TestApp_Socket_keepsConnectionWithHeartbeats(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		desk := openPipedDesk(t)
-		for range 10 {
-			time.Sleep(30 * time.Second)
-			send(t, desk.conn, heartbeat)
-			desk.read(t, `"phoenix"`)
-		}
+		desk.passMinutes(t, 5)
 		if err := desk.rename("fresh"); err != nil {
 			t.Fatalf("a cast to the page after 5 minutes of heartbeats = %v", err)
 		}
@@ -76,6 +72,17 @@ func TestApp_Socket_endsConnectionThatTakesNoUpdate(t *testing.T) {
 type pipedDesk struct {
 	conn   *websocket.Conn
 	rename func(label string) error
+	wait   func() error // starts a handler that waits for the page's end
+}
+
+// passMinutes passes n minutes with the heartbeats of a browser.
+func (d pipedDesk) passMinutes(t *testing.T, n int) {
+	t.Helper()
+	for range 2 * n {
+		time.Sleep(30 * time.Second)
+		send(t, d.conn, heartbeat)
+		d.read(t, `"phoenix"`)
+	}
 }
 
 // read fails the test unless the page's next frame holds want.
@@ -87,10 +94,10 @@ func (d pipedDesk) read(t *testing.T, want string) {
 }
 
 // openPipedDesk joins a desk page; call it inside synctest.Test.
-func openPipedDesk(t *testing.T) pipedDesk {
+func openPipedDesk(t *testing.T, options ...bennu.AppOption) pipedDesk {
 	t.Helper()
 	const page = "http://desk.test/desk"
-	app := newApp(t)
+	app := newApp(t, options...)
 	joined := make(chan bennu.PID, 1)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/desk", renderDeskPage, func(bennu.Params) (*deskPage, error) {
@@ -121,11 +128,12 @@ func openPipedDesk(t *testing.T) pipedDesk {
 		}
 	})
 
-	desk := pipedDesk{conn: conn, rename: nil}
+	desk := pipedDesk{conn: conn, rename: nil, wait: nil}
 	send(t, conn, fmt.Sprintf(`["1","1","lv:%s","phx_join",{"session":%q,"url":%q}]`, id, session, page))
 	desk.read(t, "label old")
 	address := livegen.NewActorAddress[deskPage](<-joined, "")
 	desk.rename = func(label string) error { return livegen.Cast(app.Ctx(t.Context()), address, "Renamed", label) }
+	desk.wait = func() error { return livegen.Cast(app.Ctx(t.Context()), address, "Wait") }
 	return desk
 }
 

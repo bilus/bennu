@@ -32,6 +32,9 @@ func (p *deskPage) Init(lv bennu.Ctx) error {
 
 func (p *deskPage) Renamed(_ bennu.Ctx, label string) { p.label = label }
 
+// Wait returns once the page's context ends.
+func (p *deskPage) Wait(lv bennu.Ctx) { <-lv.Done() }
+
 var errNoLabel = errors.New("no label")
 
 // Rename sets the label and returns the one before; it refuses an empty label and returns the kept one.

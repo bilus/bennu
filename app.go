@@ -32,6 +32,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/bilus/bennu/internal/engine"
 	"github.com/bilus/bennu/internal/tree"
@@ -50,7 +51,7 @@ type App struct {
 //
 // It returns the error of a bus that refuses to serve the application.
 func NewApp(opts ...AppOption) (App, error) {
-	o := appOptions{assetsPath: "/assets", socketPath: "/live", bus: bus.Local(), registry: bus.LocalRegistry()}
+	o := appOptions{assetsPath: "/assets", socketPath: "/live", bus: bus.Local(), registry: bus.LocalRegistry(), pageHandlerTimeout: time.Minute}
 	for _, opt := range opts {
 		opt(&o)
 	}
@@ -60,7 +61,7 @@ func NewApp(opts ...AppOption) (App, error) {
 		// crypto/rand.Read is documented never to fail.
 		_, _ = rand.Read(o.secret)
 	}
-	e, err := engine.New(o.secret, sessionMaxAge, o.bus, o.registry)
+	e, err := engine.New(o.secret, sessionMaxAge, o.bus, o.registry, o.pageHandlerTimeout)
 	if err != nil {
 		return App{}, fmt.Errorf("bennu: %w", err)
 	}
@@ -84,6 +85,8 @@ type appOptions struct {
 	registry   Registry // bus.LocalRegistry() without WithRegistry
 	assetsPath string
 	socketPath string
+
+	pageHandlerTimeout time.Duration
 }
 
 // minSecretLen is the output size of HMAC-SHA256, which signs the tokens.
@@ -112,6 +115,14 @@ func WithSessionSecret(secret []byte) AppOption {
 	}
 	secret = bytes.Clone(secret)
 	return func(o *appOptions) { o.secret = secret }
+}
+
+// WithPageHandlerTimeout limits the run of a page's handler: 60 seconds by default, 0 for none.
+//
+// After d, Bennu cancels the page's lv. Once the handler returns, the page
+// ends and the browser joins again with a new state. Actors have no such limit.
+func WithPageHandlerTimeout(d time.Duration) AppOption {
+	return func(o *appOptions) { o.pageHandlerTimeout = d }
 }
 
 // WithAssetsPath sets the path of the client bundles. It panics for a malformed path.

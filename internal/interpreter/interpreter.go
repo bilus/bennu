@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/url"
 	"reflect"
+	"time"
 
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
@@ -40,6 +41,10 @@ type Interpreter struct {
 	// sets the cause: errClosed for Close, the reported error for crash.
 	ctx    context.Context
 	cancel context.CancelCauseFunc
+	// handlerTimeout limits one message's handler with its render; zero sets no limit.
+	handlerTimeout time.Duration
+	// name is the view's name from the join, for the log.
+	name string
 	// ctxHooks complete, in order, the context that a join builds.
 	ctxHooks []func(livectx.Ctx) livectx.Ctx
 	// lv is built at the join over ctx and reused by every event.
@@ -55,6 +60,12 @@ type Option func(*Interpreter)
 // Several hooks run in the order of their options.
 func WithCtxHook(hook func(livectx.Ctx) livectx.Ctx) Option {
 	return func(s *Interpreter) { s.ctxHooks = append(s.ctxHooks, hook) }
+}
+
+// WithHandlerTimeout ends the process once a handler has run for d; zero sets no limit.
+// It cancels the handler's context, and the process ends after the handler returns.
+func WithHandlerTimeout(d time.Duration) Option {
+	return func(s *Interpreter) { s.handlerTimeout = d }
 }
 
 // New creates an [Interpreter] for v.
@@ -111,8 +122,9 @@ func (s *Interpreter) Handle(m event.Event) (effects []effect.Effect, ended bool
 
 // join mounts the connected view and returns its rendered tree.
 func (s *Interpreter) join(j event.Join) []effect.Effect {
+	s.name = j.View
 	var effects []effect.Effect
-	err := guard(func() error {
+	err := s.limited(j, func() error {
 		u, err := url.Parse(j.URL)
 		if err != nil {
 			return fmt.Errorf("token url %q: %w", j.URL, err)
@@ -176,6 +188,44 @@ func (s *Interpreter) crash(during string, m event.Event, err error) []effect.Ef
 	return []effect.Effect{effect.NewCrash(newCrashReport(during, m, err, s.state))}
 }
 
+// limited calls f, the handling of m, under guard and the handler timeout.
+// After the timeout it cancels the process's context and returns an error, whatever f returns.
+func (s *Interpreter) limited(m event.Event, f func() error) error {
+	if s.handlerTimeout <= 0 {
+		return guard(f)
+	}
+	late := fmt.Errorf("%s of view %q ran longer than %v", handlerOf(m), s.name, s.handlerTimeout)
+	timer := time.AfterFunc(s.handlerTimeout, func() {
+		log.Printf("interpreter: %v, so its context is canceled", late)
+		s.cancel(late)
+	})
+	err := guard(f)
+	if timer.Stop() {
+		return err
+	}
+	if err == nil {
+		return late
+	}
+	return fmt.Errorf("%w: %w", late, err)
+}
+
+// handlerOf names what runs for m, for the log.
+func handlerOf(m event.Event) string {
+	switch m := m.(type) {
+	case event.Join:
+		return "the join"
+	case event.ClientEvent:
+		return m.Method.String()
+	case event.ServerEvent:
+		if sent, ok := m.Payload.(actorsys.Message); ok {
+			return sent.Name
+		}
+		return fmt.Sprintf("the handler of %T", m.Payload)
+	default:
+		return fmt.Sprintf("the handler of %T", m)
+	}
+}
+
 // guard calls f and turns a recovered panic into an error with a stack.
 func guard(f func() error) (err error) {
 	defer func() {
@@ -204,7 +254,7 @@ func (s *Interpreter) dead() bool { return s.ctx.Err() != nil }
 // ends the process with a crash report for the given phase.
 func (s *Interpreter) handle(during string, m event.Event, handler func(state any) (any, error)) []effect.Effect {
 	var effects []effect.Effect
-	err := guard(func() error {
+	err := s.limited(m, func() error {
 		state, err := handler(s.state)
 		if err != nil {
 			return err
