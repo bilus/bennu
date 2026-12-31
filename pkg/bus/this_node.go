@@ -3,8 +3,11 @@ package bus
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"time"
+
+	"github.com/bilus/bennu/internal/mailbox"
 )
 
 // storeTimeout bounds the wait of one operation for the store.
@@ -18,9 +21,10 @@ type thisNode struct {
 	nodes       *memberNodeCache
 	stopWatch   func()
 	stopRenewal func()
+	stopSweeps  func()
 }
 
-// startThisNode adds the node to the store and starts its renewal and the watch.
+// startThisNode adds the node to the store and starts its renewal, the watch and the sweeps.
 func startThisNode(store RegistryStore, node string, refresh time.Duration) (*thisNode, error) {
 	ctx, cancel := newStoreContext(context.Background())
 	defer cancel()
@@ -34,24 +38,33 @@ func startThisNode(store RegistryStore, node string, refresh time.Duration) (*th
 		return nil, err //nolint:wrapcheck // Join names the operation
 	}
 	names := &procNameCache{entries: map[string]cachedProcName{}}
-	nodes := &memberNodeCache{self: node, nodes: map[string]struct{}{}}
+	nodes := &memberNodeCache{self: node, nodes: map[string]struct{}{}, removed: mailbox.New[string]()}
 	stopWatch, err := store.Watch(cacheWatcher{procNameCache: names, memberNodeCache: nodes})
 	if err != nil {
 		return nil, errors.Join(err, store.RemoveNode(ctx, node))
 	}
-	return &thisNode{
+	for other := range names.nodes() {
+		if !nodes.has(other) {
+			nodes.removed.Put(other) // it died before this node joined
+		}
+	}
+	n := &thisNode{
 		node:        node,
 		store:       store,
 		names:       names,
 		nodes:       nodes,
 		stopWatch:   stopWatch,
 		stopRenewal: startRenewal(store, node, refresh),
-	}, nil
+		stopSweeps:  nil,
+	}
+	n.stopSweeps = n.startSweeps()
+	return n, nil
 }
 
 // leave frees the names of the node's processes and removes the node from the store.
 func (n *thisNode) leave() {
 	n.stopRenewal()
+	n.stopSweeps()
 	ctx, cancel := newStoreContext(context.Background())
 	defer cancel()
 	var errs []error
@@ -137,6 +150,48 @@ func (n *thisNode) addProcess(ctx context.Context, name string, process PID) (Re
 		}
 		// Another node has taken or removed the name in the meantime.
 	}
+}
+
+// startSweeps removes the names of each node that the watch reports as removed; stop interrupts it.
+func (n *thisNode) startSweeps() (stop func()) {
+	ctx, cancel := context.WithCancel(context.Background())
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		for {
+			node, open := n.nodes.removed.Take(ctx.Done())
+			if !open {
+				return
+			}
+			if err := n.sweep(ctx, node); err != nil && ctx.Err() == nil {
+				log.Printf("bus: the names of the dead node %s stay in the registry until a process takes them: %v", node, err)
+			}
+		}
+	}()
+	return func() {
+		cancel()
+		<-ended
+	}
+}
+
+// sweep removes the names of a dead node from the store. Every node of the cluster does so at once,
+// and a removal of an absent registration changes nothing.
+func (n *thisNode) sweep(ctx context.Context, node string) error {
+	if running, err := n.isRunning(ctx, node); err != nil || running {
+		return err
+	}
+	for _, r := range n.names.registrations(node) {
+		if err := n.removeProcess(ctx, r); err != nil {
+			return fmt.Errorf("remove %q: %w", r.Name, err)
+		}
+	}
+	return nil
+}
+
+func (n *thisNode) removeProcess(ctx context.Context, r Registration) error {
+	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
+	defer cancel()
+	return n.store.RemoveProcess(ctx, r) //nolint:wrapcheck // sweep names the operation
 }
 
 // startRenewal renews the node at each interval; stop waits for a renewal that runs.

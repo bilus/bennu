@@ -1,6 +1,10 @@
 package bus
 
-import "sync"
+import (
+	"sync"
+
+	"github.com/bilus/bennu/internal/mailbox"
+)
 
 // cacheWatcher keeps both copies of the store up to date.
 type cacheWatcher struct {
@@ -13,6 +17,8 @@ type memberNodeCache struct {
 	self  string
 	mu    sync.Mutex //exhaustruct:optional
 	nodes map[string]struct{}
+	// removed queues the nodes whose names can be left in the store.
+	removed *mailbox.Mailbox[string]
 }
 
 // NodeAdded implements RegistryWatcher.
@@ -27,6 +33,7 @@ func (c *memberNodeCache) NodeRemoved(node string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.nodes, node)
+	c.removed.Put(node)
 }
 
 // has reports whether the node runs, as far as the watch has told; the cache's own node always does.

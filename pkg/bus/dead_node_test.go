@@ -246,3 +246,83 @@ func TestNetworkRegistry_Whereis_ownNodeExpired(t *testing.T) {
 		}
 	})
 }
+
+func TestNetworkRegistry_Join_removesNamesOfDeadNodes(t *testing.T) {
+	for name, joinsBefore := range map[string]bool{"a node that watched the crash": true, "a node that joins later": false} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := registrytest.NewStore()
+				addDeadNode(t, s, "door", "gate")
+				if !joinsBefore {
+					time.Sleep(s.NodeTTL() + time.Millisecond)
+				}
+				_, leave := join(t, s, "here")
+				if joinsBefore {
+					time.Sleep(s.NodeTTL() + time.Millisecond)
+				}
+				synctest.Wait()
+				leave()
+				if !s.IsEmpty() {
+					t.Fatal("the names of the dead node stayed in the store")
+				}
+			})
+		})
+	}
+}
+
+func TestNetworkRegistry_Join_keepsNamesOfReturnedNode(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := registrytest.NewStore()
+		here, _ := join(t, s, "here")
+		there, _ := join(t, s, "there")
+		pid := bus.PID{Node: "here", ID: 1}
+		register(t, here, "door", pid)
+		synctest.Wait()
+		resume := s.PauseWatchers()
+		if err := s.RemoveNode(t.Context(), "here"); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.RenewNode(t.Context(), "here"); err != nil {
+			t.Fatal(err)
+		}
+		resume()
+		synctest.Wait()
+		for _, r := range []bus.Registry{here, there} {
+			if got := holder(t, r, "door"); got != pid {
+				t.Fatalf("Whereis after the node came back = %v; want %v", got, pid)
+			}
+		}
+	})
+}
+
+// badHangingRemoveStore is a store whose RemoveProcess waits for the end of its context, for the names of the node dead.
+type badHangingRemoveStore struct {
+	*registrytest.Store
+
+	ended *atomic.Bool // the removal has returned
+}
+
+func (s badHangingRemoveStore) RemoveProcess(ctx context.Context, r bus.Registration) error {
+	if r.Process.Node != "dead" {
+		return s.Store.RemoveProcess(ctx, r) //nolint:wrapcheck // the store under test
+	}
+	<-ctx.Done()
+	time.Sleep(time.Millisecond)
+	s.ended.Store(true)
+	return ctx.Err() //nolint:wrapcheck // the store under test
+}
+
+func TestNetworkRegistry_Join_leaveInterruptsRemoval(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := badHangingRemoveStore{Store: registrytest.NewStore(), ended: new(atomic.Bool)}
+		addDeadNode(t, s.Store, "door")
+		time.Sleep(s.NodeTTL() + time.Millisecond)
+		_, leave := join(t, s, "here")
+		synctest.Wait()
+		start := time.Now()
+		leave()
+		if took := time.Since(start); !s.ended.Load() || took > time.Second {
+			t.Fatalf("leave took %v, and the removal had ended: %v; want an interrupted removal before leave returns", took, s.ended.Load())
+		}
+	})
+}

@@ -75,6 +75,17 @@ func (c *procNameCache) release(name string, pid PID) (r Registration, registere
 	return e.registration, true
 }
 
+// nodes returns the node of each registered process, once.
+func (c *procNameCache) nodes() map[string]struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	nodes := map[string]struct{}{}
+	for _, e := range c.entries {
+		nodes[e.registration.Process.Node] = struct{}{}
+	}
+	return nodes
+}
+
 // registrations returns those of the node's processes, also one whose removal failed.
 func (c *procNameCache) registrations(node string) []Registration {
 	c.mu.Lock()
