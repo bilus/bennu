@@ -11,12 +11,12 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/bilus/bennu/internal/registrytest"
 	"github.com/bilus/bennu/pkg/bus"
+	testregistry "github.com/bilus/bennu/test/registry"
 )
 
 // addDeadNode writes what a crashed node leaves in the store: its record and a process under each name.
-func addDeadNode(t *testing.T, s *registrytest.Store, names ...string) {
+func addDeadNode(t *testing.T, s *testregistry.Store, names ...string) {
 	t.Helper()
 	if err := s.RenewNode(t.Context(), "dead"); err != nil {
 		t.Fatal(err)
@@ -30,7 +30,7 @@ func addDeadNode(t *testing.T, s *registrytest.Store, names ...string) {
 
 func TestNetworkRegistry_Register_nameOfDeadNode(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := registrytest.NewStore()
+		s := testregistry.NewStore()
 		here, _ := join(t, s, "here")
 		there, _ := join(t, s, "there")
 		addDeadNode(t, s, "door")
@@ -54,7 +54,7 @@ func TestNetworkRegistry_Register_nameOfDeadNode(t *testing.T) {
 }
 
 // badStaleNameStore is a store whose RemoveProcess fails for the names of the node dead.
-type badStaleNameStore struct{ *registrytest.Store }
+type badStaleNameStore struct{ *testregistry.Store }
 
 var errRemove = errors.New("the store cannot remove the name")
 
@@ -72,12 +72,12 @@ func TestNetworkRegistry_Register_nameOfDeadNodeConcurrently(t *testing.T) {
 	for i := range names {
 		names[i] = fmt.Sprint("counter/", i)
 	}
-	for name, open := range map[string]func(s *registrytest.Store) bus.RegistryStore{
-		"names leave the store": func(s *registrytest.Store) bus.RegistryStore { return s },
-		"names stay":            func(s *registrytest.Store) bus.RegistryStore { return badStaleNameStore{Store: s} },
+	for name, open := range map[string]func(s *testregistry.Store) bus.RegistryStore{
+		"names leave the store": func(s *testregistry.Store) bus.RegistryStore { return s },
+		"names stay":            func(s *testregistry.Store) bus.RegistryStore { return badStaleNameStore{Store: s} },
 	} {
 		t.Run(name, func(t *testing.T) {
-			s := registrytest.NewStore()
+			s := testregistry.NewStore()
 			registries := map[string]bus.Registry{}
 			for _, node := range []string{"n1", "n2", "n3"} {
 				registries[node], _ = join(t, open(s), node)
@@ -143,23 +143,23 @@ func (s badReplaceHookStore) ReplaceProcess(ctx context.Context, old bus.Registr
 func TestNetworkRegistry_Register_nameOfDeadNodeChangesMeanwhile(t *testing.T) {
 	mine, other := bus.PID{Node: "here", ID: 1}, bus.PID{Node: "there", ID: 1}
 	for name, tc := range map[string]struct {
-		change func(s *registrytest.Store, old bus.Registration) error
+		change func(s *testregistry.Store, old bus.Registration) error
 		want   bus.PID
 	}{
 		"another node takes the name": {
-			change: func(s *registrytest.Store, old bus.Registration) error {
+			change: func(s *testregistry.Store, old bus.Registration) error {
 				_, _, err := s.ReplaceProcess(t.Context(), old, other)
 				return err //nolint:wrapcheck // the test reports it
 			},
 			want: other,
 		},
 		"another node removes the name": {
-			change: func(s *registrytest.Store, old bus.Registration) error { return s.RemoveProcess(t.Context(), old) },
+			change: func(s *testregistry.Store, old bus.Registration) error { return s.RemoveProcess(t.Context(), old) },
 			want:   mine,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s := registrytest.NewStore()
+			s := testregistry.NewStore()
 			addDeadNode(t, s, "door")
 			if err := s.RemoveNode(t.Context(), "dead"); err != nil {
 				t.Fatal(err)
@@ -186,7 +186,7 @@ func TestNetworkRegistry_Register_nameOfDeadNodeChangesMeanwhile(t *testing.T) {
 
 // badUnannouncedNodesStore is a store whose watch does not tell of new nodes, as when the news of a name arrives first.
 type badUnannouncedNodesStore struct {
-	*registrytest.Store
+	*testregistry.Store
 
 	broken *atomic.Bool // HasNode returns an error
 }
@@ -210,7 +210,7 @@ func (s badUnannouncedNodesStore) Watch(w bus.RegistryWatcher) (func(), error) {
 
 func TestNetworkRegistry_Whereis_nameArrivesBeforeNode(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := registrytest.NewStore()
+		s := testregistry.NewStore()
 		here, _ := join(t, s, "here")
 		pid := bus.PID{Node: "here", ID: 1}
 		register(t, here, "door", pid)
@@ -233,7 +233,7 @@ func TestNetworkRegistry_Whereis_nameArrivesBeforeNode(t *testing.T) {
 // A node that renewed its record too late still finds its own processes.
 func TestNetworkRegistry_Whereis_ownNodeExpired(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := registrytest.NewStore()
+		s := testregistry.NewStore()
 		r, _ := join(t, s, "here")
 		pid := bus.PID{Node: "here", ID: 1}
 		register(t, r, "door", pid)
@@ -251,7 +251,7 @@ func TestNetworkRegistry_Join_removesNamesOfDeadNodes(t *testing.T) {
 	for name, joinsBefore := range map[string]bool{"a node that watched the crash": true, "a node that joins later": false} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				s := registrytest.NewStore()
+				s := testregistry.NewStore()
 				addDeadNode(t, s, "door", "gate")
 				if !joinsBefore {
 					time.Sleep(s.NodeTTL() + time.Millisecond)
@@ -272,7 +272,7 @@ func TestNetworkRegistry_Join_removesNamesOfDeadNodes(t *testing.T) {
 
 func TestNetworkRegistry_Join_keepsNamesOfReturnedNode(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := registrytest.NewStore()
+		s := testregistry.NewStore()
 		here, _ := join(t, s, "here")
 		there, _ := join(t, s, "there")
 		pid := bus.PID{Node: "here", ID: 1}
@@ -297,7 +297,7 @@ func TestNetworkRegistry_Join_keepsNamesOfReturnedNode(t *testing.T) {
 
 // badHangingRemoveStore is a store whose RemoveProcess waits for the end of its context, for the names of the node dead.
 type badHangingRemoveStore struct {
-	*registrytest.Store
+	*testregistry.Store
 
 	ended *atomic.Bool // the removal has returned
 }
@@ -314,7 +314,7 @@ func (s badHangingRemoveStore) RemoveProcess(ctx context.Context, r bus.Registra
 
 func TestNetworkRegistry_Join_leaveInterruptsRemoval(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := badHangingRemoveStore{Store: registrytest.NewStore(), ended: new(atomic.Bool)}
+		s := badHangingRemoveStore{Store: testregistry.NewStore(), ended: new(atomic.Bool)}
 		addDeadNode(t, s.Store, "door")
 		time.Sleep(s.NodeTTL() + time.Millisecond)
 		_, leave := join(t, s, "here")

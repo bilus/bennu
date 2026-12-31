@@ -7,15 +7,15 @@ import (
 
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/native"
-	"github.com/bilus/bennu/internal/registrytest"
 	"github.com/bilus/bennu/pkg/bus"
 	"github.com/bilus/bennu/test"
+	testregistry "github.com/bilus/bennu/test/registry"
 )
 
 // Three nodes spawn and kill the actors of a few names; at each moment a name has one actor at most.
 func TestActorSystem_SpawnNamed_nameMustBeUnique(t *testing.T) {
 	const nodes, callers, rounds = 3, 4, 50
-	store, transport := registrytest.NewStore(), test.NewTransport()
+	store, transport := testregistry.NewStore(), test.NewTransport()
 	var running [2]atomic.Int64 // the started actors per name whose Kill has not begun
 	actors := []string{"meter/1", "meter/2"}
 	systems := make([]*native.ActorSystem, 0, nodes)

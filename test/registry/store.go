@@ -1,5 +1,5 @@
-// Package registrytest lets tests share registered names between nodes without a server.
-package registrytest
+// Package registry lets tests share registered names between nodes without a server.
+package registry
 
 import (
 	"cmp"

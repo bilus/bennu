@@ -1,4 +1,4 @@
-package registrytest_test
+package registry_test
 
 import (
 	"fmt"
@@ -8,9 +8,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/bilus/bennu/internal/registrytest"
 	"github.com/bilus/bennu/pkg/bus"
 	"github.com/bilus/bennu/test"
+	testregistry "github.com/bilus/bennu/test/registry"
 )
 
 // changeLog collects the changes that a watcher gets, one line each.
@@ -43,7 +43,7 @@ func (l *changeLog) equals(want ...string) bool {
 var first, second = bus.PID{Node: "here", ID: 1}, bus.PID{Node: "there", ID: 2}
 
 // addProcess registers the process under a free name.
-func addProcess(t *testing.T, s *registrytest.Store, name string, process bus.PID) bus.Registration {
+func addProcess(t *testing.T, s *testregistry.Store, name string, process bus.PID) bus.Registration {
 	t.Helper()
 	r, added, err := s.AddProcess(t.Context(), name, process)
 	if err != nil || !added || r.Name != name || r.Process != process {
@@ -53,7 +53,7 @@ func addProcess(t *testing.T, s *registrytest.Store, name string, process bus.PI
 }
 
 func TestStore_changesPresentRegistrationAlone(t *testing.T) {
-	s := registrytest.NewStore()
+	s := testregistry.NewStore()
 	old := addProcess(t, s, "door", first)
 	if r, added, err := s.AddProcess(t.Context(), "door", second); r != old || added || err != nil {
 		t.Fatalf("AddProcess of a taken name = %v, %v, %v; want %v and false", r, added, err, old)
@@ -82,7 +82,7 @@ func TestStore_changesPresentRegistrationAlone(t *testing.T) {
 
 func TestStore_RenewNode(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := registrytest.NewStore()
+		s := testregistry.NewStore()
 		assertNode := func(want bool) {
 			t.Helper()
 			if got, err := s.HasNode(t.Context(), "here"); got != want || err != nil {
@@ -112,7 +112,7 @@ func TestStore_RenewNode(t *testing.T) {
 }
 
 func TestStore_Watch(t *testing.T) {
-	s := registrytest.NewStore()
+	s := testregistry.NewStore()
 	if err := s.RenewNode(t.Context(), "here"); err != nil {
 		t.Fatal(err)
 	}

@@ -6,15 +6,15 @@ import (
 
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/internal/actortest"
-	"github.com/bilus/bennu/internal/registrytest"
 	"github.com/bilus/bennu/pkg/bus"
 	"github.com/bilus/bennu/test"
+	testregistry "github.com/bilus/bennu/test/registry"
 )
 
 // twoReplicas returns two apps that share their messages and their actors' names.
 func twoReplicas(t *testing.T) (here, there bennu.App) {
 	t.Helper()
-	transport, store := test.NewTransport(), registrytest.NewStore()
+	transport, store := test.NewTransport(), testregistry.NewStore()
 	here = newApp(t, bennu.WithBus(bus.Network(transport)), bennu.WithRegistry(bus.NetworkRegistry(store)))
 	there = newApp(t, bennu.WithBus(bus.Network(transport.Peer())), bennu.WithRegistry(bus.NetworkRegistry(store)))
 	return here, there
@@ -51,7 +51,7 @@ func TestSpawnNamed_nameMustBeUnique(t *testing.T) {
 }
 
 func TestSpawnNamed_crashedReplica(t *testing.T) {
-	transport, store := test.NewTransport(), registrytest.NewStore()
+	transport, store := test.NewTransport(), testregistry.NewStore()
 	here := newApp(t, bennu.WithBus(bus.Network(transport)), bennu.WithRegistry(bus.NetworkRegistry(store)))
 	there := newApp(t, bennu.WithBus(bus.Network(transport.Peer())), bennu.WithRegistry(bus.NetworkRegistry(store)))
 	tally, _, err := hireTally(t, there, "a")
