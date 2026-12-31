@@ -3,6 +3,7 @@ package bus_test
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -447,3 +448,72 @@ func TestNetworkRegistry_Join_onConflictCallsRegistry(t *testing.T) {
 
 // Nodes lose the store and come back while their processes take and free the same few names.
 // At the end, each process that was told it has a name, and was not told that it lost it, has the name.
+func TestNetworkRegistry_Join_nodesReturnConcurrently(t *testing.T) {
+	const processes = 60
+	names := []string{"door", "gate", "window"}
+	for round := range 20 {
+		synctest.Test(t, func(t *testing.T) {
+			s := testregistry.NewStore()
+			var mu sync.Mutex
+			claims := map[bus.NameConflict]bool{} // by name and loser; the winner stays empty
+			nodes := map[string]*testregistry.BadNetworkStore{}
+			registries := map[string]bus.Registry{}
+			logs := map[string]*conflictLog{}
+			var wg sync.WaitGroup
+			for _, node := range []string{"n1", "n2", "n3"} {
+				nodes[node] = testregistry.NewBadNetworkStore(s)
+				registries[node], logs[node] = joinLogged(t, nodes[node], node)
+			}
+			for node, r := range registries {
+				wg.Go(func() {
+					for id := range uint64(processes) {
+						time.Sleep(rand.N(4 * time.Second))                                     //nolint:gosec // a test needs no secret numbers
+						name, pid := names[rand.N(len(names))], bus.PID{Node: node, ID: id + 1} //nolint:gosec // as above
+						if got, err := r.Register(t.Context(), name, pid); err != nil || got != pid {
+							continue
+						}
+						if rand.N(3) == 0 { //nolint:gosec // as above
+							mu.Lock()
+							claims[bus.NameConflict{Name: name, Loser: pid, Winner: bus.PID{}}] = true
+							mu.Unlock()
+							continue
+						}
+						time.Sleep(rand.N(4 * time.Second)) //nolint:gosec // as above
+						_ = r.Unregister(name, pid)         // the node repeats a failed one
+					}
+				})
+				wg.Go(func() {
+					for range 4 {
+						time.Sleep(rand.N(20 * time.Second)) //nolint:gosec // as above
+						nodes[node].CutOff()
+						time.Sleep(rand.N(2 * s.NodeTTL())) //nolint:gosec // as above
+						nodes[node].Reconnect()
+					}
+				})
+			}
+			wg.Wait()
+			time.Sleep(s.NodeTTL())
+			synctest.Wait()
+			for _, log := range logs {
+				for _, conflict := range log.all() {
+					conflict.Winner = bus.PID{}
+					delete(claims, conflict)
+				}
+			}
+			want := map[string]bus.PID{}
+			for claim := range claims {
+				if other, taken := want[claim.Name]; taken {
+					t.Errorf("round %d: both %v and %v have the name %s", round, other, claim.Loser, claim.Name)
+				}
+				want[claim.Name] = claim.Loser
+			}
+			for node, r := range registries {
+				for _, name := range names {
+					if got := holder(t, r, name); got != want[name] {
+						t.Errorf("round %d: Whereis(%s) on %s = %v; want %v", round, name, node, got, want[name])
+					}
+				}
+			}
+		})
+	}
+}

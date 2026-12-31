@@ -93,3 +93,27 @@ func TestSpawnNamed_crashedReplica(t *testing.T) {
 		t.Fatalf("Add through the Ref from before the crash = %v, %v; want 1 from the new tally", total, err)
 	}
 }
+
+func TestSpawnNamed_returnedReplica(t *testing.T) {
+	here, there, expire := replicaThatExpires(t)
+	old, _, err := hireTally(t, there, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reconnect := expire(old.PID.Node)
+	var next testactor.TallyRef
+	test.AssertEventually(t, func() bool {
+		ref, started, err := hireTally(t, here, "a")
+		next = ref
+		return started && err == nil
+	}, "a new tally in place of the one that the store lost")
+	reconnect()
+	lv := there.Ctx(t.Context())
+	test.AssertEventually(t, func() bool {
+		_, err := testactor.TallyRef{PID: old.PID, Name: ""}.Total(lv)
+		return errors.Is(err, bennu.ErrNoProcess)
+	}, "the end of the tally that lost its name")
+	if found, running, err := bennu.Whereis[testactor.TallyRef](lv, "a"); found != next || !running || err != nil {
+		t.Fatalf("Whereis in the returned replica = %v, %v, %v; want %v", found, running, err, next)
+	}
+}
