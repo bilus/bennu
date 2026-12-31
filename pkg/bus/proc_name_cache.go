@@ -135,6 +135,15 @@ func (c *procNameCache) takeUnsyncedClaims() []nameClaim {
 	return claims
 }
 
+// postponeClaims keeps claims whose sync failed until the next requestClaimSync.
+func (c *procNameCache) postponeClaims(claims ...nameClaim) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, claim := range claims {
+		c.unsyncedClaims[claim] = struct{}{}
+	}
+}
+
 // requestClaimSync makes claimSyncRequests ready, unless it already is.
 func (c *procNameCache) requestClaimSync() {
 	select {

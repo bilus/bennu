@@ -230,17 +230,20 @@ func (n *thisNode) startClaimSync() (stop func()) {
 	})
 }
 
-// syncClaims syncs each unsynced claim in turn.
+// syncClaims syncs each unsynced claim in turn. After a failure it leaves the rest to the next renewal of the node,
+// since a store that does not answer would hold up each of them.
 func (n *thisNode) syncClaims(stopped <-chan struct{}) {
-	for _, claim := range n.names.takeUnsyncedClaims() {
+	claims := n.names.takeUnsyncedClaims()
+	for i, claim := range claims {
 		select {
 		case <-stopped:
 			return
 		default:
 		}
 		if err := n.syncClaim(claim); err != nil {
-			// TODO(bilus): Sync a claim again after a failure, once the store answers again.
-			log.Printf("bus: the node %s syncs no name with the registry: %v", n.node, err)
+			n.names.postponeClaims(claims[i:]...)
+			log.Printf("bus: the node %s syncs %d names with the registry later: %v", n.node, len(claims)-i, err)
+			return
 		}
 	}
 }
@@ -289,13 +292,15 @@ func (n *thisNode) startRenewal(every time.Duration) (stop func()) {
 	}
 }
 
-// renew extends the node's record.
+// renew extends the node's record. The store answers then, so the failed claims can be synced again.
 func (n *thisNode) renew() {
 	ctx, cancel := newStoreContext(context.Background())
 	defer cancel()
 	if err := n.store.RenewNode(ctx, n.node); err != nil {
 		log.Printf("bus: renew the node %s in the registry: %v", n.node, err)
+		return
 	}
+	n.names.requestClaimSync()
 }
 
 // newStoreContext returns a context for one operation on the store, which goes on when ctx ends.

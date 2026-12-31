@@ -1,8 +1,11 @@
 package bus_test
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -129,9 +132,62 @@ func TestNetworkRegistry_Join_renewsExpiredNodeAtOnce(t *testing.T) {
 }
 
 // writeMarker writes a new name and returns its revision, which counts the writes before it.
+func writeMarker(t *testing.T, s *testregistry.Store, name string) uint64 {
+	t.Helper()
+	r, added, err := s.AddProcess(t.Context(), name, bus.PID{Node: "nowhere", ID: 1})
+	if !added || err != nil {
+		t.Fatalf("AddProcess(%s) = %v, %v; want a new name", name, added, err)
+	}
+	return r.Revision
+}
+
 // The node freed two names while it was cut off. One is gone when the node returns, and another process has the other.
 // badLostReplyStore is a store that writes the first process it gets and then reports an error.
 // badAddHookStore is a store that calls beforeAdd before each AddProcess, which fails with its error.
+type badAddHookStore struct {
+	*testregistry.Store
+
+	beforeAdd func() error
+}
+
+func (s badAddHookStore) AddProcess(ctx context.Context, name string, process bus.PID) (bus.Registration, bool, error) {
+	if err := s.beforeAdd(); err != nil {
+		return bus.Registration{}, false, err
+	}
+	return s.Store.AddProcess(ctx, name, process) //nolint:wrapcheck // the store under test
+}
+
+func TestNetworkRegistry_Join_repeatsFailedClaimSync(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := testregistry.NewStore()
+		var broken atomic.Bool
+		here, _ := join(t, badAddHookStore{Store: s, beforeAdd: func() error {
+			if broken.Load() {
+				return errBroken
+			}
+			return nil
+		}}, "here")
+		there, _ := join(t, s, "there")
+		names := []string{"door", "gate", "window"}
+		for i, name := range names {
+			register(t, here, name, bus.PID{Node: "here", ID: uint64(i) + 1})
+		}
+		broken.Store(true)
+		for _, name := range names {
+			removeName(t, s, name)
+		}
+		synctest.Wait()
+		broken.Store(false)
+		time.Sleep(6 * time.Second) // past the next refresh
+		synctest.Wait()
+		for i, name := range names {
+			if got, want := holder(t, there, name), (bus.PID{Node: "here", ID: uint64(i) + 1}); got != want {
+				t.Errorf("Whereis(%s) = %v; want %v", name, got, want)
+			}
+		}
+	})
+}
+
 // removeName takes the name out of the store, as another node does that took this one for dead.
 func removeName(t *testing.T, s *testregistry.Store, name string) {
 	t.Helper()
@@ -158,6 +214,97 @@ func TestNetworkRegistry_Register_nameRemovedMeanwhile(t *testing.T) {
 		synctest.Wait()
 		if got := holder(t, there, "door"); got != pid {
 			t.Fatalf("Whereis = %v; want %v", got, pid)
+		}
+	})
+}
+
+func TestNetworkRegistry_Register_againDuringFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := testregistry.NewStore()
+		var broken atomic.Bool
+		here, _ := join(t, badAddHookStore{Store: s, beforeAdd: func() error {
+			if broken.Load() {
+				return errBroken
+			}
+			return nil
+		}}, "here")
+		there, _ := join(t, s, "there")
+		pid := bus.PID{Node: "here", ID: 1}
+		register(t, here, "door", pid)
+		lose := func() {
+			broken.Store(true)
+			removeName(t, s, "door")
+			synctest.Wait()
+		}
+		lose()
+		if _, err := here.Register(t.Context(), "door", pid); !errors.Is(err, errBroken) {
+			t.Fatalf("Register = %v; want the store's error", err)
+		}
+		broken.Store(false)
+		time.Sleep(6 * time.Second) // past the next refresh
+		synctest.Wait()
+		if got := holder(t, there, "door"); got != pid {
+			t.Fatalf("Whereis after a failed second Register = %v; want %v", got, pid)
+		}
+		lose()
+		broken.Store(false)
+		register(t, here, "door", pid)
+		before := writeMarker(t, s, "before")
+		time.Sleep(6 * time.Second)
+		if after := writeMarker(t, s, "after"); after != before+1 {
+			t.Fatalf("the node changed %d names after the second Register; want none", after-before-1)
+		}
+	})
+}
+
+func TestNetworkRegistry_Unregister_duringClaimSync(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := testregistry.NewStore()
+		if err := s.RenewNode(t.Context(), "there"); err != nil {
+			t.Fatal(err)
+		}
+		pid, other := bus.PID{Node: "here", ID: 1}, bus.PID{Node: "there", ID: 1}
+		var here bus.Registry
+		var adds atomic.Int32
+		here, conflicts := joinLogged(t, badAddHookStore{Store: s, beforeAdd: func() error {
+			if adds.Add(1) == 2 { // the claim sync
+				return here.Unregister("door", pid) //nolint:wrapcheck // the test expects none
+			}
+			return nil
+		}}, "here")
+		register(t, here, "door", pid)
+		removeName(t, s, "door")
+		if _, added, err := s.AddProcess(t.Context(), "door", other); !added || err != nil {
+			t.Fatalf("AddProcess = %v, %v; want the free name", added, err)
+		}
+		synctest.Wait()
+		if present, _, err := s.AddProcess(t.Context(), "door", pid); present.Process != other || err != nil {
+			t.Fatalf("the store has %v, %v; want the process %v", present, err, other)
+		}
+		if got := conflicts.all(); adds.Load() != 2 || len(got) != 0 {
+			t.Fatalf("after %d calls of AddProcess the node lost %v; want 2 calls and no conflict for a process that freed its name", adds.Load(), got)
+		}
+	})
+}
+
+func TestNetworkRegistry_Join_leaveAfterClaimSync(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := testregistry.NewStore()
+		var adds atomic.Int32
+		syncing := make(chan (func()), 1)
+		here, leave := join(t, badAddHookStore{Store: s, beforeAdd: func() error {
+			if adds.Add(1) == 2 {
+				syncing <- s.PauseWatchers() // so the news of the sync comes after leave
+			}
+			return nil
+		}}, "here")
+		register(t, here, "door", bus.PID{Node: "here", ID: 1})
+		removeName(t, s, "door")
+		resume := <-syncing
+		leave()
+		resume()
+		if !s.IsEmpty() {
+			t.Fatal("the name that the node registered again stayed in the store")
 		}
 	})
 }
