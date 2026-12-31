@@ -33,25 +33,25 @@ func TestWithEventLog_entryPerMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []struct {
-		kind                   eventlog.Kind
-		name, args, reply, err string
-		cause                  bus.Cause
+		input     eventlog.Input
+		name, err string
+		cause     bus.Cause
 	}{
-		{eventlog.Call, "Deposit", "[3]", "3", "", click()},
-		{eventlog.Call, "Withdraw", "[5]", "", "overdrawn", bus.Cause{}},
-		{eventlog.Call, "Audit", "", "3", "overdrawn", bus.Cause{}},
-		{eventlog.Call, "Crash", "", "", "panic: the handler panicked", bus.Cause{}},
-		{eventlog.Cast, "Bump", "", "", "", bus.Cause{}},
-		{eventlog.Cast, "Trip", "", "", "panic: the sent handler panicked", bus.Cause{}},
-		{eventlog.Call, "Deposit", "[0]", "5", "", bus.Cause{}},
+		{eventlog.Call{Args: "[3]", Reply: "3"}, "Deposit", "", click()},
+		{eventlog.Call{Args: "[5]", Reply: ""}, "Withdraw", "overdrawn", bus.Cause{}},
+		{eventlog.Call{Args: "", Reply: "3"}, "Audit", "overdrawn", bus.Cause{}},
+		{eventlog.Call{Args: "", Reply: ""}, "Crash", "panic: the handler panicked", bus.Cause{}},
+		{eventlog.Cast{Args: ""}, "Bump", "", bus.Cause{}},
+		{eventlog.Cast{Args: ""}, "Trip", "panic: the sent handler panicked", bus.Cause{}},
+		{eventlog.Call{Args: "[0]", Reply: "5"}, "Deposit", "", bus.Cause{}},
 	}
 	if len(entries) != len(want) {
 		t.Fatalf("the log holds %+v; want %d entries", entries, len(want))
 	}
 	for n, got := range entries {
 		w, id := want[n], idOf(savings, uint64(n+1))
-		if got.ID != id || got.Process != accounts || got.Kind != w.kind || got.Name != w.name || got.Args != w.args ||
-			got.Reply != w.reply || got.Err != w.err || got.Cause != w.cause || got.RenderDuration != 0 {
+		if got.ID != id || got.Process != accounts || got.Input != w.input || got.Name != w.name ||
+			got.Err != w.err || got.Cause != w.cause || got.RenderDuration != 0 {
 			t.Errorf("entry %d = %+v; want %+v with the id %v", n+1, got, w, id)
 		}
 	}

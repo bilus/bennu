@@ -18,33 +18,16 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// Kind is the kind of an event.
-type Kind string
-
-// The kinds of events.
-const (
-	Join        Kind = "join"
-	ClientEvent Kind = "client event"
-	Call        Kind = "call"
-	Cast        Kind = "cast" // also a message of a topic
-	ServerEvent Kind = "server event"
-)
-
 // Entry describes one handled event.
 type Entry struct {
 	ID    bus.EventID
 	Cause bus.Cause //exhaustruct:optional
-	Kind  Kind
+	// Input is the handled event itself.
+	Input Input
 	// Process is the name of the view, or of the actor's spec.
 	Process string
 	// Name is the method of an event or a message, the path of a join, or the type of another payload.
 	Name string
-	// ValueAttrs holds the phx-value attributes and form fields of a client event, from ClientValues.
-	ValueAttrs []effect.Attr //exhaustruct:optional
-	// Args holds a message's arguments, from FormatArgs.
-	Args string //exhaustruct:optional
-	// Reply holds the reply to a call of an actor, from FormatValue.
-	Reply string //exhaustruct:optional
 	// HandlerDuration is the handler's duration; a join counts the mount and Init.
 	HandlerDuration time.Duration //exhaustruct:optional
 	// RenderDuration is zero when the handler failed, and for an actor.
@@ -54,26 +37,23 @@ type Entry struct {
 }
 
 // Log writes the entry to logger, at ERROR for a failure and at DEBUG otherwise.
+// It writes nothing for an entry without an input.
 func (e Entry) Log(logger *slog.Logger) {
 	level := slog.LevelDebug
 	if e.Err != "" {
 		level = slog.LevelError
 	}
 	ctx := context.Background()
-	if !logger.Enabled(ctx, level) {
+	if e.Input == nil || !logger.Enabled(ctx, level) {
 		return
 	}
-	logger.LogAttrs(ctx, level, string(e.Kind), e.attrs()...)
+	logger.LogAttrs(ctx, level, e.Input.kind(), e.attrs()...)
 }
 
 // attrs returns the entry's fields for a log record, without the empty ones.
 func (e Entry) attrs() []slog.Attr {
 	attrs := []slog.Attr{slog.String("id", e.ID.String())}
-	text := func(key, value string) {
-		if value != "" {
-			attrs = append(attrs, slog.String(key, value))
-		}
-	}
+	text := func(key, value string) { attrs = append(attrs, textAttrs(key, value)...) }
 	duration := func(key string, d time.Duration) {
 		if d != 0 {
 			attrs = append(attrs, slog.Duration(key, d.Truncate(time.Microsecond)))
@@ -85,17 +65,19 @@ func (e Entry) attrs() []slog.Attr {
 	}
 	text("process", e.Process)
 	text("name", e.Name)
-	values := make([]slog.Attr, 0, len(e.ValueAttrs))
-	for _, v := range e.ValueAttrs {
-		values = append(values, slog.String(v.Key, v.Value))
-	}
-	attrs = append(attrs, slog.Attr{Key: "values", Value: slog.GroupValue(values...)}) // slog omits an empty group
-	text("args", e.Args)
-	text("reply", e.Reply)
+	attrs = append(attrs, e.Input.attrs()...)
 	duration("handler", e.HandlerDuration)
 	duration("render", e.RenderDuration)
 	text("error", e.Err)
 	return attrs
+}
+
+// textAttrs returns one attribute, or none for an empty value.
+func textAttrs(key, value string) []slog.Attr {
+	if value == "" {
+		return nil
+	}
+	return []slog.Attr{slog.String(key, value)}
 }
 
 const redacted = "[redacted]"

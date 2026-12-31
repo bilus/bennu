@@ -40,10 +40,9 @@ var (
 func rename() eventlog.Entry {
 	return eventlog.Entry{
 		ID:              bus.EventID{Process: page, Number: 12},
-		Kind:            eventlog.ClientEvent,
 		Process:         "/tasks",
 		Name:            "Tasks.Edit:Rename",
-		ValueAttrs:      []effect.Attr{effect.NewAttr("id", "4"), effect.NewAttr("title", "Oat milk")},
+		Input:           eventlog.ClientEvent{ValueAttrs: []effect.Attr{effect.NewAttr("id", "4"), effect.NewAttr("title", "Oat milk")}},
 		HandlerDuration: 3812345 * time.Nanosecond,
 		RenderDuration:  800 * time.Microsecond,
 	}
@@ -51,7 +50,7 @@ func rename() eventlog.Entry {
 
 func TestEntry_Log(t *testing.T) {
 	failed := rename()
-	failed.Err, failed.ValueAttrs, failed.RenderDuration = "save task 4: title is empty", nil, 0
+	failed.Err, failed.Input, failed.RenderDuration = "save task 4: title is empty", eventlog.ClientEvent{ValueAttrs: nil}, 0
 	for name, c := range map[string]struct {
 		entry eventlog.Entry
 		want  string
@@ -59,8 +58,8 @@ func TestEntry_Log(t *testing.T) {
 		"client event": {rename(), `level=DEBUG msg="client event" id=k3f9.7/12 process=/tasks name=Tasks.Edit:Rename values.id=4 values.title="Oat milk" handler=3.812ms render=800µs`},
 		"failed event": {failed, `level=ERROR msg="client event" id=k3f9.7/12 process=/tasks name=Tasks.Edit:Rename handler=3.812ms error="save task 4: title is empty"`},
 		"call with a reply": {
-			eventlog.Entry{ID: bus.EventID{Process: actor, Number: 88}, Kind: eventlog.Call, Process: "shop.Tasks", Name: "Rename", Reply: "{ID:4}", HandlerDuration: time.Millisecond},
-			`level=DEBUG msg=call id=k3f9.3/88 process=shop.Tasks name=Rename reply={ID:4} handler=1ms`,
+			eventlog.Entry{ID: bus.EventID{Process: actor, Number: 88}, Input: eventlog.Call{Args: "[4]", Reply: "{ID:4}"}, Process: "shop.Tasks", Name: "Rename", HandlerDuration: time.Millisecond},
+			`level=DEBUG msg=call id=k3f9.3/88 process=shop.Tasks name=Rename args=[4] reply={ID:4} handler=1ms`,
 		},
 		"message with a cause": {
 			eventlog.Entry{
@@ -69,10 +68,9 @@ func TestEntry_Log(t *testing.T) {
 					Event:  bus.EventID{Process: actor, Number: 88},
 					Origin: bus.EventID{Process: page, Number: 12},
 				},
-				Kind:            eventlog.Cast,
+				Input:           eventlog.Cast{Args: "[4 Milk]"},
 				Process:         "/tasks",
 				Name:            "TaskRenamed",
-				Args:            "[4 Milk]",
 				HandlerDuration: time.Millisecond,
 				RenderDuration:  time.Millisecond,
 			},
@@ -94,6 +92,15 @@ func TestEntry_Log_levelOfLoggerApplies(t *testing.T) {
 	rename().Log(logger)
 	if out.Len() != 0 {
 		t.Fatalf("a logger at INFO wrote %s", out)
+	}
+}
+
+func TestEntry_Log_nothingWithoutInput(t *testing.T) {
+	logger, out := textLogger(slog.LevelDebug)
+	var entry eventlog.Entry
+	entry.Log(logger)
+	if out.Len() != 0 {
+		t.Fatalf("an empty entry wrote %s", out)
 	}
 }
 

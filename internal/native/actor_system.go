@@ -480,20 +480,20 @@ func (p *actorProcess) Deliver(m actorsys.Message) bool { return p.inbox.Put(m) 
 
 // newEventLogEntry describes the message m after the actor p handled it with this result.
 func newEventLogEntry(p *actorProcess, id bus.EventID, m actorsys.Message, handler time.Duration, value any, err error) eventlog.Entry {
-	e := eventlog.Entry{
+	args := eventlog.FormatArgs(m.Args)
+	var input eventlog.Input = eventlog.Cast{Args: args}
+	if m.ExpectsReply() {
+		input = eventlog.Call{Args: args, Reply: eventlog.FormatValue(value)}
+	}
+	return eventlog.Entry{
 		ID:              id,
 		Cause:           m.Cause,
-		Kind:            eventlog.Cast,
+		Input:           input,
 		Process:         p.spec.Name(),
 		Name:            m.Name,
-		Args:            eventlog.FormatArgs(m.Args),
 		HandlerDuration: handler,
 		Err:             eventlog.FormatError(err),
 	}
-	if m.ExpectsReply() {
-		e.Kind, e.Reply = eventlog.Call, eventlog.FormatValue(value)
-	}
-	return e
 }
 
 // run starts the actor by its spec and then runs its handlers in turn, on the actor's own goroutine.

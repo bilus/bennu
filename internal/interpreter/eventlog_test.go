@@ -3,10 +3,12 @@ package interpreter_test
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/internal/interpreter"
@@ -91,15 +93,15 @@ func TestWithEventLog_entryPerEvent(t *testing.T) {
 		}
 	}
 	want := []struct {
-		kind       eventlog.Kind
-		name, args string
-		cause      bus.Cause
+		input eventlog.Input
+		name  string
+		cause bus.Cause
 	}{
-		{eventlog.Join, "/tasks/4", "", bus.Cause{}},
-		{eventlog.ClientEvent, "Rename", "", bus.Cause{}},
-		{eventlog.Cast, "TaskRenamed", "[4 Milk]", cause},
-		{eventlog.Call, "TaskRenamed", "[4 Milk]", cause},
-		{eventlog.ServerEvent, "int", "", bus.Cause{}},
+		{eventlog.Join{}, "/tasks/4", bus.Cause{}},
+		{eventlog.ClientEvent{ValueAttrs: []effect.Attr{effect.NewAttr("id", "4")}}, "Rename", bus.Cause{}},
+		{eventlog.Cast{Args: "[4 Milk]"}, "TaskRenamed", cause},
+		{eventlog.Call{Args: "[4 Milk]"}, "TaskRenamed", cause},
+		{eventlog.ServerEvent{}, "int", bus.Cause{}},
 	}
 	if len(*entries) != len(want) {
 		t.Fatalf("the log holds %+v; want %d entries", *entries, len(want))
@@ -107,15 +109,12 @@ func TestWithEventLog_entryPerEvent(t *testing.T) {
 	for n, got := range *entries {
 		w := want[n]
 		id := bus.EventID{Process: actorsys.PID{Node: "n", ID: 7}, Number: uint64(n + 1)}
-		if got.ID != id || got.Process != "/tasks" || got.Kind != w.kind || got.Name != w.name || got.Args != w.args || got.Cause != w.cause || got.Err != "" {
+		if got.ID != id || got.Process != "/tasks" || !reflect.DeepEqual(got.Input, w.input) || got.Name != w.name || got.Cause != w.cause || got.Err != "" {
 			t.Errorf("entry %d = %+v; want %+v with the id %v", n+1, got, w, id)
 		}
 		if got.HandlerDuration < handlerRuns || got.RenderDuration < renderRuns || got.RenderDuration >= got.HandlerDuration {
 			t.Errorf("entry %d: the handler took %v and the render %v; want about %v and %v", n+1, got.HandlerDuration, got.RenderDuration, handlerRuns, renderRuns)
 		}
-	}
-	if values := (*entries)[1].ValueAttrs; len(values) != 1 || values[0].Key != "id" || values[0].Value != "4" {
-		t.Errorf("the client event has the values %v; want id=4", values)
 	}
 }
 

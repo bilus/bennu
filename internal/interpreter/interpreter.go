@@ -334,21 +334,22 @@ func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.
 	if s.record == nil {
 		return eventlog.Entry{}
 	}
-	e := eventlog.Entry{ID: id, Cause: cause, Kind: eventlog.ServerEvent, Process: s.name, Name: ""}
+	e := eventlog.Entry{ID: id, Cause: cause, Input: eventlog.ServerEvent{}, Process: s.name, Name: ""}
 	switch m := m.(type) {
 	case event.Join:
-		e.Kind = eventlog.Join
+		e.Input = eventlog.Join{}
 	case event.ClientEvent:
-		e.Kind, e.Name, e.ValueAttrs = eventlog.ClientEvent, m.Method.String(), eventlog.ClientValues(m)
+		e.Name, e.Input = m.Method.String(), eventlog.ClientEvent{ValueAttrs: eventlog.ClientValues(m)}
 	case event.ServerEvent:
 		sent, ok := m.Payload.(actorsys.Message)
 		if !ok {
 			e.Name = fmt.Sprintf("%T", m.Payload)
 			break
 		}
-		e.Kind, e.Name, e.Args = eventlog.Cast, sent.Name, eventlog.FormatArgs(sent.Args)
+		args := eventlog.FormatArgs(sent.Args)
+		e.Name, e.Input = sent.Name, eventlog.Cast{Args: args}
 		if sent.ExpectsReply() {
-			e.Kind = eventlog.Call
+			e.Input = eventlog.Call{Args: args}
 		}
 	}
 	return e
