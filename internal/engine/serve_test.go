@@ -44,7 +44,7 @@ func (hello) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (a
 
 // newEngine registers hello with a signer for the tests.
 func newEngine() *engine.Engine {
-	e, err := engine.New([]byte("test secret"), time.Hour, bus.Local(), bus.LocalRegistry(), 0, nil)
+	e, err := engine.New([]byte("test secret"), time.Hour, bus.Local(), bus.LocalRegistry(), 0, engine.EventSinks{Log: nil, Devtools: false})
 	if err != nil {
 		panic(err)
 	}

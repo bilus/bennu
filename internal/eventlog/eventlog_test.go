@@ -40,11 +40,12 @@ var (
 func rename() eventlog.ClientEventEntry {
 	return eventlog.ClientEventEntry{
 		Entry: eventlog.Entry{
-			ID:              bus.EventID{Process: page, Number: 12},
-			Process:         "/tasks",
-			Name:            "Tasks.Edit:Rename",
-			HandlerDuration: 3812345 * time.Nanosecond,
-			RenderDuration:  800 * time.Microsecond,
+			ID:             bus.EventID{Process: page, Number: 12},
+			Start:          time.Now(),
+			Process:        "/tasks",
+			Name:           "Tasks.Edit:Rename",
+			Duration:       3812345 * time.Nanosecond,
+			RenderDuration: 800 * time.Microsecond,
 		},
 		ValueAttrs: []effect.Attr{effect.NewAttr("id", "4"), effect.NewAttr("title", "Oat milk")},
 	}
@@ -53,7 +54,7 @@ func rename() eventlog.ClientEventEntry {
 func TestLoggable_Log(t *testing.T) {
 	failed := rename()
 	failed.Err, failed.ValueAttrs, failed.RenderDuration = "save task 4: title is empty", nil, 0
-	brief := eventlog.Entry{ID: bus.EventID{Process: page, Number: 1}, Process: "/tasks", Name: "/tasks/4", HandlerDuration: time.Millisecond}
+	brief := eventlog.Entry{ID: bus.EventID{Process: page, Number: 1}, Start: time.Now(), Process: "/tasks", Name: "/tasks/4", Duration: time.Millisecond}
 	caused := brief
 	caused.Cause = bus.Cause{
 		Event:  bus.EventID{Process: actor, Number: 88},

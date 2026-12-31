@@ -138,7 +138,7 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 	s.name = j.View
 	s.self = j.Self
 	id, cause := s.nextEvent(j)
-	var took durations
+	took := timing{eventStart: time.Now(), handler: 0, render: 0}
 	var effects []effect.Effect
 	err := s.guardWithTimeout(j, func() error {
 		u, err := url.Parse(j.URL)
@@ -284,7 +284,7 @@ func (s *Interpreter) dead() bool { return s.ctx.Err() != nil }
 func (s *Interpreter) handle(during string, m event.Event, handler func(state any) (any, error)) []effect.Effect {
 	var effects []effect.Effect
 	id, cause := s.nextEvent(m)
-	var took durations
+	took := timing{eventStart: time.Now(), handler: 0, render: 0}
 	s.lv = livectx.WithCause(s.lv, cause.Next(id))
 	err := s.guardWithTimeout(m, func() error {
 		if err := timed(&took.handler, func() error {
@@ -328,15 +328,16 @@ func (s *Interpreter) nextEvent(m event.Event) (bus.EventID, bus.Cause) {
 }
 
 // newEventLogEntry describes the event m with its durations and its error.
-func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.Event, took durations, err error) eventlog.Loggable {
+func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.Event, took timing, err error) eventlog.Loggable {
 	entry := eventlog.Entry{
-		ID:              id,
-		Cause:           cause,
-		Process:         s.name,
-		Name:            "",
-		HandlerDuration: took.handler,
-		RenderDuration:  took.render,
-		Err:             eventlog.FormatError(err),
+		ID:             id,
+		Cause:          cause,
+		Start:          took.eventStart,
+		Process:        s.name,
+		Name:           "",
+		Duration:       took.handler,
+		RenderDuration: took.render,
+		Err:            eventlog.FormatError(err),
 	}
 	switch m := m.(type) {
 	case event.Join:
@@ -363,11 +364,15 @@ func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.
 	return eventlog.ServerEventEntry{Entry: entry}
 }
 
-// durations holds the time of an event's handler and render; zero for a part that did not run.
-type durations struct{ handler, render time.Duration }
+// timing holds the start of an event and the durations of its handler and render.
+// A skipped handler or render has the duration zero.
+type timing struct {
+	eventStart      time.Time
+	handler, render time.Duration
+}
 
 // recordEvent passes the recorder a function that builds the entry of m.
-func (s *Interpreter) recordEvent(id bus.EventID, cause bus.Cause, m event.Event, took durations, err error) {
+func (s *Interpreter) recordEvent(id bus.EventID, cause bus.Cause, m event.Event, took timing, err error) {
 	if s.stoppedByClose(err) {
 		return
 	}
@@ -376,8 +381,8 @@ func (s *Interpreter) recordEvent(id bus.EventID, cause bus.Cause, m event.Event
 
 // timed runs f and sets d to its duration, also when f panics.
 func timed(d *time.Duration, f func() error) error {
-	began := time.Now()
-	defer func() { *d = time.Since(began) }()
+	start := time.Now()
+	defer func() { *d = time.Since(start) }()
 	return f()
 }
 

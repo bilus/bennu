@@ -1,7 +1,5 @@
 // Code generated from BOOK.org by make tangle. DO NOT EDIT.
 
-// Package devtool provides a development view alongside each page.
-// It displays warnings and crash reports from the page's processes.
 package devtool
 
 import (
@@ -15,11 +13,32 @@ import (
 	"github.com/bilus/bennu/stream"
 )
 
+// Option changes the devtools view.
+type Option func(*options)
+
+type options struct {
+	events int // maximum number of listed events; zero lists none
+}
+
+// KeepEvents lists the last n events of the page and of its actor calls in an Events tab.
+// It lists no event of an actor on another node. For n below one, devtools has no such tab.
+func KeepEvents(n int) Option {
+	return func(o *options) { o.events = max(n, 0) }
+}
+
 // Enable adds the devtools view to each page.
-func Enable() bennu.AppOption { return bennu.WithDevTools(devtoolsPageTree, mount) }
+func Enable(opts ...Option) bennu.AppOption {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+	return bennu.WithDevTools(devtoolsPageTree, func(p bennu.Params) (*devtools, error) {
+		return newDevtools(p.URL.String(), nil, o.events), nil
+	}, o.events > 0)
+}
 
 // devtools holds the warnings and crash report displayed for a page.
-// Open controls the warnings panel; URL supplies the destination for
+// Open controls the panel of warnings and events; URL supplies the destination for
 // its crash panel's Refresh link.
 type devtools struct {
 	// Warnings streams warnings with a panel limit of warningLimit rows.
@@ -27,6 +46,12 @@ type devtools struct {
 	Warnings *stream.Stream[warning]
 	Seen     int
 	Open     bool
+	// KeepEvents limits the length of Events; zero hides the Events tab.
+	KeepEvents int
+	// Events holds the last events, the latest arrival first.
+	Events []bennu.Event
+	// ShowsEvents tells whether the panel shows the events or the warnings.
+	ShowsEvents bool
 	// Crash holds the latest report, or nil.
 	Crash *bennu.CrashReport
 	URL   string
@@ -44,13 +69,10 @@ type warning struct {
 // warningKey returns the warning's number as its stream key.
 func warningKey(w warning) any { return w.n }
 
-// newDevtools creates the state for url and a crash report, which may be nil.
-func newDevtools(url string, crash *bennu.CrashReport) *devtools {
-	return &devtools{Warnings: stream.New("warnings", warningKey), URL: url, Crash: crash}
+// newDevtools creates the state for url with an event limit; crash may be nil.
+func newDevtools(url string, crash *bennu.CrashReport, events int) *devtools {
+	return &devtools{Warnings: stream.New("warnings", warningKey), URL: url, Crash: crash, KeepEvents: events}
 }
-
-// mount creates devtools for the request URL, without a crash report.
-func mount(p bennu.Params) (*devtools, error) { return newDevtools(p.URL.String(), nil), nil }
 
 // Init reads the session's crash report, if present.
 func (d *devtools) Init(lv bennu.Ctx) error {
@@ -64,8 +86,8 @@ func (d *devtools) Init(lv bennu.Ctx) error {
 	return nil
 }
 
-// HandleServerEvent counts and streams warnings from a view, or replaces
-// the crash report when a Down payload includes one.
+// HandleServerEvent counts and streams warnings from a view, lists an event, or
+// replaces the crash report when a Down payload includes one.
 func (d *devtools) HandleServerEvent(lv bennu.Ctx, e bennu.ServerEvent) {
 	switch p := e.Payload.(type) {
 	case bennu.Warnings:
@@ -73,6 +95,9 @@ func (d *devtools) HandleServerEvent(lv bennu.Ctx, e bennu.ServerEvent) {
 			d.Seen++
 			d.Warnings.Insert(warning{n: d.Seen, Warning: w}, stream.Limit(-warningLimit))
 		}
+	case bennu.Event:
+		d.Events = slices.Insert(d.Events, 0, p)
+		d.Events = d.Events[:min(len(d.Events), d.KeepEvents)]
 	case bennu.Down:
 		if p.Crash != nil {
 			d.Crash = p.Crash
@@ -80,8 +105,14 @@ func (d *devtools) HandleServerEvent(lv bennu.Ctx, e bennu.ServerEvent) {
 	}
 }
 
-// Toggle switches the warnings panel between open and closed.
+// Toggle switches the panel between open and closed.
 func (d *devtools) Toggle(lv bennu.Ctx) { d.Open = !d.Open }
+
+// ListWarnings shows the warnings in the panel.
+func (d *devtools) ListWarnings(lv bennu.Ctx) { d.ShowsEvents = false }
+
+// ListEvents shows the events in the panel.
+func (d *devtools) ListEvents(lv bennu.Ctx) { d.ShowsEvents = true }
 
 // count formats Seen for the badge, including warnings beyond the panel's limit.
 // It returns an empty string before the first warning.

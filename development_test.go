@@ -293,7 +293,7 @@ func TestDevtoolsJoinCrashStaysAnError(t *testing.T) {
 			return nil, errors.New("devtools down")
 		}
 		return testfixtures.NewDevProbe(), nil
-	}))
+	}, false))
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func(bennu.Params) (*testfixtures.DevProbe, error) {
 		return testfixtures.NewDevProbe(), nil
@@ -306,5 +306,44 @@ func TestDevtoolsJoinCrashStaysAnError(t *testing.T) {
 	f := next(t, conn, devTopic)
 	if want := `{"status":"error","response":{"reason":"join crashed"}}`; f.Event != "phx_reply" || string(f.Payload) != want {
 		t.Fatalf("devtools' crashed join answered %s %s, want phx_reply %s", f.Event, f.Payload, want)
+	}
+}
+
+func TestKeepEvents_listsEventsOfThePage(t *testing.T) {
+	srv := devServer(t, false, devtool.Enable(devtool.KeepEvents(10)))
+	conn := dial(t, srv)
+	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
+	next(t, conn, devTopic)
+	topic := joinProbe(t, srv, conn)
+	if p := string(next(t, conn, devTopic).Payload); !strings.Contains(p, `"join"`) || !strings.Contains(p, "/probe") {
+		t.Fatalf("devtools got %s; want a diff with the page's join", p)
+	}
+	click(t, conn, topic, "Warn")
+	if p := string(next(t, conn, devTopic).Payload); !strings.Contains(p, `"client"`) || !strings.Contains(p, "Warn") {
+		t.Fatalf("devtools got %s; want a diff with the page's click", p)
+	}
+}
+
+func TestEnable_withoutKeepEventsListsNone(t *testing.T) {
+	for name, enable := range map[string]bennu.AppOption{
+		"no option": devtool.Enable(),
+		"zero":      devtool.Enable(devtool.KeepEvents(0)),
+		"negative":  devtool.Enable(devtool.KeepEvents(-1)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := devServer(t, false, enable)
+			body := fetch(t, srv.URL+"/probe")
+			if strings.Contains(body, "bennu-devtools-events-tab") {
+				t.Fatalf("devtools without events has an Events tab: %s", body)
+			}
+			conn := dial(t, srv)
+			devTopic := joinDevtools(t, srv, conn, body)
+			next(t, conn, devTopic)
+			// NOTE: The page's join would reach devtools before the warning of the click.
+			click(t, conn, joinProbe(t, srv, conn), "Warn")
+			if p := string(next(t, conn, devTopic).Payload); !strings.Contains(p, "low stock") {
+				t.Fatalf("devtools got %s; want the click's warning first", p)
+			}
+		})
 	}
 }

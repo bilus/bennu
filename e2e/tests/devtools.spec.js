@@ -121,3 +121,79 @@ test('devtools: without development mode the page has no devtools', async ({ pag
   await syncLV(page);
   await expect(page.locator('#bennu-devtools')).toHaveCount(0);
 });
+
+// The server on port 4005 keeps the last 5 events.
+const events = (page) => page.locator('#bennu-devtools-events > div');
+
+const openEvents = async (page) => {
+  await page.click('#bennu-devtools-badge');
+  await page.click('#bennu-devtools-events-tab');
+  await expect(page.locator('#bennu-devtools-events')).toBeVisible();
+};
+
+test('devtools: the Events tab lists a click of the page and none of its own', async ({ page }) => {
+  await page.goto('/dev/probe');
+  await syncLV(page);
+  await openEvents(page);
+  await expect(events(page)).toHaveCount(1);
+  await expect(events(page).first()).toContainText('join');
+  await expect(events(page).first()).toContainText('/dev/probe');
+  await page.click('#probe-take');
+  await expect(events(page)).toHaveCount(2);
+  await expect(events(page).first()).toContainText('client');
+  await expect(events(page).first()).toContainText('Take');
+  await expect(events(page).first()).toContainText(/\d+\.\d ms/);
+  await page.click('#bennu-devtools-warnings-tab');
+  await expect(page.locator('#bennu-devtools-events')).toBeHidden();
+  await expect(page.locator('#bennu-devtools-warnings')).toBeVisible();
+  await expect(events(page)).toHaveCount(2);
+});
+
+test('devtools: the Events tab keeps the last 5 events', async ({ page }) => {
+  await page.goto('/dev/probe');
+  await syncLV(page);
+  await openEvents(page);
+  for (let i = 0; i < 4; i++) {
+    await page.click('#probe-take');
+  }
+  await expect(events(page)).toHaveCount(5);
+  await expect(events(page).last()).toContainText('join');
+  await page.click('#probe-warn');
+  await expect(events(page).first()).toContainText('Warn');
+  await expect(events(page)).toHaveCount(5);
+  await expect(events(page).last()).toContainText('Take');
+});
+
+test('devtools: the Events tab marks a failed event', async ({ page }) => {
+  await page.goto('/dev/probe');
+  await syncLV(page);
+  await openEvents(page);
+  await page.click('#probe-boom');
+  const failed = page.locator('#bennu-devtools-events > .bennu-devtools-failed');
+  await expect(failed).toHaveCount(1);
+  await expect(failed).toContainText('Boom');
+});
+
+test("devtools: each page lists its own event of a broadcast and the actors that it called", async ({ context }) => {
+  const open = async () => {
+    const page = await context.newPage();
+    await page.goto('/tally/events');
+    await syncLV(page);
+    await openEvents(page);
+    return page;
+  };
+  const first = await open();
+  const second = await open();
+  await expect(events(second)).toHaveCount(2); // the join and its call of Total
+
+  await first.locator('#tally button.add').click();
+
+  await expect(events(second)).toHaveCount(3);
+  await expect(events(second).first()).toContainText('Added');
+  await expect(events(second).filter({ hasText: 'Announce' })).toHaveCount(0);
+  await expect(events(first).filter({ hasText: 'Added' })).toHaveCount(1);
+  // The click called Add and Announce of the tally, so their rows are indented.
+  const called = first.locator('#bennu-devtools-events > .bennu-devtools-called');
+  await expect(called.filter({ hasText: 'Announce' })).toHaveCount(1);
+  await expect(called.filter({ hasText: 'Add' })).toHaveCount(1);
+});

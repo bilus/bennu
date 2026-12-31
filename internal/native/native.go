@@ -113,6 +113,8 @@ type topicWorker struct {
 	mbox    *mailbox.Mailbox[message.AnyMessage] // deleteTopic closes it to stop the worker
 	// monitors lists the topics to notify when this process ends.
 	monitors []string
+	// notifyMonitors sends a payload to the monitors of this process.
+	notifyMonitors func(payload any) //exhaustruct:optional // set by startTopic
 	// self is the view's PID in the actor system; zero without one.
 	self actorsys.PID //exhaustruct:optional
 	// ended closes when the worker handles no further message, so a waiting call or monitor returns.
@@ -130,6 +132,7 @@ func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinM
 		monitors: monitors,
 		ended:    make(chan struct{}),
 	}
+	w.notifyMonitors = func(payload any) { c.notifyMonitors(w, payload) }
 	if c.actors != nil {
 		w.self = c.actors.RegisterView(w)
 	}
@@ -151,14 +154,14 @@ func (c *Conn[T]) run(w *topicWorker) error {
 		return err
 	})
 	w.end()
-	// NOTE: The actor system drops the view before crashed and down, which can wait for other processes.
+	// NOTE: The actor system unregisters the view before crashed, which can wait for room in the outbox.
 	if c.actors != nil {
 		c.actors.UnregisterView(w.self)
 	}
 	if err != nil {
 		crash = c.crashed(w, err)
 	}
-	c.down(w, crash)
+	c.notifyMonitors(w, event.NewDown(crash))
 	return err
 }
 
@@ -192,7 +195,7 @@ func (c *Conn[T]) loop(w *topicWorker) (*effect.CrashReport, error) {
 
 // crashed logs a worker panic or encoding failure and replies with an
 // internal crash on the worker's topic. It also returns the report for
-// down to deliver to monitors, so they can inspect the failure.
+// the Down notice to monitors, so they can inspect the failure.
 func (c *Conn[T]) crashed(w *topicWorker, err error) *effect.CrashReport {
 	log.Printf("native: %s crashed: %v", w.topic, err)
 	crash := interpreter.NewInternalCrash(err)
@@ -231,11 +234,11 @@ func (c *Conn[T]) route(from string, casts []effect.Cast) {
 	}
 }
 
-// down sends termination notices and an optional crash report to monitors.
-func (c *Conn[T]) down(w *topicWorker, crash *effect.CrashReport) {
+// notifyMonitors sends the payload to each running monitor of w.
+func (c *Conn[T]) notifyMonitors(w *topicWorker, payload any) {
 	for _, topic := range w.monitors {
 		if mon, ok := c.worker(topic); ok {
-			mon.mbox.Put(mon.serverEvent(w.topic, event.NewDown(crash)))
+			mon.mbox.Put(mon.serverEvent(w.topic, payload))
 		}
 	}
 }

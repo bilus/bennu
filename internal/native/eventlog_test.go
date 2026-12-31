@@ -55,29 +55,22 @@ func TestWithEventLog_entryPerMessage(t *testing.T) {
 		t.Fatalf("the log holds %+v; want %d entries", entries, len(want))
 	}
 	for n, got := range entries {
-		var took time.Duration
-		switch got := got.(type) {
-		case eventlog.CallEntry:
-			took = got.HandlerDuration
-		case eventlog.CastEntry:
-			took = got.HandlerDuration
-		default:
-			t.Fatalf("entry %d is a %T; want a call or a cast", n+1, got)
-		}
+		took := got.Common()
 		w := want[n].of(eventlog.Entry{
-			ID:              idOf(savings, uint64(n+1)),
-			Cause:           want[n].cause,
-			Process:         accounts,
-			Name:            want[n].name,
-			HandlerDuration: took,
-			Err:             want[n].err,
+			ID:       idOf(savings, uint64(n+1)),
+			Cause:    want[n].cause,
+			Start:    took.Start,
+			Process:  accounts,
+			Name:     want[n].name,
+			Duration: took.Duration,
+			Err:      want[n].err,
 		})
 		if got != w {
 			t.Errorf("entry %d = %+v; want %+v", n+1, got, w)
 		}
 		// Deposit sleeps for a millisecond.
-		if want[n].name == "Deposit" && took < time.Millisecond {
-			t.Errorf("entry %d: Deposit took %v; want 1ms or more", n+1, took)
+		if want[n].name == "Deposit" && took.Duration < time.Millisecond {
+			t.Errorf("entry %d: Deposit took %v; want 1ms or more", n+1, took.Duration)
 		}
 	}
 }

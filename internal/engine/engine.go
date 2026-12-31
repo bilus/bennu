@@ -34,19 +34,45 @@ type Engine struct {
 	killViews func()        // makes every Serve return; later calls do nothing
 
 	handlerTimeout time.Duration     // limits each handler of a view; zero sets no limit
-	record         eventlog.Recorder // logs a handled event
+	recordPage     eventlog.Recorder // records the events of the pages
+}
+
+// EventSinks selects the destinations for the events of pages and actors.
+type EventSinks struct {
+	// Log writes each event; nil writes none.
+	Log *slog.Logger
+	// Devtools sends a page's events, and those of its actor calls, to the page's devtools.
+	Devtools bool
+}
+
+// recorder returns a recorder that sends each event to the selected destinations.
+// The function page returns the PID of the page whose devtools list the event.
+func (sinks EventSinks) recorder(actors func() *native.ActorSystem, page func(eventlog.Entry) bus.PID) eventlog.Recorder {
+	if sinks.Log == nil && !sinks.Devtools {
+		return eventlog.Discard
+	}
+	return func(build func() eventlog.Loggable) {
+		entry := build()
+		if sinks.Log != nil {
+			entry.Log(sinks.Log)
+		}
+		if sinks.Devtools {
+			actors().NotifyMonitors(page(entry.Common()), entry)
+		}
+	}
 }
 
 // New creates an empty view registry whose tokens secret signs and maxAge expires.
 // Its topics also reach the other processes on the bus.
 // A view ends once one of its handlers has run for handlerTimeout; zero sets no limit.
-// The events of the actors, and of every view except devtools, go to eventLog; nil logs none.
-func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, handlerTimeout time.Duration, eventLog *slog.Logger) (*Engine, error) {
-	record := eventlog.Discard
-	if eventLog != nil {
-		record = func(entry func() eventlog.Loggable) { entry().Log(eventLog) }
-	}
-	actors, err := native.NewActorSystemWith(on, names, native.WithEventLog(record))
+// The events of the actors, and of every view except devtools, go to the destinations in events.
+func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, handlerTimeout time.Duration, events EventSinks) (*Engine, error) {
+	var actors *native.ActorSystem
+	system := func() *native.ActorSystem { return actors }
+	// An actor's event goes to the page of its origin, the first event of the chain.
+	recordActor := events.recorder(system, func(e eventlog.Entry) bus.PID { return e.Cause.Origin.Process })
+	recordPage := events.recorder(system, func(e eventlog.Entry) bus.PID { return e.ID.Process })
+	actors, err := native.NewActorSystemWith(on, names, native.WithEventLog(recordActor))
 	if err != nil {
 		return nil, fmt.Errorf("engine: %w", err)
 	}
@@ -58,7 +84,7 @@ func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, ha
 		stopped:        stopped,
 		killViews:      sync.OnceFunc(func() { close(stopped) }),
 		handlerTimeout: handlerTimeout,
-		record:         record,
+		recordPage:     recordPage,
 	}, nil
 }
 
@@ -109,7 +135,7 @@ func (e *Engine) BootView(name string) (*interpreter.Interpreter, error) {
 	}
 	opts := []interpreter.Option{interpreter.WithCtxHook(e.withActors), interpreter.WithHandlerTimeout(e.handlerTimeout)}
 	if !isDevtools {
-		opts = append(opts, interpreter.WithEventLog(e.record))
+		opts = append(opts, interpreter.WithEventLog(e.recordPage))
 	}
 	return interpreter.New(v, opts...), nil
 }

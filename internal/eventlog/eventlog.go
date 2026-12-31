@@ -22,12 +22,14 @@ import (
 type Entry struct {
 	ID    bus.EventID
 	Cause bus.Cause //exhaustruct:optional
+	// Start is the start time of the handling.
+	Start time.Time
 	// Process is the name of the view, or of the actor's spec.
 	Process string
 	// Name is the method of an event or a message, the path of a join, or the type of another payload.
 	Name string
-	// HandlerDuration is the handler's duration; a join counts the mount and Init.
-	HandlerDuration time.Duration //exhaustruct:optional
+	// Duration is the handler's duration; a join counts the mount and Init.
+	Duration time.Duration //exhaustruct:optional
 	// RenderDuration is zero when the handler failed, and for an actor.
 	RenderDuration time.Duration //exhaustruct:optional
 	// Err is empty for an event without a failure.
@@ -40,6 +42,9 @@ type Recorder func(entry func() Loggable)
 
 // Discard is a [Recorder] that ignores every event.
 func Discard(func() Loggable) {}
+
+// Common returns the entry's common fields.
+func (e Entry) Common() Entry { return e }
 
 func (Entry) isLoggable() {}
 
@@ -72,7 +77,7 @@ func (e Entry) withCommonAttrs(typeAttrs []slog.Attr) []slog.Attr {
 	text("process", e.Process)
 	text("name", e.Name)
 	attrs = append(attrs, typeAttrs...)
-	duration("handler", e.HandlerDuration)
+	duration("handler", e.Duration)
 	duration("render", e.RenderDuration)
 	text("error", e.Err)
 	return attrs

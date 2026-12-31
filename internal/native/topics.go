@@ -23,6 +23,16 @@ func (s *ActorSystem) UnregisterView(view actorsys.PID) {
 	s.unregister(view)
 }
 
+// NotifyMonitors sends the payload to the monitors of the view, such as devtools.
+// It does nothing for an actor, an ended view or a process of another node.
+func (s *ActorSystem) NotifyMonitors(view actorsys.PID, payload any) {
+	// NOTE: process releases s.mu before notifyMonitors locks the Conn. Conn.Spawn locks s.mu while it holds the lock of its Conn.
+	p, _ := s.process(view)
+	if w, ok := p.(*topicWorker); ok {
+		w.notifyMonitors(payload)
+	}
+}
+
 // Broadcast delivers the message to every subscriber of the topic, here and on the system's bus.
 // A subscriber that joins during the call may miss it.
 // An error of the bus comes back after the subscribers here took the message.

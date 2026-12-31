@@ -62,7 +62,8 @@ func NewApp(opts ...AppOption) (App, error) {
 		// crypto/rand.Read is documented never to fail.
 		_, _ = rand.Read(o.secret)
 	}
-	e, err := engine.New(o.secret, sessionMaxAge, o.bus, o.registry, o.pageHandlerTimeout, o.eventLog)
+	e, err := engine.New(o.secret, sessionMaxAge, o.bus, o.registry, o.pageHandlerTimeout,
+		engine.EventSinks{Log: o.eventLog, Devtools: o.devtoolsEvents})
 	if err != nil {
 		return App{}, fmt.Errorf("bennu: %w", err)
 	}
@@ -89,6 +90,7 @@ type appOptions struct {
 
 	pageHandlerTimeout time.Duration
 	eventLog           *slog.Logger // nil without WithEventLog
+	devtoolsEvents     bool         // set by WithDevTools
 }
 
 // minSecretLen is the output size of HMAC-SHA256, which signs the tokens.
@@ -101,9 +103,11 @@ type AppOption func(*appOptions)
 const devtoolsName = "devtools"
 
 // WithDevTools installs a development view alongside every page.
-// Page processes forward their warnings to this view.
-func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Params) (*T, error)) AppOption {
+// Page processes forward their warnings to this view. With events, it also
+// receives each [Event] of the page and of the page's actor calls.
+func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Params) (*T, error), events bool) AppOption {
 	return func(o *appOptions) {
+		o.devtoolsEvents = events
 		o.devtools = newView(devtoolsName, reflect.TypeFor[*T](),
 			func(lv Ctx, state any) (*tree.Tree, error) { return render(lv, state.(*T)) },
 			func(p Params) (any, error) { return mount(p) })

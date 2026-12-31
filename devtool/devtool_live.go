@@ -6,6 +6,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/livegen"
+	"strconv"
 )
 
 // bennu_devtool is in devtool_templ.go as bennu wrote it. A stock templ generate
@@ -15,65 +16,109 @@ var _ = bennu_devtool
 func devtoolsPageTree(lv bennu.Ctx, d *devtools) (*livegen.Tree, error) {
 	lv.Target(d)
 	t_qd1 := livegen.New(devtoolsPageTreeStatics[0])
-	style_qd2, names_qd3 := livegen.ClassAttr(lv, []any{/*line devtool.templ:19:59*/templ.KV("bennu-devtools-warned", d.Seen > 0)/*line devtool_live.go:18:158*/}...)
+	style_qd2, names_qd3 := livegen.ClassAttr(lv, []any{/*line devtool.templ:33:59*/templ.KV("bennu-devtools-warned", d.Seen > 0)/*line devtool_live.go:19:158*/}...)
 	t_qd1.Set(0, style_qd2)
 	t_qd1.Set(1, livegen.Text(names_qd3))
-	t_qd1.Set(2, livegen.Text(livegen.On(lv, "Toggle", livegen.Method[func(bennu.Ctx)](/*line devtool.templ:19:119*/d.Toggle/*line devtool_live.go:21:153*/))))
-	t_qd1.Set(3, livegen.Text(/*line devtool.templ:19:132*/d.count()/*line devtool_live.go:22:96*/))
-	style_qd4, names_qd5 := livegen.ClassAttr(lv, []any{/*line devtool.templ:20:65*/templ.KV("bennu-devtools-open", d.Open)/*line devtool_live.go:23:152*/}...)
+	t_qd1.Set(2, livegen.Text(livegen.On(lv, "Toggle", livegen.Method[func(bennu.Ctx)](/*line devtool.templ:33:119*/d.Toggle/*line devtool_live.go:22:153*/))))
+	t_qd1.Set(3, livegen.Text(/*line devtool.templ:33:132*/d.count()/*line devtool_live.go:23:96*/))
+	style_qd4, names_qd5 := livegen.ClassAttr(lv, []any{/*line devtool.templ:34:42*/templ.KV("bennu-devtools-open", d.Open), templ.KV("bennu-devtools-with-events", d.KeepEvents > 0)/*line devtool_live.go:24:210*/}...)
 	t_qd1.Set(4, style_qd4)
 	t_qd1.Set(5, livegen.Text(names_qd5))
-	batch_qd8 := d.Warnings.Consume(lv)
-	rows_qd7 := livegen.NewStreamList(devtoolsPageTreeStatics[1], batch_qd8.Ops())
-	for/*line devtool.templ:21:8*/id, w := range batch_qd8.Items()/*line devtool_live.go:28:94*/{
-		row_qd6 := livegen.NewRow(rows_qd7)
-		/*line devtool.templ:22:15*//* key */ _key20_7 := id/*line devtool_live.go:30:85*/
-		root_qd9 := livegen.NewRoot(devtoolsPageTreeStatics[2])
-		root_qd9.Set(0, livegen.Text(/*line devtool.templ:22:15*/id/*line devtool_live.go:32:92*/))
-		root_qd9.Set(1, livegen.Text(/*line devtool.templ:22:22*/w.Message/*line devtool_live.go:33:99*/))
-		root_qd9.Set(2, livegen.Text(/*line devtool.templ:22:36*/attrsText(w.Attrs)/*line devtool_live.go:34:109*/))
-		row_qd6.Set(0, root_qd9)
-		if err_qd10 := row_qd6.Add(_key20_7); err_qd10 != nil {
-			return nil, err_qd10
+	if/*line devtool.templ:35:7*/d.KeepEvents > 0/*line devtool_live.go:27:77*/{
+		branch_qd6 := livegen.New(devtoolsPageTreeStatics[1])
+		branch_qd6.Set(0, livegen.Text(/*line devtool.templ:37:76*/strconv.FormatBool(!d.ShowsEvents)/*line devtool_live.go:29:127*/))
+		branch_qd6.Set(1, livegen.Text(livegen.On(lv, "ListWarnings", livegen.Method[func(bennu.Ctx)](/*line devtool.templ:37:125*/d.ListWarnings/*line devtool_live.go:30:171*/))))
+		branch_qd6.Set(2, livegen.Text(/*line devtool.templ:37:153*/d.count()/*line devtool_live.go:31:103*/))
+		branch_qd6.Set(3, livegen.Text(/*line devtool.templ:38:74*/strconv.FormatBool(d.ShowsEvents)/*line devtool_live.go:32:126*/))
+		branch_qd6.Set(4, livegen.Text(livegen.On(lv, "ListEvents", livegen.Method[func(bennu.Ctx)](/*line devtool.templ:38:122*/d.ListEvents/*line devtool_live.go:33:167*/))))
+		branch_qd6.Set(5, livegen.Text(/*line devtool.templ:38:146*/len(d.Events)/*line devtool_live.go:34:107*/))
+		t_qd1.Set(6, branch_qd6)
+	} else {
+		branch_qd7 := livegen.New(devtoolsPageTreeStatics[2])
+		t_qd1.Set(6, branch_qd7)
+	}
+	style_qd8, names_qd9 := livegen.ClassAttr(lv, []any{/*line devtool.templ:41:66*/templ.KV("bennu-devtools-unlisted", d.ShowsEvents)/*line devtool_live.go:40:163*/}...)
+	t_qd1.Set(7, style_qd8)
+	t_qd1.Set(8, livegen.Text(names_qd9))
+	batch_qd12 := d.Warnings.Consume(lv)
+	rows_qd11 := livegen.NewStreamList(devtoolsPageTreeStatics[3], batch_qd12.Ops())
+	for/*line devtool.templ:42:9*/id, w := range batch_qd12.Items()/*line devtool_live.go:45:95*/{
+		row_qd10 := livegen.NewRow(rows_qd11)
+		/*line devtool.templ:43:16*//* key */ _key41_8 := id/*line devtool_live.go:47:85*/
+		root_qd13 := livegen.NewRoot(devtoolsPageTreeStatics[4])
+		root_qd13.Set(0, livegen.Text(/*line devtool.templ:43:16*/id/*line devtool_live.go:49:93*/))
+		root_qd13.Set(1, livegen.Text(/*line devtool.templ:43:23*/w.Message/*line devtool_live.go:50:101*/))
+		root_qd13.Set(2, livegen.Text(/*line devtool.templ:43:37*/attrsText(w.Attrs)/*line devtool_live.go:51:110*/))
+		row_qd10.Set(0, root_qd13)
+		if err_qd14 := row_qd10.Add(_key41_8); err_qd14 != nil {
+			return nil, err_qd14
 		}
 	}
-	t_qd1.Set(6, rows_qd7)
-	if/*line devtool.templ:25:6*/c := d.Crash; c != nil/*line devtool_live.go:41:83*/{
-		branch_qd11 := livegen.New(devtoolsPageTreeStatics[3])
-		branch_qd11.Set(0, livegen.Text(/*line devtool.templ:27:48*/c.Message/*line devtool_live.go:43:103*/))
-		branch_qd11.Set(1, livegen.Text(/*line devtool.templ:29:13*/c.Phase/*line devtool_live.go:44:101*/))
-		branch_qd11.Set(2, livegen.Text(/*line devtool.templ:29:25*/c.Event/*line devtool_live.go:45:101*/))
-		branch_qd11.Set(3, livegen.Text(/*line devtool.templ:29:37*/valuesText(c.Values)/*line devtool_live.go:46:114*/))
-		rows_qd13 := livegen.NewList(devtoolsPageTreeStatics[4])
-		for/*line devtool.templ:30:10*/j, f := range appFrames(*c)/*line devtool_live.go:48:91*/{
-			row_qd12 := livegen.NewRow(rows_qd13)
-			/*line devtool.templ:31:18*//* key */ _key29_9 := j/*line devtool_live.go:50:85*/
-			root_qd14 := livegen.NewRoot(devtoolsPageTreeStatics[5])
-			root_qd14.Set(0, livegen.Text(/*line devtool.templ:31:24*/frameText(f)/*line devtool_live.go:52:105*/))
-			row_qd12.Set(0, root_qd14)
-			if err_qd15 := row_qd12.Add(_key29_9); err_qd15 != nil {
-				return nil, err_qd15
+	t_qd1.Set(9, rows_qd11)
+	if/*line devtool.templ:46:7*/d.KeepEvents > 0/*line devtool_live.go:58:77*/{
+		branch_qd15 := livegen.New(devtoolsPageTreeStatics[5])
+		style_qd16, names_qd17 := livegen.ClassAttr(lv, []any{/*line devtool.templ:47:45*/templ.KV("bennu-devtools-unlisted", !d.ShowsEvents)/*line devtool_live.go:60:167*/}...)
+		branch_qd15.Set(0, style_qd16)
+		branch_qd15.Set(1, livegen.Text(names_qd17))
+		rows_qd19 := livegen.NewList(devtoolsPageTreeStatics[6])
+		for/*line devtool.templ:48:10*/_, e := range d.eventRows()/*line devtool_live.go:64:91*/{
+			row_qd18 := livegen.NewRow(rows_qd19)
+			/*line devtool.templ:49:18*//* key */ _key47_9 := e.ID/*line devtool_live.go:66:88*/
+			root_qd20 := livegen.NewRoot(devtoolsPageTreeStatics[7])
+			style_qd21, names_qd22 := livegen.ClassAttr(lv, []any{/*line devtool.templ:49:33*/templ.KV("bennu-devtools-failed", e.Failed), templ.KV("bennu-devtools-called", e.Called)/*line devtool_live.go:68:205*/}...)
+			root_qd20.Set(0, style_qd21)
+			root_qd20.Set(1, livegen.Text(names_qd22))
+			root_qd20.Set(2, livegen.Text(/*line devtool.templ:50:16*/e.Time/*line devtool_live.go:71:98*/))
+			root_qd20.Set(3, livegen.Text(/*line devtool.templ:51:16*/e.Kind/*line devtool_live.go:72:98*/))
+			root_qd20.Set(4, livegen.Text(/*line devtool.templ:52:50*/e.Name/*line devtool_live.go:73:98*/))
+			root_qd20.Set(5, livegen.Text(/*line devtool.templ:53:54*/e.Duration/*line devtool_live.go:74:103*/))
+			row_qd18.Set(0, root_qd20)
+			if err_qd23 := row_qd18.Add(_key47_9); err_qd23 != nil {
+				return nil, err_qd23
 			}
 		}
-		branch_qd11.Set(4, rows_qd13)
-		rows_qd17 := livegen.NewList(devtoolsPageTreeStatics[6])
-		for/*line devtool.templ:35:11*/j, f := range libraryFrames(*c)/*line devtool_live.go:60:95*/{
-			row_qd16 := livegen.NewRow(rows_qd17)
-			/*line devtool.templ:36:19*//* key */ _key34_10 := j/*line devtool_live.go:62:86*/
-			root_qd18 := livegen.NewRoot(devtoolsPageTreeStatics[7])
-			root_qd18.Set(0, livegen.Text(/*line devtool.templ:36:25*/frameText(f)/*line devtool_live.go:64:105*/))
-			row_qd16.Set(0, root_qd18)
-			if err_qd19 := row_qd16.Add(_key34_10); err_qd19 != nil {
-				return nil, err_qd19
-			}
-		}
-		branch_qd11.Set(5, rows_qd17)
-		branch_qd11.Set(6, livegen.Text(/*line devtool.templ:39:13*/c.State/*line devtool_live.go:71:101*/))
-		branch_qd11.Set(7, livegen.Text(livegen.URL(/*line devtool.templ:40:16*/d.URL/*line devtool_live.go:72:111*/)))
-		t_qd1.Set(7, branch_qd11)
+		branch_qd15.Set(2, rows_qd19)
+		t_qd1.Set(10, branch_qd15)
 	} else {
-		branch_qd20 := livegen.New(devtoolsPageTreeStatics[8])
-		t_qd1.Set(7, branch_qd20)
+		branch_qd24 := livegen.New(devtoolsPageTreeStatics[8])
+		t_qd1.Set(10, branch_qd24)
+	}
+	if/*line devtool.templ:59:6*/c := d.Crash; c != nil/*line devtool_live.go:86:83*/{
+		branch_qd25 := livegen.New(devtoolsPageTreeStatics[9])
+		branch_qd25.Set(0, livegen.Text(/*line devtool.templ:61:48*/c.Message/*line devtool_live.go:88:103*/))
+		branch_qd25.Set(1, livegen.Text(/*line devtool.templ:63:13*/c.Phase/*line devtool_live.go:89:101*/))
+		branch_qd25.Set(2, livegen.Text(/*line devtool.templ:63:25*/c.Event/*line devtool_live.go:90:101*/))
+		branch_qd25.Set(3, livegen.Text(/*line devtool.templ:63:37*/valuesText(c.Values)/*line devtool_live.go:91:114*/))
+		rows_qd27 := livegen.NewList(devtoolsPageTreeStatics[10])
+		for/*line devtool.templ:64:10*/j, f := range appFrames(*c)/*line devtool_live.go:93:91*/{
+			row_qd26 := livegen.NewRow(rows_qd27)
+			/*line devtool.templ:65:18*//* key */ _key63_9 := j/*line devtool_live.go:95:85*/
+			root_qd28 := livegen.NewRoot(devtoolsPageTreeStatics[11])
+			root_qd28.Set(0, livegen.Text(/*line devtool.templ:65:24*/frameText(f)/*line devtool_live.go:97:105*/))
+			row_qd26.Set(0, root_qd28)
+			if err_qd29 := row_qd26.Add(_key63_9); err_qd29 != nil {
+				return nil, err_qd29
+			}
+		}
+		branch_qd25.Set(4, rows_qd27)
+		rows_qd31 := livegen.NewList(devtoolsPageTreeStatics[12])
+		for/*line devtool.templ:69:11*/j, f := range libraryFrames(*c)/*line devtool_live.go:105:96*/{
+			row_qd30 := livegen.NewRow(rows_qd31)
+			/*line devtool.templ:70:19*//* key */ _key68_10 := j/*line devtool_live.go:107:87*/
+			root_qd32 := livegen.NewRoot(devtoolsPageTreeStatics[13])
+			root_qd32.Set(0, livegen.Text(/*line devtool.templ:70:25*/frameText(f)/*line devtool_live.go:109:106*/))
+			row_qd30.Set(0, root_qd32)
+			if err_qd33 := row_qd30.Add(_key68_10); err_qd33 != nil {
+				return nil, err_qd33
+			}
+		}
+		branch_qd25.Set(5, rows_qd31)
+		branch_qd25.Set(6, livegen.Text(/*line devtool.templ:73:13*/c.State/*line devtool_live.go:116:102*/))
+		branch_qd25.Set(7, livegen.Text(livegen.URL(/*line devtool.templ:74:16*/d.URL/*line devtool_live.go:117:112*/)))
+		t_qd1.Set(11, branch_qd25)
+	} else {
+		branch_qd34 := livegen.New(devtoolsPageTreeStatics[14])
+		t_qd1.Set(11, branch_qd34)
 	}
 	return t_qd1, nil
 }
@@ -81,9 +126,15 @@ func devtoolsPageTree(lv bennu.Ctx, d *devtools) (*livegen.Tree, error) {
 // devtoolsPageTreeStatics holds the statics of the trees that devtoolsPageTree builds. Every render
 // shares them, and none changes them.
 var devtoolsPageTreeStatics = [][]string{
-	{"<div id=\"bennu-devtools\"><style>\n\t\t\t#bennu-devtools-badge { min-width: 24px; height: 24px; padding: 0 8px; border: 0; border-radius: 12px; background: #9ca3af; color: #422006; font: bold 12px/24px system-ui, sans-serif; cursor: pointer; }\n\t\t\t#bennu-devtools-badge.bennu-devtools-warned { background: #facc15; }\n\t\t\t#bennu-devtools-warnings { display: none; position: absolute; right: 0; bottom: 32px; width: 360px; max-height: 50vh; overflow: auto; padding: 8px; background: #fff; color: #111827; border: 1px solid #d1d5db; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }\n\t\t\t#bennu-devtools-warnings.bennu-devtools-open { display: block; }\n\t\t\t#bennu-devtools-crash { position: absolute; right: 0; bottom: 32px; width: 520px; max-height: 70vh; overflow: auto; background: #fff; color: #111827; border: 1px solid #fca5a5; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }\n\t\t\t#bennu-devtools-crash .bennu-devtools-crash-header { padding: 6px 8px; background: #dc2626; color: #fff; font-weight: bold; }\n\t\t\t#bennu-devtools-crash .bennu-devtools-crash-body { padding: 8px; }\n\t\t\t#bennu-devtools-crash pre { white-space: pre-wrap; }\n\t\t</style>", "<button id=\"bennu-devtools-badge\" type=\"button\" class=\"", "\" phx-click=\"", "\">", "</button>", "<div id=\"bennu-devtools-warnings\" phx-update=\"stream\" class=\"", "\">", "</div>", "</div>"},
+	{"<div id=\"bennu-devtools\"><style>\n\t\t\t#bennu-devtools-badge { min-width: 24px; height: 24px; padding: 0 8px; border: 0; border-radius: 12px; background: #9ca3af; color: #422006; font: bold 12px/24px system-ui, sans-serif; cursor: pointer; }\n\t\t\t#bennu-devtools-badge.bennu-devtools-warned { background: #facc15; }\n\t\t\t#bennu-devtools-panel { display: none; position: absolute; right: 0; bottom: 32px; width: 360px; max-height: 50vh; overflow: auto; padding: 8px; background: #fff; color: #111827; border: 1px solid #d1d5db; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }\n\t\t\t#bennu-devtools-panel.bennu-devtools-open { display: block; }\n\t\t\t#bennu-devtools-panel.bennu-devtools-with-events { width: 520px; }\n\t\t\t#bennu-devtools-tabs { margin-bottom: 8px; }\n\t\t\t#bennu-devtools-tabs button { padding: 2px 8px; border: 1px solid #d1d5db; border-radius: 4px; background: #fff; color: #111827; font: inherit; cursor: pointer; }\n\t\t\t#bennu-devtools-tabs button[aria-pressed=\"true\"] { background: #e5e7eb; }\n\t\t\t#bennu-devtools-panel .bennu-devtools-unlisted { display: none; }\n\t\t\t#bennu-devtools-events > div { display: grid; grid-template-columns: 64px 48px minmax(0, 1fr) 72px; gap: 8px; padding: 4px 0; border-top: 1px solid #e5e7eb; }\n\t\t\t#bennu-devtools-events .bennu-devtools-event-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n\t\t\t#bennu-devtools-events .bennu-devtools-event-duration { text-align: right; }\n\t\t\t#bennu-devtools-events .bennu-devtools-called .bennu-devtools-event-name { padding-left: 16px; }\n\t\t\t#bennu-devtools-events .bennu-devtools-failed .bennu-devtools-event-name { color: #dc2626; }\n\t\t\t#bennu-devtools-crash { position: absolute; right: 0; bottom: 32px; width: 520px; max-height: 70vh; overflow: auto; background: #fff; color: #111827; border: 1px solid #fca5a5; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }\n\t\t\t#bennu-devtools-crash .bennu-devtools-crash-header { padding: 6px 8px; background: #dc2626; color: #fff; font-weight: bold; }\n\t\t\t#bennu-devtools-crash .bennu-devtools-crash-body { padding: 8px; }\n\t\t\t#bennu-devtools-crash pre { white-space: pre-wrap; }\n\t\t</style>", "<button id=\"bennu-devtools-badge\" type=\"button\" class=\"", "\" phx-click=\"", "\">", "</button>", "<div id=\"bennu-devtools-panel\" class=\"", "\">", "", "<div id=\"bennu-devtools-warnings\" phx-update=\"stream\" class=\"", "\">", "</div>", "</div>", "</div>"},
+	{"<div id=\"bennu-devtools-tabs\"><button id=\"bennu-devtools-warnings-tab\" type=\"button\" aria-pressed=\"", "\" phx-click=\"", "\">Warnings ", "</button> <button id=\"bennu-devtools-events-tab\" type=\"button\" aria-pressed=\"", "\" phx-click=\"", "\">Events ", "</button></div>"},
+	{""},
 	{"", ""},
 	{"<div id=\"", "\">", " ", "</div>"},
+	{"", "<div id=\"bennu-devtools-events\" class=\"", "\">", "</div>"},
+	{"", ""},
+	{"", "<div class=\"", "\"><span>", "</span> <span>", "</span> <span class=\"bennu-devtools-event-name\">", "</span> <span class=\"bennu-devtools-event-duration\">", "</span></div>"},
+	{""},
 	{"<div id=\"bennu-devtools-crash\"><div class=\"bennu-devtools-crash-header\">", "</div><div class=\"bennu-devtools-crash-body\"><div>", " ", " ", "</div>", "<details><summary>library frames</summary> ", "</details><pre>", "</pre><a href=\"", "\">Refresh</a></div></div>"},
 	{"", ""},
 	{"<div>", "</div>"},
@@ -96,6 +147,14 @@ var devtoolsPageTreeStatics = [][]string{
 // bind their values and call their methods.
 func (d *devtools) DispatchTable() livegen.DispatchTable {
 	return livegen.DispatchTable{
+		"ListEvents": func(lv bennu.Ctx, _ livegen.Event) error {
+			d.ListEvents(lv)
+			return nil
+		},
+		"ListWarnings": func(lv bennu.Ctx, _ livegen.Event) error {
+			d.ListWarnings(lv)
+			return nil
+		},
 		"Toggle": func(lv bennu.Ctx, _ livegen.Event) error {
 			d.Toggle(lv)
 			return nil

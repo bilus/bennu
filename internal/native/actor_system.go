@@ -479,14 +479,15 @@ func (p *actorProcess) endsBefore(ctx context.Context) bool {
 func (p *actorProcess) Deliver(m actorsys.Message) bool { return p.inbox.Put(m) }
 
 // newEventLogEntry describes the message m after the actor p handled it with this result.
-func newEventLogEntry(p *actorProcess, id bus.EventID, m actorsys.Message, handler time.Duration, value any, err error) eventlog.Loggable {
+func newEventLogEntry(p *actorProcess, id bus.EventID, m actorsys.Message, handlerStart time.Time, handlerDuration time.Duration, value any, err error) eventlog.Loggable {
 	entry := eventlog.Entry{
-		ID:              id,
-		Cause:           m.Cause,
-		Process:         p.spec.Name(),
-		Name:            m.Name,
-		HandlerDuration: handler,
-		Err:             eventlog.FormatError(err),
+		ID:       id,
+		Cause:    m.Cause,
+		Start:    handlerStart,
+		Process:  p.spec.Name(),
+		Name:     m.Name,
+		Duration: handlerDuration,
+		Err:      eventlog.FormatError(err),
 	}
 	args := eventlog.FormatArgs(m.Args)
 	if m.ExpectsReply() {
@@ -537,15 +538,15 @@ func (s *ActorSystem) run(p *actorProcess) {
 		}
 		id := bus.EventID{Process: p.self, Number: number}
 		handlerCtx := livectx.WithCause(lv, m.Cause.Next(id))
-		began := time.Now()
+		handlerStart := time.Now()
 		var value any
 		// A panic becomes the error of its own call; the actor goes on.
 		err := safe.Run(func() (err error) {
 			value, err = dispatch(handlerCtx, m)
 			return err
 		})
-		took := time.Since(began)
-		s.record(func() eventlog.Loggable { return newEventLogEntry(p, id, m, took, value, err) })
+		handlerDuration := time.Since(handlerStart)
+		s.record(func() eventlog.Loggable { return newEventLogEntry(p, id, m, handlerStart, handlerDuration, value, err) })
 		switch {
 		case m.ExpectsReply():
 			m.Reply(value, err)

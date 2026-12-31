@@ -12,6 +12,8 @@ import (
 type Loggable interface {
 	// Log writes the entry to logger, at ERROR for a failure and at DEBUG otherwise.
 	Log(logger *slog.Logger)
+	// Common returns the fields common to all entry types.
+	Common() Entry
 	isLoggable()
 }
 
