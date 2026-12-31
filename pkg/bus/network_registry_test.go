@@ -1,7 +1,15 @@
 package bus_test
 
 import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/bilus/bennu/internal/registrytest"
 	"github.com/bilus/bennu/pkg/bus"
@@ -53,6 +61,39 @@ func TestNetworkRegistry_Register_oneProcessPerName(t *testing.T) {
 	register(t, there, "main.Counter/2", second)
 }
 
+func TestNetworkRegistry_Register_concurrentNodes(t *testing.T) {
+	s := registrytest.NewStore()
+	names := []string{"a", "b", "c", "d", "e"}
+	var mu sync.Mutex
+	processes := map[string]map[bus.PID]bool{}
+	var wg sync.WaitGroup
+	for _, node := range []string{"n1", "n2", "n3"} {
+		r, _ := join(t, s, node)
+		for i := range uint64(20) {
+			wg.Go(func() {
+				for _, name := range names {
+					got, err := r.Register(t.Context(), name, bus.PID{Node: node, ID: i + 1})
+					if err != nil {
+						t.Error(err)
+					}
+					mu.Lock()
+					if processes[name] == nil {
+						processes[name] = map[bus.PID]bool{}
+					}
+					processes[name][got] = true
+					mu.Unlock()
+				}
+			})
+		}
+	}
+	wg.Wait()
+	for _, name := range names {
+		if len(processes[name]) != 1 {
+			t.Errorf("the callers for %s got the processes %v; want one", name, processes[name])
+		}
+	}
+}
+
 func TestNetworkRegistry_Whereis_otherNode(t *testing.T) {
 	s := registrytest.NewStore()
 	here, _ := join(t, s, "here")
@@ -95,6 +136,152 @@ func TestNetworkRegistry_Unregister_otherProcess(t *testing.T) {
 	assertRegistered(t, here, "door", second)
 }
 
+// A node hears of its own changes after it made them, and must not take an old one for news.
+func TestNetworkRegistry_Whereis_ignoresLateChanges(t *testing.T) {
+	s := registrytest.NewStore()
+	r, _ := join(t, s, "here")
+	resume := s.PauseWatchers()
+	var last bus.PID
+	for id := range uint64(50) {
+		last = bus.PID{Node: "here", ID: id + 1}
+		register(t, r, "door", last)
+		if id < 49 {
+			if err := r.Unregister("door", last); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	resume()
+	for range 1000 {
+		if got := holder(t, r, "door"); got != last {
+			t.Fatalf("Whereis while older changes arrive = %v; want %v", got, last)
+		}
+	}
+}
+
+// slowStore is a store whose test can act between a change of AddProcess and its return.
+type slowStore struct {
+	*registrytest.Store
+
+	beforeReturn func()
+}
+
+func (s slowStore) AddProcess(ctx context.Context, name string, process bus.PID) (bus.Registration, bool, error) {
+	r, added, err := s.Store.AddProcess(ctx, name, process)
+	s.beforeReturn()
+	return r, added, err //nolint:wrapcheck // the store under test
+}
+
+// The process of a name can end, and another process can take the name, while a second node registers it.
+func TestNetworkRegistry_Register_processEndsMeanwhile(t *testing.T) {
+	first, next := bus.PID{Node: "here", ID: 1}, bus.PID{Node: "here", ID: 2}
+	mine, neighbor := bus.PID{Node: "there", ID: 1}, bus.PID{Node: "there", ID: 2}
+	unregister := func(t *testing.T, here bus.Registry) {
+		t.Helper()
+		if err := here.Unregister("door", first); err != nil {
+			t.Error(err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		meanwhile func(t *testing.T, here, there bus.Registry)
+		then      bus.PID // the process that has the name after Register
+	}{
+		"the news arrives first": {
+			meanwhile: func(t *testing.T, here, there bus.Registry) {
+				t.Helper()
+				unregister(t, here)
+				register(t, here, "marker", next)
+				assertRegistered(t, there, "marker", next) // so the removal before it has arrived too
+			},
+			then: bus.PID{},
+		},
+		"a neighbor takes the name": {
+			meanwhile: func(t *testing.T, here, there bus.Registry) {
+				t.Helper()
+				unregister(t, here)
+				register(t, there, "door", neighbor)
+			},
+			then: neighbor,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := registrytest.NewStore()
+			here, _ := join(t, s, "here")
+			var there bus.Registry
+			var called atomic.Bool // meanwhile can register a name too
+			there, _ = join(t, slowStore{Store: s, beforeReturn: func() {
+				if called.CompareAndSwap(false, true) {
+					tc.meanwhile(t, here, there)
+				}
+			}}, "there")
+			if tc.then == neighbor {
+				defer s.PauseWatchers()()
+			}
+			register(t, here, "door", first)
+			if got, err := there.Register(t.Context(), "door", mine); got != first || err != nil {
+				t.Fatalf("Register = %v, %v; want %v", got, err, first)
+			}
+			if got := holder(t, there, "door"); got != tc.then {
+				t.Fatalf("Whereis after Register = %v; want %v", got, tc.then)
+			}
+		})
+	}
+}
+
+func TestNetworkRegistry_Register_errors(t *testing.T) {
+	s := registrytest.NewStore()
+	r, _ := join(t, s, "here")
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	pid := bus.PID{Node: "here", ID: 1}
+	for name, tc := range map[string]struct {
+		ctx  context.Context //nolint:containedctx // a case of the table
+		r    bus.Registry
+		name string
+		pid  bus.PID
+		want string
+	}{
+		"an empty name":           {ctx: t.Context(), r: r, name: "", pid: pid, want: `bus: register <here.1> as "": the name is empty`},
+		"the zero PID":            {ctx: t.Context(), r: r, name: "door", pid: bus.PID{}, want: `bus: register <.0> as "door": the PID names no process`},
+		"a PID of another node":   {ctx: t.Context(), r: r, name: "door", pid: bus.PID{Node: "m", ID: 1}, want: `bus: register <m.1> as "door": the process belongs to another node`},
+		"a caller that has ended": {ctx: ended, r: r, name: "door", pid: pid, want: `bus: register <here.1> as "door": context canceled`},
+		"no Join":                 {ctx: t.Context(), r: bus.NetworkRegistry(s), name: "door", pid: pid, want: `bus: register <here.1> as "door": no node has joined the registry`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := tc.r.Register(tc.ctx, tc.name, tc.pid); err == nil || err.Error() != tc.want {
+				t.Fatalf("Register = %v; want %q", err, tc.want)
+			}
+		})
+	}
+	if got := holder(t, r, "door"); !got.IsZero() {
+		t.Fatalf("Whereis after the refused calls = %v; want no process", got)
+	}
+}
+
+var errCallerLeft = errors.New("the caller left")
+
+// cancelingStore is a store whose caller gives up while AddProcess runs.
+type cancelingStore struct {
+	*registrytest.Store
+
+	leave context.CancelCauseFunc
+}
+
+func (s cancelingStore) AddProcess(ctx context.Context, name string, process bus.PID) (bus.Registration, bool, error) {
+	s.leave(errCallerLeft)
+	return s.Store.AddProcess(ctx, name, process) //nolint:wrapcheck // the store under test
+}
+
+func TestNetworkRegistry_Register_callerLeavesMeanwhile(t *testing.T) {
+	s := registrytest.NewStore()
+	ctx, cancel := context.WithCancelCause(t.Context())
+	r, _ := join(t, cancelingStore{Store: s, leave: cancel}, "here")
+	pid := bus.PID{Node: "here", ID: 1}
+	if got, err := r.Register(ctx, "door", pid); got != pid || err != nil {
+		t.Fatalf("Register = %v, %v; want the name that AddProcess wrote", got, err)
+	}
+}
+
 func TestNetworkRegistry_Join_leaveFreesNamesOfNode(t *testing.T) {
 	s := registrytest.NewStore()
 	here, leave := join(t, s, "here")
@@ -123,4 +310,99 @@ func TestNetworkRegistry_Join_leaveFreesNamesOfNode(t *testing.T) {
 		t.Fatalf("Join after leave = %v", err)
 	}
 	again()
+}
+
+func TestNetworkRegistry_Join_errors(t *testing.T) {
+	s := registrytest.NewStore()
+	used, _ := join(t, s, "here")
+	for name, tc := range map[string]struct {
+		r    bus.Registry
+		node string
+		want string
+	}{
+		"a second node of one registry": {r: used, node: "there", want: `bus: join the registry as "there": a node has already joined the registry`},
+		"a node's name in use":          {r: bus.NetworkRegistry(s), node: "here", want: `bus: join the registry as "here": another node has this name`},
+		"an empty node":                 {r: bus.NetworkRegistry(s), node: "", want: `bus: join the registry as "": the name is empty`},
+		"no time between refreshes": {
+			r: bus.NetworkRegistry(s, bus.WithRefresh(0)), node: "there",
+			want: `bus: join the registry as "there": the time between two refreshes must be positive`,
+		},
+		"too long between refreshes": {
+			r: bus.NetworkRegistry(s, bus.WithRefresh(s.NodeTTL())), node: "there",
+			want: `bus: join the registry as "there": the node would expire between two refreshes: it refreshes every 30s and expires after 30s`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := tc.r.Join(tc.node, func(bus.NameConflict) {}); err == nil || err.Error() != tc.want {
+				t.Fatalf("Join = %v; want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// unwatchableStore is a store that nobody can watch.
+type unwatchableStore struct{ *registrytest.Store }
+
+var errNoWatch = errors.New("no watch")
+
+func (unwatchableStore) Watch(bus.RegistryWatcher) (func(), error) { return nil, errNoWatch }
+
+func TestNetworkRegistry_Join_failedWatchRemovesNode(t *testing.T) {
+	s := registrytest.NewStore()
+	r := bus.NetworkRegistry(unwatchableStore{Store: s})
+	if _, err := r.Join("here", func(bus.NameConflict) {}); !errors.Is(err, errNoWatch) || !strings.HasPrefix(err.Error(), "bus: join") {
+		t.Fatalf("Join = %v; want the error of the watch", err)
+	}
+	join(t, s, "here")
+}
+
+// renewalLog is a store that notes when a node renews its record.
+type renewalLog struct {
+	*registrytest.Store
+
+	start time.Time
+	mu    sync.Mutex
+	times []time.Duration
+}
+
+func (l *renewalLog) RenewNode(ctx context.Context, node string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.times = append(l.times, time.Since(l.start))
+	return l.Store.RenewNode(ctx, node) //nolint:wrapcheck // the store under test
+}
+
+func (l *renewalLog) equals(want ...time.Duration) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Equal(l.times, want)
+}
+
+func TestWithRefresh(t *testing.T) {
+	for name, tc := range map[string]struct {
+		opts  []bus.RegistryOption
+		every time.Duration
+	}{
+		"default":     {opts: nil, every: 5 * time.Second},
+		"other value": {opts: []bus.RegistryOption{bus.WithRefresh(time.Second)}, every: time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := &renewalLog{Store: registrytest.NewStore(), start: time.Now(), mu: sync.Mutex{}, times: nil}
+				leave, err := bus.NetworkRegistry(s, tc.opts...).Join("here", func(bus.NameConflict) {})
+				if err != nil {
+					t.Fatal(err)
+				}
+				time.Sleep(2*tc.every + time.Millisecond)
+				leave()
+				time.Sleep(2 * tc.every)
+				if !s.equals(0, tc.every, 2*tc.every) {
+					t.Fatalf("the node renewed its record at %v; want 0 and two refreshes of %v until leave", s.times, tc.every)
+				}
+				if known, err := s.HasNode(t.Context(), "here"); known || err != nil {
+					t.Fatalf("HasNode after leave = %v, %v; want false", known, err)
+				}
+			})
+		})
+	}
 }
