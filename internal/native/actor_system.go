@@ -16,6 +16,7 @@ import (
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/livectx"
+	"github.com/bilus/bennu/internal/mailbox"
 	"github.com/bilus/bennu/internal/safe"
 	"github.com/bilus/bennu/pkg/bus"
 )
@@ -166,8 +167,8 @@ func (s *ActorSystem) callHere(ctx context.Context, to actorsys.PID, m actorsys.
 }
 
 // Cast enqueues the message to the actor's handler. The handler method on the actor type
-// must have no return value (use Call for those). The method blocks if the recipient's
-// mailbox is full, until ctx ends; a view with a full mailbox refuses the message.
+// must have no return value (use Call for those). The method never waits for the recipient;
+// a view with a full mailbox refuses the message.
 // An actor inside its start takes the message and handles it after Init.
 // A cast to a process of another node returns once the bus took the message.
 func (s *ActorSystem) Cast(ctx context.Context, to actorsys.PID, m actorsys.Message) error {
@@ -222,9 +223,6 @@ const nodeLength = 12
 
 // stopWait bounds the wait of Stop for the handlers that run.
 const stopWait = 5 * time.Second
-
-// inboxSize bounds the waiting calls of one actor; callers of a full actor wait for room.
-const inboxSize = 64
 
 // process returns what runs under the PID on this node.
 func (s *ActorSystem) process(self actorsys.PID) (actorsys.Process, bool) {
@@ -331,7 +329,7 @@ func (s *ActorSystem) registerActor(spec actor.Spec, name string) (*actorProcess
 		ended: make(chan struct{}),
 		ctx:   ctx,
 		kill:  func() { cancel(actorsys.ErrNoProcess) },
-		inbox: make(chan actorsys.Message, inboxSize),
+		inbox: mailbox.New[actorsys.Message](),
 	}
 	s.processes[p.self] = p
 	return p, nil
@@ -357,6 +355,7 @@ func (s *ActorSystem) unregisterUnstarted(p *actorProcess) {
 	s.mu.Unlock()
 	p.err = errNeverStarted
 	close(p.ready)
+	p.inbox.Close()
 	close(p.ended)
 }
 
@@ -374,7 +373,7 @@ type actorProcess struct {
 	ready chan struct{} // closed when the factory and Init have ended
 	err   error         //exhaustruct:optional the failure of the start; set before ready closes
 	ended chan struct{} // closed when the actor's goroutine has ended
-	inbox chan actorsys.Message
+	inbox *mailbox.Mailbox[actorsys.Message]
 
 	// ctx is the context of the factory, Init and every handler; kill cancels it.
 	ctx context.Context //nolint:containedctx // the context lives as long as the actor, not as long as one call
@@ -392,12 +391,8 @@ func (p *actorProcess) Call(ctx context.Context, m actorsys.Message) (any, error
 		return nil, err
 	}
 	call := m.ExpectReply()
-	select {
-	case p.inbox <- call:
-	case <-p.ended:
+	if !p.inbox.Put(call) {
 		return nil, actorsys.ErrNoProcess
-	case <-ctx.Done():
-		return nil, ctx.Err() //nolint:wrapcheck // the actor system names the call
 	}
 	select {
 	case res := <-call.Result():
@@ -414,9 +409,9 @@ func (p *actorProcess) Call(ctx context.Context, m actorsys.Message) (any, error
 	}
 }
 
-// Cast queues the named handler without waiting for the actor's start, and waits for room until ctx ends.
+// Cast queues the named handler without waiting for the actor's start.
 // NOTE: The handler runs after Init, and a failed start drops the message.
-func (p *actorProcess) Cast(ctx context.Context, m actorsys.Message) error {
+func (p *actorProcess) Cast(_ context.Context, m actorsys.Message) error {
 	mode, err := p.mode(m.Name)
 	if err != nil {
 		return err
@@ -424,19 +419,10 @@ func (p *actorProcess) Cast(ctx context.Context, m actorsys.Message) error {
 	if mode != actor.DispatchCast {
 		return errNeedsCall
 	}
-	select {
-	case <-p.ended:
+	if !p.inbox.Put(m) {
 		return actorsys.ErrNoProcess
-	default:
 	}
-	select {
-	case p.inbox <- m:
-		return nil
-	case <-p.ended:
-		return actorsys.ErrNoProcess
-	case <-ctx.Done():
-		return ctx.Err() //nolint:wrapcheck // the actor system names the cast
-	}
+	return nil
 }
 
 // handler waits for the actor's start until ctx ends and returns how a caller reaches the named handler.
@@ -480,15 +466,8 @@ func (p *actorProcess) endsBefore(ctx context.Context) bool {
 	}
 }
 
-// Deliver queues a topic's message as a cast; a full inbox refuses it.
-func (p *actorProcess) Deliver(m actorsys.Message) bool {
-	select {
-	case p.inbox <- m:
-		return true
-	default:
-		return false
-	}
-}
+// Deliver queues a topic's message as a cast; only an ended actor refuses it.
+func (p *actorProcess) Deliver(m actorsys.Message) bool { return p.inbox.Put(m) }
 
 // run starts the actor by its spec and then runs its handlers in turn, on the actor's own goroutine.
 // When that goroutine ends, by a failed start, a kill or runtime.Goexit, it removes p with its subscriptions.
@@ -507,6 +486,7 @@ func (s *ActorSystem) run(p *actorProcess) {
 			p.err = fmt.Errorf("native: start actor %s: %w", p, cmp.Or(p.err, errGoroutineEnded))
 			close(p.ready)
 		}
+		p.inbox.Close()
 		close(p.ended)
 		p.kill() // frees the context of an actor whose start failed
 	}()
@@ -524,17 +504,10 @@ func (s *ActorSystem) run(p *actorProcess) {
 	started = true
 	close(p.ready)
 	for {
-		var m actorsys.Message
-		// A kill comes before a queued message, also when both are ready.
-		select {
-		case <-p.ctx.Done():
+		// NOTE: A kill ends Take also when messages wait.
+		m, ok := p.inbox.Take(p.ctx.Done())
+		if !ok {
 			return
-		default:
-		}
-		select {
-		case <-p.ctx.Done():
-			return
-		case m = <-p.inbox:
 		}
 		var value any
 		// A panic becomes the error of its own call; the actor goes on.

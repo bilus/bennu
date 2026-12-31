@@ -403,41 +403,23 @@ func TestActorSystem_Cast_errorOnHandlerWithResult(t *testing.T) {
 	}
 }
 
-// withFullMailbox opens an actor that reads no message until the test ends, and fills its mailbox.
-func withFullMailbox(t *testing.T, sys *native.ActorSystem, b *bank) actorsys.PID {
-	t.Helper()
+func TestActorSystem_Cast_neverWaitsForBusyActor(t *testing.T) {
+	const casts = 1000
+	sys, b := start(t)
 	a1 := opened(t, sys, b, "a1")
-	t.Cleanup(func() { close(b.vault) })
 	if err := sys.Cast(t.Context(), a1, actorsys.Message{Name: "Park", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
-	<-b.waiting // the actor reads no further call
-	for range 64 {
-		if err := sys.Cast(t.Context(), a1, actorsys.Message{Name: "Reset", Args: nil}); err != nil {
-			t.Fatal(err)
+	<-b.waiting // the actor reads no further message
+	for n := range casts {
+		if err := sys.Cast(t.Context(), a1, actorsys.Message{Name: "Bump", Args: nil}); err != nil {
+			t.Fatalf("cast %d to the busy actor = %v", n+1, err)
 		}
 	}
-	return a1
-}
-
-func TestActorSystem_Call_timeoutWhenMailboxFull(t *testing.T) {
-	sys, b := start(t)
-	a1 := withFullMailbox(t, sys, b)
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
-	defer cancel()
-	if _, err := sys.Call(ctx, a1, actorsys.Message{Name: "Deposit", Args: []any{1}}); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("a call to the full mailbox = %v; want the deadline's error", err)
-	}
-}
-
-func TestActorSystem_Cast_timeoutWhenMailboxFull(t *testing.T) {
-	sys, b := start(t)
-	a1 := withFullMailbox(t, sys, b)
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
-	defer cancel()
-	err := sys.Cast(ctx, a1, actorsys.Message{Name: "Reset", Args: nil})
-	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: cast Reset to "+accounts+" <n.1>: context deadline exceeded" {
-		t.Fatalf("err = %v", err)
+	close(b.vault) // the actor reads its mailbox again
+	balance, err := sys.Call(t.Context(), a1, actorsys.Message{Name: "Deposit", Args: []any{0}})
+	if balance != casts || err != nil {
+		t.Fatalf("the balance after %d Bumps = %v, %v; want every one of them", casts, balance, err)
 	}
 }
 
@@ -514,22 +496,22 @@ func TestActorSystem_Call_fromInsideHandler(t *testing.T) {
 		t.Fatalf("Pull = %v, %v; want 5, the balance of a1", got, err)
 	}
 }
-func TestActorSystem_Broadcast_skipsFullMailbox(t *testing.T) {
+func TestActorSystem_Broadcast_reachesBusyActor(t *testing.T) {
 	sys, b := start(t)
 	listener := opened(t, sys, b, "listener")
 	if err := sys.Cast(t.Context(), listener, actorsys.Message{Name: "Park", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
 	<-b.waiting // the actor reads no further message
-	// NOTE: One broadcast more than a mailbox holds.
-	for n := range 65 {
+	const broadcasts = 1000
+	for n := range broadcasts {
 		if err := sys.Broadcast(rates, actorsys.Message{Name: "Bump", Args: nil}); err != nil {
 			t.Fatalf("broadcast %d = %v", n+1, err)
 		}
 	}
 	close(b.vault) // the actor reads its mailbox again
 	balance, err := sys.Call(t.Context(), listener, actorsys.Message{Name: "Deposit", Args: []any{0}})
-	if balance != 64 || err != nil {
-		t.Fatalf("the balance after 65 broadcast Bumps = %v, %v; want 64, since the full mailbox dropped one", balance, err)
+	if balance != broadcasts || err != nil {
+		t.Fatalf("the balance after %d broadcast Bumps = %v, %v; want every one of them", broadcasts, balance, err)
 	}
 }

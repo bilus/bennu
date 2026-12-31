@@ -70,7 +70,7 @@ func (m Message) Result() <-chan Result { return m.result }
 type Process interface {
 	// String names the process in errors and the log.
 	fmt.Stringer
-	// Cast queues the message for its handler; an actor waits for room until ctx ends, a full view refuses.
+	// Cast queues the message for its handler without waiting; a full view refuses it.
 	Cast(ctx context.Context, m Message) error
 	// Deliver queues the message without waiting and reports whether the process took it.
 	Deliver(m Message) bool
