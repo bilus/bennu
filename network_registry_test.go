@@ -1,6 +1,7 @@
 package bennu_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/bilus/bennu"
@@ -46,5 +47,36 @@ func TestSpawnNamed_nameMustBeUnique(t *testing.T) {
 	}, "the name to be free in the other replica")
 	if next, started, err := hireTally(t, here, "a"); err != nil || !started {
 		t.Fatalf("SpawnNamed after the tally's end = %v, %v, %v; want a new tally", next, started, err)
+	}
+}
+
+func TestSpawnNamed_crashedReplica(t *testing.T) {
+	transport, store := test.NewTransport(), registrytest.NewStore()
+	here := newApp(t, bennu.WithBus(bus.Network(transport)), bennu.WithRegistry(bus.NetworkRegistry(store)))
+	there := newApp(t, bennu.WithBus(bus.Network(transport.Peer())), bennu.WithRegistry(bus.NetworkRegistry(store)))
+	tally, _, err := hireTally(t, there, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found, started, err := hireTally(t, here, "a"); found != tally || started || err != nil {
+		t.Fatalf("SpawnNamed beside the other replica's tally = %v, %v, %v; want %v", found, started, err, tally)
+	}
+	lv := here.Ctx(t.Context())
+	if total, err := tally.Add(lv, 5); total != 5 || err != nil {
+		t.Fatalf("Add before the crash = %v, %v; want 5", total, err)
+	}
+	if err := store.RemoveNode(t.Context(), tally.PID.Node); err != nil { // as when its record expires
+		t.Fatal(err)
+	}
+	test.AssertEventually(t, func() bool {
+		_, err := tally.Total(lv)
+		return errors.Is(err, bennu.ErrNoProcess)
+	}, "ErrNoProcess for the tally of the crashed replica")
+	next, started, err := hireTally(t, here, "a")
+	if err != nil || !started || next.PID.Node == tally.PID.Node {
+		t.Fatalf("SpawnNamed after the crash = %v, %v, %v; want a new tally of this replica", next, started, err)
+	}
+	if total, err := tally.Add(lv, 1); total != 1 || err != nil {
+		t.Fatalf("Add through the Ref from before the crash = %v, %v; want 1 from the new tally", total, err)
 	}
 }
