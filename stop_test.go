@@ -9,8 +9,6 @@ import (
 
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/internal/actortest"
-	"github.com/bilus/bennu/pkg/bus"
-	"github.com/bilus/bennu/test"
 	"github.com/gorilla/websocket"
 )
 
@@ -21,9 +19,7 @@ func hireTally(t *testing.T, app bennu.App, name string) (ref actortest.TallyRef
 }
 
 func TestApp_Stop_freesNames(t *testing.T) {
-	transport, names := test.NewTransport(), bus.LocalRegistry() // names stands for a registry that both replicas share
-	here := newApp(t, bennu.WithBus(bus.Network(transport)), bennu.WithRegistry(names))
-	there := newApp(t, bennu.WithBus(bus.Network(transport.Peer())), bennu.WithRegistry(names))
+	here, there := twoReplicas(t)
 	first, _, err := hireTally(t, there, "a")
 	if err != nil {
 		t.Fatal(err)
