@@ -31,7 +31,7 @@ func (s *ActorSystem) Broadcast(topic actorsys.TopicAddress, m actorsys.Message)
 		return fmt.Errorf("native: broadcast %s: the topic has no type", m.Name)
 	}
 	s.deliverLocal(topic, m)
-	if err := s.bus.Publish(topic, bus.Message{Name: m.Name, Args: m.Args}); err != nil {
+	if err := s.bus.Publish(topic, bus.Message{Name: m.Name, Args: m.Args, Cause: m.Cause}); err != nil {
 		return fmt.Errorf("native: broadcast %s to other processes: %w", m.Name, err)
 	}
 	return nil
@@ -58,7 +58,7 @@ func (s *ActorSystem) subscribeToBus(topic bus.Topic) error {
 		return nil
 	}
 	unsubscribe, err := s.bus.Subscribe(topic, func(m bus.Message) {
-		s.deliverLocal(address, actorsys.Message{Name: m.Name, Args: m.Args})
+		s.deliverLocal(address, actorsys.Message{Name: m.Name, Args: m.Args, Cause: m.Cause})
 	})
 	if err != nil {
 		return fmt.Errorf("native: subscribe to other processes: %w", err)

@@ -17,6 +17,12 @@ func WithActors(lv Ctx, actors actorSystem) Ctx {
 	return lv
 }
 
+// WithCause returns a copy of lv with the cause for outgoing messages.
+func WithCause(lv Ctx, cause bus.Cause) Ctx {
+	lv.cause = cause
+	return lv
+}
+
 // System returns the actor system of lv, or nil outside an engine.
 func System(lv Ctx) any {
 	if lv.actors == nil {
@@ -40,6 +46,7 @@ func Call(lv Ctx, to actorsys.ActorAddress, m actorsys.Message) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("livectx: call %s: %w", m.Name, err)
 	}
+	m.Cause = lv.cause
 	return lv.actors.Call(ctx, pid, m) //nolint:wrapcheck // the actor system names the call
 }
 
@@ -52,6 +59,7 @@ func Cast(lv Ctx, to actorsys.ActorAddress, m actorsys.Message) error {
 	if err != nil {
 		return fmt.Errorf("livectx: cast %s: %w", m.Name, err)
 	}
+	m.Cause = lv.cause
 	return lv.actors.Cast(lv.Context, pid, m) //nolint:wrapcheck // the actor system names the call
 }
 
@@ -60,6 +68,7 @@ func Broadcast(lv Ctx, topic actorsys.TopicAddress, m actorsys.Message) error {
 	if lv.actors == nil {
 		return errNoActors
 	}
+	m.Cause = lv.cause
 	return lv.actors.Broadcast(topic, m) //nolint:wrapcheck // the actor system names the call
 }
 

@@ -1,0 +1,24 @@
+package bus
+
+// EventID identifies one event within a process.
+type EventID struct {
+	Process PID `json:"process"`
+	// Number counts the events of the process from 1.
+	Number uint64 `json:"number"`
+}
+
+// Cause identifies the event whose handler sent a message, and the original event.
+// It is zero for a message from outside a handler.
+type Cause struct {
+	Event  EventID `json:"event"`  //exhaustruct:optional
+	Origin EventID `json:"origin"` //exhaustruct:optional
+}
+
+// Next returns the cause for messages from the handler of the event id, which c caused.
+// With a zero c, the event id is also the origin.
+func (c Cause) Next(id EventID) Cause {
+	if c == (Cause{}) {
+		return Cause{Event: id, Origin: id}
+	}
+	return Cause{Event: id, Origin: c.Origin}
+}

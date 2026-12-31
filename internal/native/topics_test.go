@@ -17,7 +17,9 @@ import (
 type listener struct {
 	full  bool
 	calls []string
-	self  actorsys.PID //exhaustruct:optional
+	// causes holds the cause of each message in calls, by the same index.
+	causes []bus.Cause  //exhaustruct:optional
+	self   actorsys.PID //exhaustruct:optional
 	// onDeliver, when set, runs inside each Deliver.
 	onDeliver func() //exhaustruct:optional
 }
@@ -39,6 +41,7 @@ func (l *listener) Deliver(m actorsys.Message) bool {
 		l.onDeliver()
 	}
 	l.calls = append(l.calls, fmt.Sprint(m.Name, m.Args))
+	l.causes = append(l.causes, m.Cause)
 	return true
 }
 

@@ -29,6 +29,8 @@ type Topic struct {
 type Message struct {
 	Name string
 	Args []any
+	// Cause identifies the event behind the message, and its origin.
+	Cause Cause //exhaustruct:optional
 }
 
 // Bus lets an engine reach a topic's subscribers in other processes.
@@ -136,13 +138,14 @@ func (n *network) Subscribe(topic Topic, deliver func(Message)) (func(), error) 
 
 // wire is the JSON form of a message.
 type wire struct {
-	Name string            `json:"name"`
-	Args []json.RawMessage `json:"args"`
+	Name  string            `json:"name"`
+	Args  []json.RawMessage `json:"args"`
+	Cause Cause             `json:"cause,omitzero"`
 }
 
 // wireOf returns the message with its arguments as JSON.
 func wireOf(m Message) (wire, error) {
-	w := wire{Name: m.Name, Args: make([]json.RawMessage, 0, len(m.Args))}
+	w := wire{Name: m.Name, Args: make([]json.RawMessage, 0, len(m.Args)), Cause: m.Cause}
 	for n, arg := range m.Args {
 		raw, err := json.Marshal(arg)
 		if err != nil {
@@ -195,7 +198,7 @@ func (w wire) message(types []reflect.Type) (Message, error) {
 		}
 		args = append(args, v.Elem().Interface())
 	}
-	return Message{Name: w.Name, Args: args}, nil
+	return Message{Name: w.Name, Args: args, Cause: w.Cause}, nil
 }
 
 // subject returns the topic's subject on a transport. A type's name holds no space, so two topics never share one.

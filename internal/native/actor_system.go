@@ -148,7 +148,7 @@ func (s *ActorSystem) Whereis(ctx context.Context, spec, name string) (actorsys.
 // A process of another node gets the arguments, and returns the reply, in their JSON form.
 func (s *ActorSystem) Call(ctx context.Context, to actorsys.PID, m actorsys.Message) (any, error) {
 	if to.Node != s.node {
-		return s.bus.Call(ctx, to, bus.Message{Name: m.Name, Args: m.Args}, m.ResultType) //nolint:wrapcheck // the bus names the call
+		return s.bus.Call(ctx, to, bus.Message{Name: m.Name, Args: m.Args, Cause: m.Cause}, m.ResultType) //nolint:wrapcheck // the bus names the call
 	}
 	return s.callHere(ctx, to, m)
 }
@@ -172,7 +172,7 @@ func (s *ActorSystem) callHere(ctx context.Context, to actorsys.PID, m actorsys.
 // A cast to a process of another node returns once the bus took the message.
 func (s *ActorSystem) Cast(ctx context.Context, to actorsys.PID, m actorsys.Message) error {
 	if to.Node != s.node {
-		return s.bus.Cast(to, bus.Message{Name: m.Name, Args: m.Args}) //nolint:wrapcheck // the bus names the cast
+		return s.bus.Cast(to, bus.Message{Name: m.Name, Args: m.Args, Cause: m.Cause}) //nolint:wrapcheck // the bus names the cast
 	}
 	running, ok := s.process(to)
 	if !ok {
@@ -253,14 +253,14 @@ func (in incoming) Cast(to actorsys.PID, m bus.Message) error {
 	if !ok {
 		return fmt.Errorf("native: cast %s to %v: %w", m.Name, to, actorsys.ErrNoProcess)
 	}
-	if !running.Deliver(actorsys.Message{Name: m.Name, Args: m.Args}) {
+	if !running.Deliver(actorsys.Message{Name: m.Name, Args: m.Args, Cause: m.Cause}) {
 		return fmt.Errorf("native: cast %s to %s: %w", m.Name, running, actorsys.ErrNoProcess)
 	}
 	return nil
 }
 
 func (in incoming) Call(ctx context.Context, to actorsys.PID, m bus.Message) (any, error) {
-	return in.system.callHere(ctx, to, actorsys.Message{Name: m.Name, Args: m.Args})
+	return in.system.callHere(ctx, to, actorsys.Message{Name: m.Name, Args: m.Args, Cause: m.Cause})
 }
 
 // reportConflict casts the lost name to the actor that held it; the actor's handler decides whether it ends.
@@ -497,16 +497,17 @@ func (s *ActorSystem) run(p *actorProcess) {
 	}
 	started = true
 	close(p.ready)
-	for {
+	for number := uint64(1); ; number++ {
 		// NOTE: A kill ends Take also when messages wait.
 		m, ok := p.inbox.Take(p.ctx.Done())
 		if !ok {
 			return
 		}
+		handlerCtx := livectx.WithCause(lv, m.Cause.Next(bus.EventID{Process: p.self, Number: number}))
 		var value any
 		// A panic becomes the error of its own call; the actor goes on.
 		err := safe.Run(func() (err error) {
-			value, err = dispatch(lv, m)
+			value, err = dispatch(handlerCtx, m)
 			return err
 		})
 		switch {

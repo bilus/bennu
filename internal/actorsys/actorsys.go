@@ -31,6 +31,8 @@ type TopicAddress = bus.TopicAddress
 type Message struct {
 	Name string
 	Args []any
+	// Cause identifies the event behind the message, and its origin.
+	Cause bus.Cause //exhaustruct:optional
 	// ResultType is the type that the caller of another node's process decodes the reply into; nil without a reply.
 	ResultType reflect.Type //exhaustruct:optional
 

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // Ctx supplies callbacks with the process context and page information
@@ -48,6 +50,9 @@ type Ctx struct {
 
 	// callTimeout bounds a call to an actor; zero stands for DefaultCallTimeout.
 	callTimeout time.Duration //exhaustruct:optional
+
+	// cause replaces the cause of each outgoing message.
+	cause bus.Cause //exhaustruct:optional
 }
 
 // Connected reports whether a socket is open: false on the dead render, true on

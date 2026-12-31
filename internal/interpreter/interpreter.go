@@ -19,6 +19,7 @@ import (
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/tree"
+	"github.com/bilus/bennu/pkg/bus"
 )
 
 // View defines the callbacks shared by a view's processes.
@@ -51,6 +52,10 @@ type Interpreter struct {
 	lv    livectx.Ctx
 	state any
 	tree  *tree.Tree
+	// self is the PID from the join, for the ids of events.
+	self actorsys.PID
+	// events is the number of the newest event.
+	events uint64
 }
 
 // Option changes an [Interpreter] that New creates.
@@ -132,7 +137,8 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 		if err := checkClientURL(u, j.ClientURL); err != nil {
 			return err
 		}
-		s.lv = s.newCtx(j, u)
+		s.self = j.Self
+		s.lv = livectx.WithCause(s.newCtx(j, u), s.nextCause(j))
 		state, err := start(s.view, s.lv, j.Self)
 		if err != nil {
 			return err
@@ -254,6 +260,7 @@ func (s *Interpreter) dead() bool { return s.ctx.Err() != nil }
 // ends the process with a crash report for the given phase.
 func (s *Interpreter) handle(during string, m event.Event, handler func(state any) (any, error)) []effect.Effect {
 	var effects []effect.Effect
+	s.lv = livectx.WithCause(s.lv, s.nextCause(m))
 	err := s.guardWithTimeout(m, func() error {
 		state, err := handler(s.state)
 		if err != nil {
@@ -273,6 +280,18 @@ func (s *Interpreter) handle(during string, m event.Event, handler func(state an
 		return s.crash(during, m, err)
 	}
 	return effects
+}
+
+// nextCause numbers the event m and returns the cause for the messages of its handler.
+func (s *Interpreter) nextCause(m event.Event) bus.Cause {
+	s.events++
+	var cause bus.Cause
+	if e, ok := m.(event.ServerEvent); ok {
+		if sent, ok := e.Payload.(actorsys.Message); ok {
+			cause = sent.Cause
+		}
+	}
+	return cause.Next(bus.EventID{Process: s.self, Number: s.events})
 }
 
 // render clears targets, calls v.Render and prefixes its errors with "render:".
