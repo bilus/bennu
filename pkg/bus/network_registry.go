@@ -15,7 +15,8 @@ type RegistryOption func(*networkRegistry)
 //
 // Each node has its own registry over the same store, and a second Join
 // returns an error until leave. Whereis can miss a new name of another node
-// for a moment, until the store's watch reports it.
+// for a moment, until the store's watch reports it. The names of a node that
+// crashed are free once the store's NodeTTL has passed.
 func NetworkRegistry(store RegistryStore, opts ...RegistryOption) Registry {
 	r := &networkRegistry{store: store, refresh: defaultRefresh}
 	for _, opt := range opts {
@@ -82,13 +83,16 @@ func (r *networkRegistry) Register(ctx context.Context, name string, pid PID) (P
 	return process, nil
 }
 
-func (r *networkRegistry) Whereis(_ context.Context, name string) (PID, bool, error) {
+func (r *networkRegistry) Whereis(ctx context.Context, name string) (PID, bool, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	if r.node == nil {
 		return PID{}, false, fmt.Errorf("bus: whereis %q: %w", name, errNotJoined)
 	}
-	process, registered := r.node.lookupProcess(name)
+	process, registered, err := r.node.lookupProcess(ctx, name)
+	if err != nil {
+		return PID{}, false, fmt.Errorf("bus: whereis %q: %w", name, err)
+	}
 	return process, registered, nil
 }
 

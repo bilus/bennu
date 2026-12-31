@@ -15,6 +15,7 @@ type thisNode struct {
 	node        string
 	store       RegistryStore
 	names       *procNameCache
+	nodes       *memberNodeCache
 	stopWatch   func()
 	stopRenewal func()
 }
@@ -33,7 +34,8 @@ func startThisNode(store RegistryStore, node string, refresh time.Duration) (*th
 		return nil, err //nolint:wrapcheck // Join names the operation
 	}
 	names := &procNameCache{entries: map[string]cachedProcName{}}
-	stopWatch, err := store.Watch(names)
+	nodes := &memberNodeCache{self: node, nodes: map[string]struct{}{}}
+	stopWatch, err := store.Watch(cacheWatcher{procNameCache: names, memberNodeCache: nodes})
 	if err != nil {
 		return nil, errors.Join(err, store.RemoveNode(ctx, node))
 	}
@@ -41,6 +43,7 @@ func startThisNode(store RegistryStore, node string, refresh time.Duration) (*th
 		node:        node,
 		store:       store,
 		names:       names,
+		nodes:       nodes,
 		stopWatch:   stopWatch,
 		stopRenewal: startRenewal(store, node, refresh),
 	}, nil
@@ -63,9 +66,16 @@ func (n *thisNode) leave() {
 	}
 }
 
-// lookupProcess returns the process registered under the name, and false for a free name.
-func (n *thisNode) lookupProcess(name string) (process PID, registered bool) {
-	return n.names.lookup(name)
+// lookupProcess returns the process registered under the name, and false when its node no longer runs.
+func (n *thisNode) lookupProcess(ctx context.Context, name string) (PID, bool, error) {
+	process, registered := n.names.lookup(name)
+	if !registered {
+		return PID{}, false, nil
+	}
+	if running, err := n.isRunning(ctx, process.Node); err != nil || !running {
+		return PID{}, false, err
+	}
+	return process, true, nil
 }
 
 // registerProcess gives the node's process a free name, or returns the one that has the name.
@@ -79,10 +89,9 @@ func (n *thisNode) registerProcess(ctx context.Context, name string, pid PID) (P
 	// A caller that gives up inside a write could leave the name with a process that never starts.
 	ctx, cancel := newStoreContext(ctx)
 	defer cancel()
-	// TODO(bilus): Take over the name of a node that no longer runs.
-	registration, _, err := n.store.AddProcess(ctx, name, pid)
+	registration, err := n.addProcess(ctx, name, pid)
 	if err != nil {
-		return PID{}, err //nolint:wrapcheck // Register names the operation
+		return PID{}, err
 	}
 	n.names.record(registration)
 	return registration.Process, nil
@@ -98,6 +107,36 @@ func (n *thisNode) unregisterProcess(name string, pid PID) error {
 	defer cancel()
 	// TODO(bilus): Repeat a failed removal once the store answers again.
 	return n.store.RemoveProcess(ctx, registration) //nolint:wrapcheck // Unregister names the operation
+}
+
+// isRunning reports whether the node is in the store.
+func (n *thisNode) isRunning(ctx context.Context, node string) (bool, error) {
+	if n.nodes.has(node) {
+		return true, nil
+	}
+	// The first name of a new node can arrive before the node itself.
+	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
+	defer cancel()
+	return n.store.HasNode(ctx, node) //nolint:wrapcheck // the caller names the operation
+}
+
+// addProcess registers the process under a free name or under the name of a node that no longer runs.
+// It returns the present registration for another name.
+func (n *thisNode) addProcess(ctx context.Context, name string, process PID) (Registration, error) {
+	for {
+		present, added, err := n.store.AddProcess(ctx, name, process)
+		if err != nil || added {
+			return present, err //nolint:wrapcheck // Register names the operation
+		}
+		if running, err := n.isRunning(ctx, present.Process.Node); err != nil || running {
+			return present, err
+		}
+		next, replaced, err := n.store.ReplaceProcess(ctx, present, process)
+		if err != nil || replaced {
+			return next, err //nolint:wrapcheck // Register names the operation
+		}
+		// Another node has taken or removed the name in the meantime.
+	}
 }
 
 // startRenewal renews the node at each interval; stop waits for a renewal that runs.

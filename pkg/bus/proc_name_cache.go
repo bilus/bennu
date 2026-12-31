@@ -18,16 +18,6 @@ type cachedProcName struct {
 	released bool
 }
 
-var _ RegistryWatcher = (*procNameCache)(nil)
-
-// NodeAdded implements RegistryWatcher.
-func (c *procNameCache) NodeAdded(string) {}
-
-// NodeRemoved implements RegistryWatcher.
-func (c *procNameCache) NodeRemoved(string) {
-	// TODO(bilus): Free the names of the removed node.
-}
-
 // ProcessAdded implements RegistryWatcher.
 func (c *procNameCache) ProcessAdded(r Registration) {
 	c.mu.Lock()
