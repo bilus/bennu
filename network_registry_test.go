@@ -50,10 +50,25 @@ func TestSpawnNamed_nameMustBeUnique(t *testing.T) {
 	}
 }
 
-func TestSpawnNamed_crashedReplica(t *testing.T) {
+// replicaThatExpires returns two replicas and a function that cuts there off from the registry's store.
+// The store loses the record of its node then, as it does after some time without a refresh.
+func replicaThatExpires(t *testing.T) (here, there bennu.App, expire func(node string) (reconnect func())) {
+	t.Helper()
 	transport, store := test.NewTransport(), testregistry.NewStore()
-	here := newApp(t, bennu.WithBus(bus.Network(transport)), bennu.WithRegistry(bus.NetworkRegistry(store)))
-	there := newApp(t, bennu.WithBus(bus.Network(transport.Peer())), bennu.WithRegistry(bus.NetworkRegistry(store)))
+	network := testregistry.NewBadNetworkStore(store)
+	here = newApp(t, bennu.WithBus(bus.Network(transport)), bennu.WithRegistry(bus.NetworkRegistry(store)))
+	there = newApp(t, bennu.WithBus(bus.Network(transport.Peer())), bennu.WithRegistry(bus.NetworkRegistry(network)))
+	return here, there, func(node string) func() {
+		network.CutOff()
+		if err := store.RemoveNode(t.Context(), node); err != nil {
+			t.Fatal(err)
+		}
+		return network.Reconnect
+	}
+}
+
+func TestSpawnNamed_crashedReplica(t *testing.T) {
+	here, there, crash := replicaThatExpires(t)
 	tally, _, err := hireTally(t, there, "a")
 	if err != nil {
 		t.Fatal(err)
@@ -65,9 +80,7 @@ func TestSpawnNamed_crashedReplica(t *testing.T) {
 	if total, err := tally.Add(lv, 5); total != 5 || err != nil {
 		t.Fatalf("Add before the crash = %v, %v; want 5", total, err)
 	}
-	if err := store.RemoveNode(t.Context(), tally.PID.Node); err != nil { // as when its record expires
-		t.Fatal(err)
-	}
+	crash(tally.PID.Node)
 	test.AssertEventually(t, func() bool {
 		_, err := tally.Total(lv)
 		return errors.Is(err, bennu.ErrNoProcess)
