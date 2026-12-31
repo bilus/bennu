@@ -13,7 +13,7 @@ import (
 func TestWithEventLog_entryPerMessage(t *testing.T) {
 	var entries []eventlog.Entry
 	_, b := start(t)
-	sys := native.NewActorSystemWithNode("n", bus.Local(), native.WithEventLog(func(e eventlog.Entry) { entries = append(entries, e) }))
+	sys := native.NewActorSystemWithNode("n", bus.Local(), native.WithEventLog(func(entry func() eventlog.Entry) { entries = append(entries, entry()) }))
 	savings := opened(t, sys, b, "savings")
 	for _, m := range []actorsys.Message{
 		{Name: "Deposit", Args: []any{3}, Cause: click()},

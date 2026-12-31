@@ -33,8 +33,8 @@ type Engine struct {
 	stopped   chan struct{} // closed by killViews
 	killViews func()        // makes every Serve return; later calls do nothing
 
-	handlerTimeout time.Duration        // limits each handler of a view; zero sets no limit
-	record         func(eventlog.Entry) // logs a handled event; nil without an event log
+	handlerTimeout time.Duration     // limits each handler of a view; zero sets no limit
+	record         eventlog.Recorder // logs a handled event
 }
 
 // New creates an empty view registry whose tokens secret signs and maxAge expires.
@@ -42,9 +42,9 @@ type Engine struct {
 // A view ends once one of its handlers has run for handlerTimeout; zero sets no limit.
 // The events of the actors, and of every view except devtools, go to eventLog; nil logs none.
 func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, handlerTimeout time.Duration, eventLog *slog.Logger) (*Engine, error) {
-	var record func(eventlog.Entry)
+	record := eventlog.Discard
 	if eventLog != nil {
-		record = func(entry eventlog.Entry) { entry.Log(eventLog) }
+		record = func(entry func() eventlog.Entry) { entry().Log(eventLog) }
 	}
 	actors, err := native.NewActorSystemWith(on, names, native.WithEventLog(record))
 	if err != nil {

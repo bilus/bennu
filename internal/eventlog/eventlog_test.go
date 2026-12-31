@@ -104,6 +104,13 @@ func TestEntry_Log_nothingWithoutInput(t *testing.T) {
 	}
 }
 
+func TestDiscard_buildsNoEntry(t *testing.T) {
+	eventlog.Discard(func() eventlog.Entry {
+		t.Error("Discard built the entry")
+		return rename()
+	})
+}
+
 func TestClientValues(t *testing.T) {
 	long := strings.Repeat("ą", 150) // 300 bytes
 	method, err := event.NewMethod(livectx.PageID(), "Save")

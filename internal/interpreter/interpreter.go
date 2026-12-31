@@ -57,8 +57,7 @@ type Interpreter struct {
 	self actorsys.PID
 	// events is the number of the newest event.
 	events uint64
-	// record takes the entry of each handled event; nil without an event log.
-	record func(eventlog.Entry)
+	record eventlog.Recorder
 }
 
 // Option changes an [Interpreter] that New creates.
@@ -78,14 +77,14 @@ func WithHandlerTimeout(d time.Duration) Option {
 
 // WithEventLog passes record an entry for each join, client event and server event.
 // An event that Close interrupts gets no entry.
-func WithEventLog(record func(eventlog.Entry)) Option {
+func WithEventLog(record eventlog.Recorder) Option {
 	return func(s *Interpreter) { s.record = record }
 }
 
 // New creates an [Interpreter] for v.
 func New(v View, opts ...Option) *Interpreter {
 	ctx, cancel := context.WithCancelCause(context.Background())
-	s := &Interpreter{view: v, ctx: ctx, cancel: cancel}
+	s := &Interpreter{view: v, ctx: ctx, cancel: cancel, record: eventlog.Discard}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -139,19 +138,18 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 	s.name = j.View
 	s.self = j.Self
 	id, cause := s.nextEvent(j)
-	entry := s.newEventLogEntry(id, cause, j)
+	var took durations
 	var effects []effect.Effect
 	err := s.guardWithTimeout(j, func() error {
 		u, err := url.Parse(j.URL)
 		if err != nil {
 			return fmt.Errorf("token url %q: %w", j.URL, err)
 		}
-		entry.Name = u.Path
 		if err := checkClientURL(u, j.ClientURL); err != nil {
 			return err
 		}
 		s.lv = livectx.WithCause(s.newCtx(j, u), cause.Next(id))
-		if err := timed(&entry.HandlerDuration, func() error {
+		if err := timed(&took.handler, func() error {
 			state, err := start(s.view, s.lv, j.Self)
 			if err == nil {
 				s.state = state
@@ -161,7 +159,7 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 			return err
 		}
 		var t *tree.Tree
-		if err := timed(&entry.RenderDuration, func() (err error) {
+		if err := timed(&took.render, func() (err error) {
 			t, err = render(s.view, s.lv, s.state)
 			return err
 		}); err != nil {
@@ -171,7 +169,7 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 		effects = append(effects, effect.NewRender(t))
 		return nil
 	})
-	s.recordEntry(entry, err)
+	s.recordEvent(id, cause, j, took, err)
 	if err != nil {
 		return s.crash(PhaseJoin, j, err)
 	}
@@ -286,10 +284,10 @@ func (s *Interpreter) dead() bool { return s.ctx.Err() != nil }
 func (s *Interpreter) handle(during string, m event.Event, handler func(state any) (any, error)) []effect.Effect {
 	var effects []effect.Effect
 	id, cause := s.nextEvent(m)
-	entry := s.newEventLogEntry(id, cause, m)
+	var took durations
 	s.lv = livectx.WithCause(s.lv, cause.Next(id))
 	err := s.guardWithTimeout(m, func() error {
-		if err := timed(&entry.HandlerDuration, func() error {
+		if err := timed(&took.handler, func() error {
 			state, err := handler(s.state)
 			if err == nil {
 				s.state = state
@@ -299,7 +297,7 @@ func (s *Interpreter) handle(during string, m event.Event, handler func(state an
 			return err
 		}
 		var next *tree.Tree
-		if err := timed(&entry.RenderDuration, func() (err error) {
+		if err := timed(&took.render, func() (err error) {
 			next, err = render(s.view, s.lv, s.state)
 			return err
 		}); err != nil {
@@ -310,7 +308,7 @@ func (s *Interpreter) handle(during string, m event.Event, handler func(state an
 		effects = append(effects, effect.NewMorph(change))
 		return nil
 	})
-	s.recordEntry(entry, err)
+	s.recordEvent(id, cause, m, took, err)
 	if err != nil {
 		return s.crash(during, m, err)
 	}
@@ -329,15 +327,24 @@ func (s *Interpreter) nextEvent(m event.Event) (bus.EventID, bus.Cause) {
 	return id, bus.Cause{}
 }
 
-// newEventLogEntry describes the event m before its handler runs; it is empty without an event log.
-func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.Event) eventlog.Entry {
-	if s.record == nil {
-		return eventlog.Entry{}
+// newEventLogEntry describes the event m with its durations and its error.
+func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.Event, took durations, err error) eventlog.Entry {
+	e := eventlog.Entry{
+		ID:              id,
+		Cause:           cause,
+		Input:           eventlog.ServerEvent{},
+		Process:         s.name,
+		Name:            "",
+		HandlerDuration: took.handler,
+		RenderDuration:  took.render,
+		Err:             eventlog.FormatError(err),
 	}
-	e := eventlog.Entry{ID: id, Cause: cause, Input: eventlog.ServerEvent{}, Process: s.name, Name: ""}
 	switch m := m.(type) {
 	case event.Join:
 		e.Input = eventlog.Join{}
+		if u, err := url.Parse(m.URL); err == nil {
+			e.Name = u.Path
+		}
 	case event.ClientEvent:
 		e.Name, e.Input = m.Method.String(), eventlog.ClientEvent{ValueAttrs: eventlog.ClientValues(m)}
 	case event.ServerEvent:
@@ -355,13 +362,15 @@ func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.
 	return e
 }
 
-// recordEntry passes the entry with the error of its event to the event log.
-func (s *Interpreter) recordEntry(e eventlog.Entry, err error) {
-	if s.record == nil || s.stoppedByClose(err) {
+// durations holds the time of an event's handler and render; zero for a part that did not run.
+type durations struct{ handler, render time.Duration }
+
+// recordEvent passes the recorder a function that builds the entry of m.
+func (s *Interpreter) recordEvent(id bus.EventID, cause bus.Cause, m event.Event, took durations, err error) {
+	if s.stoppedByClose(err) {
 		return
 	}
-	e.Err = eventlog.FormatError(err)
-	s.record(e)
+	s.record(func() eventlog.Entry { return s.newEventLogEntry(id, cause, m, took, err) })
 }
 
 // timed runs f and sets d to its duration, also when f panics.

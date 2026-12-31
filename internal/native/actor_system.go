@@ -43,9 +43,8 @@ type ActorSystem struct {
 	// stopped refuses new actors.
 	stopped bool //exhaustruct:optional
 	// stop does the work of Stop once and returns its error each time.
-	stop func() error //exhaustruct:optional set by newActorSystem
-	// record takes the entry of each handled message; nil without an event log.
-	record func(eventlog.Entry) //exhaustruct:optional
+	stop   func() error //exhaustruct:optional set by newActorSystem
+	record eventlog.Recorder
 }
 
 // Option configures a new [ActorSystem].
@@ -53,7 +52,7 @@ type Option func(*ActorSystem)
 
 // WithEventLog calls record after each call or cast of an actor.
 // The entry of a call comes before its reply. Actors run record concurrently.
-func WithEventLog(record func(eventlog.Entry)) Option {
+func WithEventLog(record eventlog.Recorder) Option {
 	return func(s *ActorSystem) { s.record = record }
 }
 
@@ -82,6 +81,7 @@ func newActorSystem(node string, on bus.Bus, names bus.Registry, opts ...Option)
 		bus:              on,
 		busSubscriptions: map[actorsys.TopicAddress]func(){},
 		names:            names,
+		record:           eventlog.Discard,
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -545,9 +545,8 @@ func (s *ActorSystem) run(p *actorProcess) {
 			value, err = dispatch(handlerCtx, m)
 			return err
 		})
-		if s.record != nil {
-			s.record(newEventLogEntry(p, id, m, time.Since(began), value, err))
-		}
+		took := time.Since(began)
+		s.record(func() eventlog.Entry { return newEventLogEntry(p, id, m, took, value, err) })
 		switch {
 		case m.ExpectsReply():
 			m.Reply(value, err)

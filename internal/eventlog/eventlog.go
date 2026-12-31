@@ -36,6 +36,13 @@ type Entry struct {
 	Err string //exhaustruct:optional
 }
 
+// Recorder takes a function that builds the entry of a handled event.
+// It calls the function only when it needs the entry.
+type Recorder func(entry func() Entry)
+
+// Discard is a [Recorder] that ignores every event.
+func Discard(func() Entry) {}
+
 // Log writes the entry to logger, at ERROR for a failure and at DEBUG otherwise.
 // It writes nothing for an entry without an input.
 func (e Entry) Log(logger *slog.Logger) {
