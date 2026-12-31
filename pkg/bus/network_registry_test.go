@@ -159,14 +159,14 @@ func TestNetworkRegistry_Whereis_ignoresLateChanges(t *testing.T) {
 	}
 }
 
-// slowStore is a store whose test can act between a change of AddProcess and its return.
-type slowStore struct {
+// badSlowAddStore is a store whose test can act between a change of AddProcess and its return.
+type badSlowAddStore struct {
 	*registrytest.Store
 
 	beforeReturn func()
 }
 
-func (s slowStore) AddProcess(ctx context.Context, name string, process bus.PID) (bus.Registration, bool, error) {
+func (s badSlowAddStore) AddProcess(ctx context.Context, name string, process bus.PID) (bus.Registration, bool, error) {
 	r, added, err := s.Store.AddProcess(ctx, name, process)
 	s.beforeReturn()
 	return r, added, err //nolint:wrapcheck // the store under test
@@ -209,7 +209,7 @@ func TestNetworkRegistry_Register_processEndsMeanwhile(t *testing.T) {
 			here, _ := join(t, s, "here")
 			var there bus.Registry
 			var called atomic.Bool // meanwhile can register a name too
-			there, _ = join(t, slowStore{Store: s, beforeReturn: func() {
+			there, _ = join(t, badSlowAddStore{Store: s, beforeReturn: func() {
 				if called.CompareAndSwap(false, true) {
 					tc.meanwhile(t, here, there)
 				}
@@ -260,14 +260,14 @@ func TestNetworkRegistry_Register_errors(t *testing.T) {
 
 var errCallerLeft = errors.New("the caller left")
 
-// cancelingStore is a store whose caller gives up while AddProcess runs.
-type cancelingStore struct {
+// badCancelingAddStore is a store whose caller gives up while AddProcess runs.
+type badCancelingAddStore struct {
 	*registrytest.Store
 
 	leave context.CancelCauseFunc
 }
 
-func (s cancelingStore) AddProcess(ctx context.Context, name string, process bus.PID) (bus.Registration, bool, error) {
+func (s badCancelingAddStore) AddProcess(ctx context.Context, name string, process bus.PID) (bus.Registration, bool, error) {
 	s.leave(errCallerLeft)
 	return s.Store.AddProcess(ctx, name, process) //nolint:wrapcheck // the store under test
 }
@@ -275,7 +275,7 @@ func (s cancelingStore) AddProcess(ctx context.Context, name string, process bus
 func TestNetworkRegistry_Register_callerLeavesMeanwhile(t *testing.T) {
 	s := registrytest.NewStore()
 	ctx, cancel := context.WithCancelCause(t.Context())
-	r, _ := join(t, cancelingStore{Store: s, leave: cancel}, "here")
+	r, _ := join(t, badCancelingAddStore{Store: s, leave: cancel}, "here")
 	pid := bus.PID{Node: "here", ID: 1}
 	if got, err := r.Register(ctx, "door", pid); got != pid || err != nil {
 		t.Fatalf("Register = %v, %v; want the name that AddProcess wrote", got, err)
@@ -340,16 +340,16 @@ func TestNetworkRegistry_Join_errors(t *testing.T) {
 	}
 }
 
-// unwatchableStore is a store that nobody can watch.
-type unwatchableStore struct{ *registrytest.Store }
+// badUnwatchableStore is a store that nobody can watch.
+type badUnwatchableStore struct{ *registrytest.Store }
 
 var errNoWatch = errors.New("no watch")
 
-func (unwatchableStore) Watch(bus.RegistryWatcher) (func(), error) { return nil, errNoWatch }
+func (badUnwatchableStore) Watch(bus.RegistryWatcher) (func(), error) { return nil, errNoWatch }
 
 func TestNetworkRegistry_Join_failedWatchRemovesNode(t *testing.T) {
 	s := registrytest.NewStore()
-	r := bus.NetworkRegistry(unwatchableStore{Store: s})
+	r := bus.NetworkRegistry(badUnwatchableStore{Store: s})
 	if _, err := r.Join("here", func(bus.NameConflict) {}); !errors.Is(err, errNoWatch) || !strings.HasPrefix(err.Error(), "bus: join") {
 		t.Fatalf("Join = %v; want the error of the watch", err)
 	}

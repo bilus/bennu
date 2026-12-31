@@ -51,12 +51,12 @@ func TestActorSystem_Stop_errorNamesActorThatStillRuns(t *testing.T) {
 	})
 }
 
-// departed is a registry that no node can join.
-type departed struct{ bus.Registry }
+// badUnjoinableRegistry is a registry that no node can join.
+type badUnjoinableRegistry struct{ bus.Registry }
 
 var errDeparted = errors.New("the registry is gone")
 
-func (departed) Join(string, func(bus.NameConflict)) (func(), error) { return nil, errDeparted }
+func (badUnjoinableRegistry) Join(string, func(bus.NameConflict)) (func(), error) { return nil, errDeparted }
 
 // served is a bus that counts the nodes that it serves.
 type served struct {
@@ -72,7 +72,7 @@ func (s *served) Serve(string, bus.Receiver) (func(), error) {
 
 func TestNewActorSystemWith_leavesBusWithoutRegistry(t *testing.T) {
 	on := &served{Bus: bus.Local(), nodes: 0}
-	if _, err := native.NewActorSystemWith(on, departed{Registry: bus.LocalRegistry()}); !errors.Is(err, errDeparted) {
+	if _, err := native.NewActorSystemWith(on, badUnjoinableRegistry{Registry: bus.LocalRegistry()}); !errors.Is(err, errDeparted) {
 		t.Fatalf("NewActorSystemWith = %v; want the registry's error", err)
 	}
 	if on.nodes != 0 {

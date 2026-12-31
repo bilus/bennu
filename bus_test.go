@@ -131,17 +131,17 @@ func TestWithBus_callTimeoutForDeadNode(t *testing.T) {
 	}
 }
 
-// deafTransport refuses every subscription.
-type deafTransport struct{}
+// badDeafTransport refuses every subscription.
+type badDeafTransport struct{}
 
 var errDeaf = errors.New("the transport takes no subscription")
 
-func (deafTransport) Publish(string, []byte) error { return nil }
+func (badDeafTransport) Publish(string, []byte) error { return nil }
 
-func (deafTransport) Subscribe(string, func([]byte)) (func(), error) { return nil, errDeaf }
+func (badDeafTransport) Subscribe(string, func([]byte)) (func(), error) { return nil, errDeaf }
 
 func TestNewApp_errorOfBusThatRefusesToServe(t *testing.T) {
-	if _, err := bennu.NewApp(bennu.WithBus(bus.Network(deafTransport{}))); !errors.Is(err, errDeaf) {
+	if _, err := bennu.NewApp(bennu.WithBus(bus.Network(badDeafTransport{}))); !errors.Is(err, errDeaf) {
 		t.Fatalf("NewApp = %v; want the error of the transport", err)
 	}
 }
