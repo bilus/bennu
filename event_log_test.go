@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"sync"
@@ -56,5 +58,33 @@ func TestWithEventLog(t *testing.T) {
 	}
 	if got := log.lines(); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("the log holds\n%s\nwant the page's events without those of devtools:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestWithEventLog_actorCallNamesItsCause(t *testing.T) {
+	var log logBuffer
+	logger := slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{AddSource: false, Level: slog.LevelDebug, ReplaceAttr: nil}))
+	app := newApp(t, bennu.WithEventLog(logger))
+	home := spawnVisits(t, app.Ctx(t.Context()), "home")
+	mux := http.NewServeMux()
+	mux.Handle(app.Handler("/visit", renderVisitPage, func(bennu.Params) (*visitPage, error) { return &visitPage{label: "", home: home}, nil }))
+	mux.Handle(app.Socket())
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	_, body := get(t, srv.URL+"/visit")
+	join(t, srv.URL+"/visit", body, "home 3, home 4")
+
+	const visits = "process=github.com/bilus/bennu_test.visits name=Next"
+	// NOTE: Init and the render call the actor once each, first for the HTTP response and then for the join.
+	want := []string{
+		`level=DEBUG msg=call /1 ` + visits + ` reply="home 1"`,
+		`level=DEBUG msg=call /2 ` + visits + ` reply="home 2"`,
+		`level=DEBUG msg=call /3 cause=NODE.2/1 origin=NODE.2/1 ` + visits + ` reply="home 3"`,
+		`level=DEBUG msg=call /4 cause=NODE.2/1 origin=NODE.2/1 ` + visits + ` reply="home 4"`,
+		`level=DEBUG msg=join /1 process=/visit name=/visit`,
+	}
+	got := regexp.MustCompile(`=[a-zA-Z0-9]+\.2/1`).ReplaceAllString(strings.Join(log.lines(), "\n"), "=NODE.2/1")
+	if got != strings.Join(want, "\n") {
+		t.Fatalf("the log holds\n%s\nwant\n%s", got, strings.Join(want, "\n"))
 	}
 }

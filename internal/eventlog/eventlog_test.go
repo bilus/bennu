@@ -2,6 +2,8 @@ package eventlog_test
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -11,6 +13,7 @@ import (
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/internal/livectx"
+	"github.com/bilus/bennu/internal/safe"
 	"github.com/bilus/bennu/pkg/bus"
 )
 
@@ -55,6 +58,10 @@ func TestEntry_Log(t *testing.T) {
 	}{
 		"client event": {rename(), `level=DEBUG msg="client event" id=k3f9.7/12 process=/tasks name=Tasks.Edit:Rename values.id=4 values.title="Oat milk" handler=3.812ms render=800µs`},
 		"failed event": {failed, `level=ERROR msg="client event" id=k3f9.7/12 process=/tasks name=Tasks.Edit:Rename handler=3.812ms error="save task 4: title is empty"`},
+		"call with a reply": {
+			eventlog.Entry{ID: bus.EventID{Process: actor, Number: 88}, Kind: eventlog.Call, Process: "shop.Tasks", Name: "Rename", Reply: "{ID:4}", Handler: time.Millisecond},
+			`level=DEBUG msg=call id=k3f9.3/88 process=shop.Tasks name=Rename reply={ID:4} handler=1ms`,
+		},
 		"message with a cause": {
 			eventlog.Entry{
 				ID: bus.EventID{Process: page, Number: 13},
@@ -132,6 +139,21 @@ type task struct {
 	Title string
 }
 
+func TestText(t *testing.T) {
+	for want, value := range map[string]any{
+		"":                               nil,
+		`""`:                             "",
+		"5":                              5,
+		"{ID:4 Title:Milk}":              task{ID: 4, Title: "Milk"},
+		"card":                           card{number: "4111"},
+		strings.Repeat("x", 200) + "...": strings.Repeat("x", 300),
+	} {
+		if got := eventlog.Text(value); got != want {
+			t.Errorf("Text(%v) = %q; want %q", value, got, want)
+		}
+	}
+}
+
 func TestArgs(t *testing.T) {
 	for want, args := range map[string][]any{
 		"":                                     nil,
@@ -142,6 +164,21 @@ func TestArgs(t *testing.T) {
 	} {
 		if got := eventlog.Args(args); got != want {
 			t.Errorf("Args(%v) = %q; want %q", args, got, want)
+		}
+	}
+}
+
+func TestErrorText(t *testing.T) {
+	panicked := safe.Run(func() error { panic("boom") })
+	for want, err := range map[string]error{
+		"":                            nil,
+		"no such task":                errors.New("no such task"),
+		"an error without text":       errors.New(""),
+		"panic: boom":                 panicked,
+		"save task: panic: boom (#4)": fmt.Errorf("save task: %w (#4)", panicked),
+	} {
+		if got := eventlog.ErrorText(err); got != want {
+			t.Errorf("ErrorText(%v) = %q; want %q", err, got, want)
 		}
 	}
 }

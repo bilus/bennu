@@ -33,16 +33,20 @@ type Engine struct {
 	stopped   chan struct{} // closed by killViews
 	killViews func()        // makes every Serve return; later calls do nothing
 
-	handlerTimeout time.Duration // limits each handler of a view; zero sets no limit
-	eventLog       *slog.Logger  // takes the events of the views; nil for no log
+	handlerTimeout time.Duration        // limits each handler of a view; zero sets no limit
+	record         func(eventlog.Entry) // logs a handled event; nil without an event log
 }
 
 // New creates an empty view registry whose tokens secret signs and maxAge expires.
 // Its topics also reach the other processes on the bus.
 // A view ends once one of its handlers has run for handlerTimeout; zero sets no limit.
-// The events of every view except devtools go to eventLog; nil logs none.
+// The events of the actors, and of every view except devtools, go to eventLog; nil logs none.
 func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, handlerTimeout time.Duration, eventLog *slog.Logger) (*Engine, error) {
-	actors, err := native.NewActorSystemWith(on, names)
+	var record func(eventlog.Entry)
+	if eventLog != nil {
+		record = func(entry eventlog.Entry) { entry.Log(eventLog) }
+	}
+	actors, err := native.NewActorSystemWith(on, names, native.WithEventLog(record))
 	if err != nil {
 		return nil, fmt.Errorf("engine: %w", err)
 	}
@@ -54,7 +58,7 @@ func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, ha
 		stopped:        stopped,
 		killViews:      sync.OnceFunc(func() { close(stopped) }),
 		handlerTimeout: handlerTimeout,
-		eventLog:       eventLog,
+		record:         record,
 	}, nil
 }
 
@@ -104,8 +108,8 @@ func (e *Engine) BootView(name string) (*interpreter.Interpreter, error) {
 		return nil, fmt.Errorf("unknown view %q", name)
 	}
 	opts := []interpreter.Option{interpreter.WithCtxHook(e.withActors), interpreter.WithHandlerTimeout(e.handlerTimeout)}
-	if e.eventLog != nil && !isDevtools {
-		opts = append(opts, interpreter.WithEventLog(func(entry eventlog.Entry) { entry.Log(e.eventLog) }))
+	if !isDevtools {
+		opts = append(opts, interpreter.WithEventLog(e.record))
 	}
 	return interpreter.New(v, opts...), nil
 }

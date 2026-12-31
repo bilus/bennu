@@ -127,12 +127,12 @@ func WithPageHandlerTimeout(d time.Duration) AppOption {
 	return func(o *appOptions) { o.pageHandlerTimeout = d }
 }
 
-// WithEventLog logs every event of the pages to logger: at DEBUG, or at ERROR when it failed.
+// WithEventLog logs the events of pages and the messages of actors to logger, at DEBUG, or at ERROR for a failure.
 //
 // A client value shows as [redacted] when its key contains password, secret
 // or token. The log can still show a secret in an error's text, in the input
-// of a key event such as phx-keyup, or in an argument of a message. Implement
-// [slog.LogValuer] on the argument's type to hide it.
+// of a key event such as phx-keyup, or in an argument or a reply of a
+// message. Implement [slog.LogValuer] on that type to hide it.
 func WithEventLog(logger *slog.Logger) AppOption {
 	return func(o *appOptions) { o.eventLog = logger }
 }

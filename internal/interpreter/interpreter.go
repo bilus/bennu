@@ -5,7 +5,6 @@
 package interpreter
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -360,9 +359,7 @@ func (s *Interpreter) recordEntry(e eventlog.Entry, err error) {
 	if s.record == nil || s.stoppedByClose(err) {
 		return
 	}
-	if err != nil {
-		e.Err = cmp.Or(err.Error(), "an error without text")
-	}
+	e.Err = eventlog.ErrorText(err)
 	s.record(e)
 }
 

@@ -2,7 +2,9 @@
 package eventlog
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
+	"github.com/bilus/bennu/internal/safe"
 	"github.com/bilus/bennu/pkg/bus"
 )
 
@@ -32,7 +35,7 @@ type Entry struct {
 	ID    bus.EventID
 	Cause bus.Cause //exhaustruct:optional
 	Kind  Kind
-	// Process is the name of the view.
+	// Process is the name of the view, or of the actor's spec.
 	Process string
 	// Name is the method of an event or a message, the path of a join, or the type of another payload.
 	Name string
@@ -40,9 +43,11 @@ type Entry struct {
 	Values []effect.Attr //exhaustruct:optional
 	// Args holds a message's arguments, from Args.
 	Args string //exhaustruct:optional
+	// Reply holds the reply to a call of an actor, from Text.
+	Reply string //exhaustruct:optional
 	// Handler is the handler's duration; a join counts the mount and Init.
 	Handler time.Duration //exhaustruct:optional
-	// Render is zero when the handler failed.
+	// Render is zero when the handler failed, and for an actor.
 	Render time.Duration //exhaustruct:optional
 	// Err is empty for an event without a failure.
 	Err string //exhaustruct:optional
@@ -86,6 +91,7 @@ func (e Entry) attrs() []slog.Attr {
 	}
 	attrs = append(attrs, slog.Attr{Key: "values", Value: slog.GroupValue(values...)}) // slog omits an empty group
 	text("args", e.Args)
+	text("reply", e.Reply)
 	duration("handler", e.Handler)
 	duration("render", e.Render)
 	text("error", e.Err)
@@ -128,9 +134,34 @@ func Args(args []any) string {
 	}
 	texts := make([]string, 0, len(args))
 	for _, arg := range args {
-		texts = append(texts, fmt.Sprintf("%+v", slog.AnyValue(arg).Resolve().Any()))
+		texts = append(texts, textOf(arg))
 	}
 	return limited("[" + strings.Join(texts, " ") + "]")
+}
+
+// Text returns the value as shortened text, a pair of quotes for an empty text, or "" for nil.
+// A value that implements [slog.LogValuer] appears as its log value.
+func Text(value any) string {
+	if value == nil {
+		return ""
+	}
+	return cmp.Or(limited(textOf(value)), `""`)
+}
+
+func textOf(value any) string {
+	return fmt.Sprintf("%+v", slog.AnyValue(value).Resolve().Any())
+}
+
+// ErrorText returns the error's text, or "" for nil. It leaves out the stack of a [safe.PanicError].
+func ErrorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	var panicked *safe.PanicError
+	if errors.As(err, &panicked) {
+		return strings.ReplaceAll(err.Error(), panicked.Error(), fmt.Sprintf("panic: %v", panicked.Value))
+	}
+	return cmp.Or(err.Error(), "an error without text")
 }
 
 // textLimit is the longest text in bytes, without the dots of a shortened one.

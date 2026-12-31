@@ -15,6 +15,7 @@ import (
 
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/mailbox"
 	"github.com/bilus/bennu/internal/safe"
@@ -43,6 +44,17 @@ type ActorSystem struct {
 	stopped bool //exhaustruct:optional
 	// stop does the work of Stop once and returns its error each time.
 	stop func() error //exhaustruct:optional set by newActorSystem
+	// record takes the entry of each handled message; nil without an event log.
+	record func(eventlog.Entry) //exhaustruct:optional
+}
+
+// Option configures a new [ActorSystem].
+type Option func(*ActorSystem)
+
+// WithEventLog calls record after each call or cast of an actor.
+// The entry of a call comes before its reply. Actors run record concurrently.
+func WithEventLog(record func(eventlog.Entry)) Option {
+	return func(s *ActorSystem) { s.record = record }
 }
 
 // NewActorSystem returns an actor system without processes.
@@ -58,11 +70,11 @@ func NewActorSystem() *ActorSystem {
 // and keeps the names of its actors in the registry.
 //
 // It returns the error of a bus that refuses to serve the system's node.
-func NewActorSystemWith(on bus.Bus, names bus.Registry) (*ActorSystem, error) {
-	return newActorSystem(rand.Text()[:nodeLength], on, names)
+func NewActorSystemWith(on bus.Bus, names bus.Registry, opts ...Option) (*ActorSystem, error) {
+	return newActorSystem(rand.Text()[:nodeLength], on, names, opts...)
 }
 
-func newActorSystem(node string, on bus.Bus, names bus.Registry) (*ActorSystem, error) {
+func newActorSystem(node string, on bus.Bus, names bus.Registry, opts ...Option) (*ActorSystem, error) {
 	s := &ActorSystem{
 		node:             node,
 		processes:        map[actorsys.PID]actorsys.Process{},
@@ -70,6 +82,9 @@ func newActorSystem(node string, on bus.Bus, names bus.Registry) (*ActorSystem, 
 		bus:              on,
 		busSubscriptions: map[actorsys.TopicAddress]func(){},
 		names:            names,
+	}
+	for _, opt := range opts {
+		opt(s)
 	}
 	stopServing, err := on.Serve(node, incoming{system: s})
 	if err != nil {
@@ -463,6 +478,24 @@ func (p *actorProcess) endsBefore(ctx context.Context) bool {
 // Deliver queues a topic's message as a cast; only an ended actor refuses it.
 func (p *actorProcess) Deliver(m actorsys.Message) bool { return p.inbox.Put(m) }
 
+// entryOf describes the message m after the actor p handled it with this result.
+func entryOf(p *actorProcess, id bus.EventID, m actorsys.Message, handler time.Duration, value any, err error) eventlog.Entry {
+	e := eventlog.Entry{
+		ID:      id,
+		Cause:   m.Cause,
+		Kind:    eventlog.Cast,
+		Process: p.spec.Name(),
+		Name:    m.Name,
+		Args:    eventlog.Args(m.Args),
+		Handler: handler,
+		Err:     eventlog.ErrorText(err),
+	}
+	if m.ExpectsReply() {
+		e.Kind, e.Reply = eventlog.Call, eventlog.Text(value)
+	}
+	return e
+}
+
 // run starts the actor by its spec and then runs its handlers in turn, on the actor's own goroutine.
 // When that goroutine ends, by a failed start, a kill or runtime.Goexit, it removes p with its subscriptions.
 func (s *ActorSystem) run(p *actorProcess) {
@@ -503,13 +536,18 @@ func (s *ActorSystem) run(p *actorProcess) {
 		if !ok {
 			return
 		}
-		handlerCtx := livectx.WithCause(lv, m.Cause.Next(bus.EventID{Process: p.self, Number: number}))
+		id := bus.EventID{Process: p.self, Number: number}
+		handlerCtx := livectx.WithCause(lv, m.Cause.Next(id))
+		began := time.Now()
 		var value any
 		// A panic becomes the error of its own call; the actor goes on.
 		err := safe.Run(func() (err error) {
 			value, err = dispatch(handlerCtx, m)
 			return err
 		})
+		if s.record != nil {
+			s.record(entryOf(p, id, m, time.Since(began), value, err))
+		}
 		switch {
 		case m.ExpectsReply():
 			m.Reply(value, err)
