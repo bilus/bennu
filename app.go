@@ -29,6 +29,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"strings"
@@ -61,7 +62,7 @@ func NewApp(opts ...AppOption) (App, error) {
 		// crypto/rand.Read is documented never to fail.
 		_, _ = rand.Read(o.secret)
 	}
-	e, err := engine.New(o.secret, sessionMaxAge, o.bus, o.registry, o.pageHandlerTimeout)
+	e, err := engine.New(o.secret, sessionMaxAge, o.bus, o.registry, o.pageHandlerTimeout, o.eventLog)
 	if err != nil {
 		return App{}, fmt.Errorf("bennu: %w", err)
 	}
@@ -87,6 +88,7 @@ type appOptions struct {
 	socketPath string
 
 	pageHandlerTimeout time.Duration
+	eventLog           *slog.Logger // nil without WithEventLog
 }
 
 // minSecretLen is the output size of HMAC-SHA256, which signs the tokens.
@@ -123,6 +125,16 @@ func WithSessionSecret(secret []byte) AppOption {
 // ends and the browser joins again with a new state. Actors have no such limit.
 func WithPageHandlerTimeout(d time.Duration) AppOption {
 	return func(o *appOptions) { o.pageHandlerTimeout = d }
+}
+
+// WithEventLog logs every event of the pages to logger: at DEBUG, or at ERROR when it failed.
+//
+// A client value shows as [redacted] when its key contains password, secret
+// or token. The log can still show a secret in an error's text, in the input
+// of a key event such as phx-keyup, or in an argument of a message. Implement
+// [slog.LogValuer] on the argument's type to hide it.
+func WithEventLog(logger *slog.Logger) AppOption {
+	return func(o *appOptions) { o.eventLog = logger }
 }
 
 // WithAssetsPath sets the path of the client bundles. It panics for a malformed path.

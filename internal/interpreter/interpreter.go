@@ -5,6 +5,7 @@
 package interpreter
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
+	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/tree"
 	"github.com/bilus/bennu/pkg/bus"
@@ -56,6 +58,8 @@ type Interpreter struct {
 	self actorsys.PID
 	// events is the number of the newest event.
 	events uint64
+	// record takes the entry of each handled event; nil without an event log.
+	record func(eventlog.Entry)
 }
 
 // Option changes an [Interpreter] that New creates.
@@ -71,6 +75,12 @@ func WithCtxHook(hook func(livectx.Ctx) livectx.Ctx) Option {
 // It cancels the handler's context, and the process ends after the handler returns.
 func WithHandlerTimeout(d time.Duration) Option {
 	return func(s *Interpreter) { s.handlerTimeout = d }
+}
+
+// WithEventLog passes record an entry for each join, client event and server event.
+// An event that Close interrupts gets no entry.
+func WithEventLog(record func(eventlog.Entry)) Option {
+	return func(s *Interpreter) { s.record = record }
 }
 
 // New creates an [Interpreter] for v.
@@ -128,30 +138,41 @@ func (s *Interpreter) Handle(m event.Event) (effects []effect.Effect, ended bool
 // join mounts the connected view and returns its rendered tree.
 func (s *Interpreter) join(j event.Join) []effect.Effect {
 	s.name = j.View
+	s.self = j.Self
+	id, cause := s.nextEvent(j)
+	entry := s.entryOf(id, cause, j)
 	var effects []effect.Effect
 	err := s.guardWithTimeout(j, func() error {
 		u, err := url.Parse(j.URL)
 		if err != nil {
 			return fmt.Errorf("token url %q: %w", j.URL, err)
 		}
+		entry.Name = u.Path
 		if err := checkClientURL(u, j.ClientURL); err != nil {
 			return err
 		}
-		s.self = j.Self
-		s.lv = livectx.WithCause(s.newCtx(j, u), s.nextCause(j))
-		state, err := start(s.view, s.lv, j.Self)
-		if err != nil {
+		s.lv = livectx.WithCause(s.newCtx(j, u), cause.Next(id))
+		if err := timed(&entry.Handler, func() error {
+			state, err := start(s.view, s.lv, j.Self)
+			if err == nil {
+				s.state = state
+			}
+			return err
+		}); err != nil {
 			return err
 		}
-		s.state = state
-		t, err := render(s.view, s.lv, state)
-		if err != nil {
+		var t *tree.Tree
+		if err := timed(&entry.Render, func() (err error) {
+			t, err = render(s.view, s.lv, s.state)
+			return err
+		}); err != nil {
 			return err
 		}
 		s.tree = t
 		effects = append(effects, effect.NewRender(t))
 		return nil
 	})
+	s.recordEntry(entry, err)
 	if err != nil {
 		return s.crash(PhaseJoin, j, err)
 	}
@@ -186,12 +207,17 @@ const (
 // and returns a Crash effect containing the report. It returns nil without
 // logging when err is context.Canceled and Close set the cause.
 func (s *Interpreter) crash(during string, m event.Event, err error) []effect.Effect {
-	if errors.Is(err, context.Canceled) && errors.Is(context.Cause(s.ctx), errClosed) {
+	if s.stoppedByClose(err) {
 		return nil
 	}
 	log.Printf("interpreter: %s crashed the process: %v%s", during, err, effect.StackText(err))
 	s.cancel(err)
 	return []effect.Effect{effect.NewCrash(newCrashReport(during, m, err, s.state))}
+}
+
+// stoppedByClose reports whether err comes from the cancellation by Close.
+func (s *Interpreter) stoppedByClose(err error) bool {
+	return errors.Is(err, context.Canceled) && errors.Is(context.Cause(s.ctx), errClosed)
 }
 
 // guardWithTimeout calls f, the handling of m, under guard and the handler timeout.
@@ -260,15 +286,24 @@ func (s *Interpreter) dead() bool { return s.ctx.Err() != nil }
 // ends the process with a crash report for the given phase.
 func (s *Interpreter) handle(during string, m event.Event, handler func(state any) (any, error)) []effect.Effect {
 	var effects []effect.Effect
-	s.lv = livectx.WithCause(s.lv, s.nextCause(m))
+	id, cause := s.nextEvent(m)
+	entry := s.entryOf(id, cause, m)
+	s.lv = livectx.WithCause(s.lv, cause.Next(id))
 	err := s.guardWithTimeout(m, func() error {
-		state, err := handler(s.state)
-		if err != nil {
+		if err := timed(&entry.Handler, func() error {
+			state, err := handler(s.state)
+			if err == nil {
+				s.state = state
+			}
+			return err
+		}); err != nil {
 			return err
 		}
-		s.state = state
-		next, err := render(s.view, s.lv, state)
-		if err != nil {
+		var next *tree.Tree
+		if err := timed(&entry.Render, func() (err error) {
+			next, err = render(s.view, s.lv, s.state)
+			return err
+		}); err != nil {
 			return err
 		}
 		change, _ := tree.Compare(s.tree, next)
@@ -276,22 +311,66 @@ func (s *Interpreter) handle(during string, m event.Event, handler func(state an
 		effects = append(effects, effect.NewMorph(change))
 		return nil
 	})
+	s.recordEntry(entry, err)
 	if err != nil {
 		return s.crash(during, m, err)
 	}
 	return effects
 }
 
-// nextCause numbers the event m and returns the cause for the messages of its handler.
-func (s *Interpreter) nextCause(m event.Event) bus.Cause {
+// nextEvent numbers the event m and returns its id and its cause.
+func (s *Interpreter) nextEvent(m event.Event) (bus.EventID, bus.Cause) {
 	s.events++
-	var cause bus.Cause
+	id := bus.EventID{Process: s.self, Number: s.events}
 	if e, ok := m.(event.ServerEvent); ok {
 		if sent, ok := e.Payload.(actorsys.Message); ok {
-			cause = sent.Cause
+			return id, sent.Cause
 		}
 	}
-	return cause.Next(bus.EventID{Process: s.self, Number: s.events})
+	return id, bus.Cause{}
+}
+
+// entryOf describes the event m before its handler runs; it is empty without an event log.
+func (s *Interpreter) entryOf(id bus.EventID, cause bus.Cause, m event.Event) eventlog.Entry {
+	if s.record == nil {
+		return eventlog.Entry{}
+	}
+	e := eventlog.Entry{ID: id, Cause: cause, Kind: eventlog.ServerEvent, Process: s.name, Name: ""}
+	switch m := m.(type) {
+	case event.Join:
+		e.Kind = eventlog.Join
+	case event.ClientEvent:
+		e.Kind, e.Name, e.Values = eventlog.ClientEvent, m.Method.String(), eventlog.ClientValues(m)
+	case event.ServerEvent:
+		sent, ok := m.Payload.(actorsys.Message)
+		if !ok {
+			e.Name = fmt.Sprintf("%T", m.Payload)
+			break
+		}
+		e.Kind, e.Name, e.Args = eventlog.Cast, sent.Name, eventlog.Args(sent.Args)
+		if sent.ExpectsReply() {
+			e.Kind = eventlog.Call
+		}
+	}
+	return e
+}
+
+// recordEntry passes the entry with the error of its event to the event log.
+func (s *Interpreter) recordEntry(e eventlog.Entry, err error) {
+	if s.record == nil || s.stoppedByClose(err) {
+		return
+	}
+	if err != nil {
+		e.Err = cmp.Or(err.Error(), "an error without text")
+	}
+	s.record(e)
+}
+
+// timed runs f and sets d to its duration, also when f panics.
+func timed(d *time.Duration, f func() error) error {
+	began := time.Now()
+	defer func() { *d = time.Since(began) }()
+	return f()
 }
 
 // render clears targets, calls v.Render and prefixes its errors with "render:".

@@ -1,10 +1,17 @@
 package bus
 
+import "fmt"
+
 // EventID identifies one event within a process.
 type EventID struct {
 	Process PID `json:"process"`
 	// Number counts the events of the process from 1.
 	Number uint64 `json:"number"`
+}
+
+// String returns node.id/number, such as k3f9ab2c.7/12.
+func (id EventID) String() string {
+	return fmt.Sprintf("%s.%d/%d", id.Process.Node, id.Process.ID, id.Number)
 }
 
 // Cause identifies the event whose handler sent a message, and the original event.

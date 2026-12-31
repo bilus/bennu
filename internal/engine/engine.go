@@ -9,10 +9,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"sync"
 	"time"
 
+	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/native"
@@ -32,12 +34,14 @@ type Engine struct {
 	killViews func()        // makes every Serve return; later calls do nothing
 
 	handlerTimeout time.Duration // limits each handler of a view; zero sets no limit
+	eventLog       *slog.Logger  // takes the events of the views; nil for no log
 }
 
 // New creates an empty view registry whose tokens secret signs and maxAge expires.
 // Its topics also reach the other processes on the bus.
 // A view ends once one of its handlers has run for handlerTimeout; zero sets no limit.
-func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, handlerTimeout time.Duration) (*Engine, error) {
+// The events of every view except devtools go to eventLog; nil logs none.
+func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, handlerTimeout time.Duration, eventLog *slog.Logger) (*Engine, error) {
 	actors, err := native.NewActorSystemWith(on, names)
 	if err != nil {
 		return nil, fmt.Errorf("engine: %w", err)
@@ -50,6 +54,7 @@ func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, ha
 		stopped:        stopped,
 		killViews:      sync.OnceFunc(func() { close(stopped) }),
 		handlerTimeout: handlerTimeout,
+		eventLog:       eventLog,
 	}, nil
 }
 
@@ -93,11 +98,16 @@ func (e *Engine) withActors(lv livectx.Ctx) livectx.Ctx { return livectx.WithAct
 func (e *Engine) BootView(name string) (*interpreter.Interpreter, error) {
 	e.mu.Lock()
 	v, ok := e.views[name]
+	isDevtools := name == e.devtools
 	e.mu.Unlock()
 	if !ok {
 		return nil, fmt.Errorf("unknown view %q", name)
 	}
-	return interpreter.New(v, interpreter.WithCtxHook(e.withActors), interpreter.WithHandlerTimeout(e.handlerTimeout)), nil
+	opts := []interpreter.Option{interpreter.WithCtxHook(e.withActors), interpreter.WithHandlerTimeout(e.handlerTimeout)}
+	if e.eventLog != nil && !isDevtools {
+		opts = append(opts, interpreter.WithEventLog(func(entry eventlog.Entry) { entry.Log(e.eventLog) }))
+	}
+	return interpreter.New(v, opts...), nil
 }
 
 // viewID derives a stable DOM ID from name. The container and the
