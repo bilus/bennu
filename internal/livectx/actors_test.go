@@ -28,6 +28,10 @@ func (*clock) Subscribe(bus.Topic, actorsys.PID) error { return nil }
 
 func (*clock) Kill(actorsys.PID) error { return nil }
 
+func (*clock) Whereis(context.Context, string, string) (actorsys.PID, bool, error) {
+	return actorsys.PID{}, false, nil
+}
+
 func TestCall_defaultTimeout(t *testing.T) {
 	t.Parallel()
 	soon, cancel := context.WithTimeout(t.Context(), time.Second)
@@ -48,7 +52,7 @@ func TestCall_defaultTimeout(t *testing.T) {
 			t.Parallel()
 			system := &clock{wait: 0}
 			lv := livectx.WithActors(livectx.New(t.Context(), "", new(url.URL), nil, false), system)
-			if _, err := livectx.Call(c.lv(lv), actorsys.PID{Node: "n", ID: 1}, actorsys.Message{Name: "Total", Args: nil}); err != nil {
+			if _, err := livectx.Call(c.lv(lv), actorsys.ActorAddress{PID: actorsys.PID{Node: "n", ID: 1}, Name: "", Spec: ""}, actorsys.Message{Name: "Total", Args: nil}); err != nil {
 				t.Fatal(err)
 			}
 			if system.wait > c.want || system.wait < c.want-500*time.Millisecond {

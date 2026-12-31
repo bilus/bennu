@@ -100,7 +100,7 @@ func (a *account) Reset(livectx.Ctx) { a.balance = 0 }
 
 // Pull adds the balance of the account from to this account.
 func (a *account) Pull(lv livectx.Ctx, from actorsys.PID) (int, error) {
-	other, err := livectx.Call(lv, from, actorsys.Message{Name: "Deposit", Args: []any{0}})
+	other, err := livectx.Call(lv, actorsys.ActorAddress{PID: from, Name: "", Spec: ""}, actorsys.Message{Name: "Deposit", Args: []any{0}})
 	if err != nil {
 		return 0, fmt.Errorf("pull from %v: %w", from, err)
 	}

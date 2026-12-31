@@ -15,6 +15,15 @@ var ErrNoProcess = bus.ErrNoProcess
 // PID identifies one running process, such as a view, on any node of the application.
 type PID = bus.PID
 
+// ActorAddress tells calls and casts which actor they reach.
+type ActorAddress struct {
+	// PID addresses one process; it counts without a Name alone.
+	PID PID
+	// Name addresses whichever actor of Spec is registered under it at the time of the call.
+	Name string
+	Spec string
+}
+
 // TopicAddress identifies a pub/sub topic.
 type TopicAddress = bus.TopicAddress
 

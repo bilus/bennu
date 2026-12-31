@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/bilus/bennu/internal/actorsys"
@@ -27,23 +28,31 @@ func System(lv Ctx) any {
 // DefaultCallTimeout is how long a call waits for its reply, as in OTP and ergo.
 const DefaultCallTimeout = 5 * time.Second
 
-// Call runs the named handler of the process to and returns its reply.
-// It waits for the call timeout of lv at most.
-func Call(lv Ctx, to actorsys.PID, m actorsys.Message) (any, error) {
+// Call runs the named handler of the actor at to and returns its reply.
+// It waits for the call timeout of lv at most, with the lookup of a name.
+func Call(lv Ctx, to actorsys.ActorAddress, m actorsys.Message) (any, error) {
 	if lv.actors == nil {
 		return nil, errNoActors
 	}
 	ctx, cancel := context.WithTimeout(lv.Context, cmp.Or(lv.callTimeout, DefaultCallTimeout))
 	defer cancel()
-	return lv.actors.Call(ctx, to, m) //nolint:wrapcheck // the actor system names the call
+	pid, err := processAt(ctx, lv.actors, to)
+	if err != nil {
+		return nil, fmt.Errorf("livectx: call %s: %w", m.Name, err)
+	}
+	return lv.actors.Call(ctx, pid, m) //nolint:wrapcheck // the actor system names the call
 }
 
-// Cast queues the named handler of the process to and returns before it runs.
-func Cast(lv Ctx, to actorsys.PID, m actorsys.Message) error {
+// Cast queues the named handler of the actor at to and returns before it runs.
+func Cast(lv Ctx, to actorsys.ActorAddress, m actorsys.Message) error {
 	if lv.actors == nil {
 		return errNoActors
 	}
-	return lv.actors.Cast(lv.Context, to, m) //nolint:wrapcheck // the actor system names the call
+	pid, err := processAt(lv.Context, lv.actors, to)
+	if err != nil {
+		return fmt.Errorf("livectx: cast %s: %w", m.Name, err)
+	}
+	return lv.actors.Cast(lv.Context, pid, m) //nolint:wrapcheck // the actor system names the call
 }
 
 // Broadcast queues the message for each subscriber of the topic.
@@ -77,6 +86,22 @@ type actorSystem interface {
 	Broadcast(topic actorsys.TopicAddress, m actorsys.Message) error
 	Subscribe(topic bus.Topic, sub actorsys.PID) error
 	Kill(to actorsys.PID) error
+	Whereis(ctx context.Context, spec, name string) (holder actorsys.PID, held bool, err error)
+}
+
+// processAt returns the process that a message to the address reaches at this moment.
+func processAt(ctx context.Context, actors actorSystem, to actorsys.ActorAddress) (actorsys.PID, error) {
+	if to.Name == "" {
+		return to.PID, nil
+	}
+	holder, held, err := actors.Whereis(ctx, to.Spec, to.Name)
+	if err != nil {
+		return actorsys.PID{}, err //nolint:wrapcheck // the actor system names the lookup
+	}
+	if !held {
+		return actorsys.PID{}, fmt.Errorf("no %s is registered under %q: %w", to.Spec, to.Name, actorsys.ErrNoProcess)
+	}
+	return holder, nil
 }
 
 var errNoActors = errors.New("livectx: the context has no actor system")
