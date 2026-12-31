@@ -122,12 +122,12 @@ func (s *Store) Watch(w bus.RegistryWatcher) (stop func(), err error) {
 	}
 	go func() {
 		for {
-			tell, open := changes.Take(nil)
+			deliver, open := changes.Take(nil)
 			if !open {
 				return
 			}
 			s.delivery.Lock()
-			tell(w)
+			deliver(w)
 			s.delivery.Unlock()
 		}
 	}()

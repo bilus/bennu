@@ -23,9 +23,9 @@ type disputed struct {
 	keys   map[bus.PID]string // the name that each process registered
 }
 
-func (d *disputed) Join(node string, lost func(bus.NameConflict)) (func(), error) {
-	d.report = lost
-	return d.Registry.Join(node, lost) //nolint:wrapcheck // the test reads the error as it is
+func (d *disputed) Join(node string, onConflict func(bus.NameConflict)) (func(), error) {
+	d.report = onConflict
+	return d.Registry.Join(node, onConflict) //nolint:wrapcheck // the test reads the error as it is
 }
 
 func (d *disputed) Register(ctx context.Context, name string, pid bus.PID) (bus.PID, error) {
@@ -46,10 +46,10 @@ func (d *disputed) take(loser bus.PID) {
 // far is a process of another node.
 var far = actorsys.PID{Node: "far", ID: 7}
 
-// keeperSpec returns the spec of keepers that pass each conflict to lost.
-func keeperSpec(t *testing.T, lost chan bus.NameConflict) actor.Spec {
+// keeperSpec returns the spec of keepers that pass each conflict to conflicts.
+func keeperSpec(t *testing.T, conflicts chan bus.NameConflict) actor.Spec {
 	t.Helper()
-	spec, err := actor.NewSpec[livectx.Ctx](func() (*keeper, error) { return &keeper{Actor: actor.Actor{}, lost: lost}, nil })
+	spec, err := actor.NewSpec[livectx.Ctx](func() (*keeper, error) { return &keeper{Actor: actor.Actor{}, conflicts: conflicts}, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,10 +71,12 @@ func systemWithDisputes(t *testing.T) (*native.ActorSystem, *disputed) {
 type keeper struct {
 	actor.Actor
 
-	lost chan bus.NameConflict
+	conflicts chan bus.NameConflict
 }
 
-func (k *keeper) OnActorNameConflict(_ livectx.Ctx, conflict bus.NameConflict) { k.lost <- conflict }
+func (k *keeper) OnActorNameConflict(_ livectx.Ctx, conflict bus.NameConflict) {
+	k.conflicts <- conflict
+}
 
 func (k *keeper) Alive(livectx.Ctx) (bool, error) { return true, nil }
 
@@ -93,8 +95,8 @@ func TestActorSystem_SpawnNamed_conflictEndsActor(t *testing.T) {
 
 func TestActorSystem_SpawnNamed_conflictReachesOwnHandler(t *testing.T) {
 	sys, names := systemWithDisputes(t)
-	lost := make(chan bus.NameConflict, 1)
-	pid, _, err := sys.SpawnNamed(t.Context(), keeperSpec(t, lost), "keeper/1")
+	conflicts := make(chan bus.NameConflict, 1)
+	pid, _, err := sys.SpawnNamed(t.Context(), keeperSpec(t, conflicts), "keeper/1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +104,7 @@ func TestActorSystem_SpawnNamed_conflictReachesOwnHandler(t *testing.T) {
 	conflict := bus.NameConflict{Name: "keeper/1", Loser: pid, Winner: far}
 	names.take(pid)
 	select {
-	case got := <-lost:
+	case got := <-conflicts:
 		if got != conflict {
 			t.Fatalf("the handler got %v; want %v", got, conflict)
 		}

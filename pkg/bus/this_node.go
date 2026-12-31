@@ -38,14 +38,14 @@ func startThisNode(store RegistryStore, node string, refresh time.Duration) (*th
 		return nil, err //nolint:wrapcheck // Join names the operation
 	}
 	names := &procNameCache{entries: map[string]cachedProcName{}}
-	nodes := &memberNodeCache{self: node, nodes: map[string]struct{}{}, removed: mailbox.New[string]()}
+	nodes := &memberNodeCache{node: node, nodes: map[string]struct{}{}, removedNodes: mailbox.New[string]()}
 	stopWatch, err := store.Watch(cacheWatcher{procNameCache: names, memberNodeCache: nodes})
 	if err != nil {
 		return nil, errors.Join(err, store.RemoveNode(ctx, node))
 	}
 	for other := range names.nodes() {
 		if !nodes.has(other) {
-			nodes.removed.Put(other) // it died before this node joined
+			nodes.removedNodes.Put(other) // it died before this node joined
 		}
 	}
 	n := &thisNode{
@@ -137,16 +137,16 @@ func (n *thisNode) isRunning(ctx context.Context, node string) (bool, error) {
 // It returns the present registration for another name.
 func (n *thisNode) addProcess(ctx context.Context, name string, process PID) (Registration, error) {
 	for {
-		present, added, err := n.store.AddProcess(ctx, name, process)
+		registration, added, err := n.store.AddProcess(ctx, name, process)
 		if err != nil || added {
-			return present, err //nolint:wrapcheck // Register names the operation
+			return registration, err //nolint:wrapcheck // Register names the operation
 		}
-		if running, err := n.isRunning(ctx, present.Process.Node); err != nil || running {
-			return present, err
+		if running, err := n.isRunning(ctx, registration.Process.Node); err != nil || running {
+			return registration, err
 		}
-		next, replaced, err := n.store.ReplaceProcess(ctx, present, process)
+		replacement, replaced, err := n.store.ReplaceProcess(ctx, registration, process)
 		if err != nil || replaced {
-			return next, err //nolint:wrapcheck // Register names the operation
+			return replacement, err //nolint:wrapcheck // Register names the operation
 		}
 		// Another node has taken or removed the name in the meantime.
 	}
@@ -159,7 +159,7 @@ func (n *thisNode) startSweeps() (stop func()) {
 	go func() {
 		defer close(ended)
 		for {
-			node, open := n.nodes.removed.Take(ctx.Done())
+			node, open := n.nodes.removedNodes.Take(ctx.Done())
 			if !open {
 				return
 			}

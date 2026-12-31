@@ -75,7 +75,7 @@ func newActorSystem(node string, on bus.Bus, names bus.Registry) (*ActorSystem, 
 	if err != nil {
 		return nil, fmt.Errorf("native: the node %s takes no message from other nodes: %w", node, err)
 	}
-	leave, err := names.Join(node, s.conflict)
+	leave, err := names.Join(node, s.reportConflict)
 	if err != nil {
 		stopServing()
 		return nil, fmt.Errorf("native: the node %s joins no registry: %w", node, err)
@@ -263,18 +263,18 @@ func (in incoming) Call(ctx context.Context, to actorsys.PID, m bus.Message) (an
 	return in.system.callHere(ctx, to, actorsys.Message{Name: m.Name, Args: m.Args})
 }
 
-// conflict casts the lost name to the actor that held it; the actor's handler decides whether it ends.
+// reportConflict casts the lost name to the actor that held it; the actor's handler decides whether it ends.
 // The actor gets the name of its spawn, without its spec.
-func (s *ActorSystem) conflict(lost bus.NameConflict) {
-	running, _ := s.process(lost.Loser)
+func (s *ActorSystem) reportConflict(conflict bus.NameConflict) {
+	running, _ := s.process(conflict.Loser)
 	p, ok := running.(*actorProcess)
 	if !ok {
 		return // the loser has ended
 	}
-	lost.Name = strings.TrimPrefix(lost.Name, registryKey(p.spec.Name(), ""))
-	err := s.Cast(context.Background(), lost.Loser, actor.NameConflictMessage(lost))
+	conflict.Name = strings.TrimPrefix(conflict.Name, registryKey(p.spec.Name(), ""))
+	err := s.Cast(context.Background(), conflict.Loser, actor.NameConflictMessage(conflict))
 	if err != nil && !errors.Is(err, actorsys.ErrNoProcess) {
-		log.Printf("native: %v keeps the name %q that %v took: %v", lost.Loser, lost.Name, lost.Winner, err)
+		log.Printf("native: %v keeps the name %q that %v took: %v", conflict.Loser, conflict.Name, conflict.Winner, err)
 	}
 }
 
