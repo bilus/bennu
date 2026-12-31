@@ -9,13 +9,13 @@ type Mailbox[T any] struct {
 	queued []T // the waiting messages from head on; the places before it are free
 	head   int
 	closed bool
-	// more holds a value while a message may wait, and closes with the mailbox.
-	more chan struct{}
+	// notEmpty holds a value while a message may wait, and closes with the mailbox.
+	notEmpty chan struct{}
 }
 
 // New returns an empty mailbox without a limit.
 func New[T any]() *Mailbox[T] {
-	return &Mailbox[T]{mu: sync.Mutex{}, queued: nil, head: 0, closed: false, more: make(chan struct{}, 1)}
+	return &Mailbox[T]{mu: sync.Mutex{}, queued: nil, head: 0, closed: false, notEmpty: make(chan struct{}, 1)}
 }
 
 // Put queues m, or returns false once the mailbox is closed.
@@ -40,12 +40,12 @@ func (b *Mailbox[T]) Take(done <-chan struct{}) (T, bool) {
 			return none, false
 		default:
 		}
-		if m, ok := b.next(); ok {
+		if m, ok := b.tryTake(); ok {
 			return m, true
 		}
 		select {
 		case <-done:
-		case _, open := <-b.more:
+		case _, open := <-b.notEmpty:
 			if !open {
 				var none T
 				return none, false
@@ -63,14 +63,14 @@ func (b *Mailbox[T]) Close() {
 	}
 	b.closed = true
 	b.queued, b.head = nil, 0
-	close(b.more)
+	close(b.notEmpty)
 }
 
-// spare is the number of read places before a mailbox moves its queue to smaller memory.
-const spare = 1024
+// compactThreshold is the number of read places before a mailbox moves its queue to smaller memory.
+const compactThreshold = 1024
 
-// next removes the oldest message, and returns false for an empty mailbox.
-func (b *Mailbox[T]) next() (T, bool) {
+// tryTake removes the oldest message, and returns false for an empty mailbox.
+func (b *Mailbox[T]) tryTake() (T, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	var none T
@@ -93,7 +93,7 @@ func (b *Mailbox[T]) compact() {
 	switch {
 	case len(waiting) == 0:
 		b.queued, b.head = b.queued[:0], 0
-	case b.head >= spare && b.head >= len(waiting):
+	case b.head >= compactThreshold && b.head >= len(waiting):
 		// Each move of n messages follows n reads at least.
 		b.queued, b.head = append(make([]T, 0, 2*len(waiting)), waiting...), 0
 	}
@@ -102,7 +102,7 @@ func (b *Mailbox[T]) compact() {
 // signal wakes a reader; the caller holds mu, and the mailbox is open.
 func (b *Mailbox[T]) signal() {
 	select {
-	case b.more <- struct{}{}:
+	case b.notEmpty <- struct{}{}:
 	default:
 	}
 }

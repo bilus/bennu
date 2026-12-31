@@ -48,7 +48,7 @@ func TestWithPageHandlerTimeout_zeroSetsNoLimit(t *testing.T) {
 		if err := desk.wait(); err != nil {
 			t.Fatal(err)
 		}
-		desk.passMinutes(t, 10)
+		desk.sendHeartbeats(t, 10)
 		if err := desk.rename("queued"); err != nil {
 			t.Fatalf("a cast to the page, whose handler runs for 10 minutes = %v", err)
 		}

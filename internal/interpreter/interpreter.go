@@ -124,7 +124,7 @@ func (s *Interpreter) Handle(m event.Event) (effects []effect.Effect, ended bool
 func (s *Interpreter) join(j event.Join) []effect.Effect {
 	s.name = j.View
 	var effects []effect.Effect
-	err := s.limited(j, func() error {
+	err := s.guardWithTimeout(j, func() error {
 		u, err := url.Parse(j.URL)
 		if err != nil {
 			return fmt.Errorf("token url %q: %w", j.URL, err)
@@ -188,29 +188,29 @@ func (s *Interpreter) crash(during string, m event.Event, err error) []effect.Ef
 	return []effect.Effect{effect.NewCrash(newCrashReport(during, m, err, s.state))}
 }
 
-// limited calls f, the handling of m, under guard and the handler timeout.
+// guardWithTimeout calls f, the handling of m, under guard and the handler timeout.
 // After the timeout it cancels the process's context and returns an error, whatever f returns.
-func (s *Interpreter) limited(m event.Event, f func() error) error {
+func (s *Interpreter) guardWithTimeout(m event.Event, f func() error) error {
 	if s.handlerTimeout <= 0 {
 		return guard(f)
 	}
-	late := fmt.Errorf("%s of view %q ran longer than %v", handlerOf(m), s.name, s.handlerTimeout)
+	timeoutErr := fmt.Errorf("%s of view %q ran longer than %v", handlerName(m), s.name, s.handlerTimeout)
 	timer := time.AfterFunc(s.handlerTimeout, func() {
-		log.Printf("interpreter: %v, so its context is canceled", late)
-		s.cancel(late)
+		log.Printf("interpreter: %v, so its context is canceled", timeoutErr)
+		s.cancel(timeoutErr)
 	})
 	err := guard(f)
 	if timer.Stop() {
 		return err
 	}
 	if err == nil {
-		return late
+		return timeoutErr
 	}
-	return fmt.Errorf("%w: %w", late, err)
+	return fmt.Errorf("%w: %w", timeoutErr, err)
 }
 
-// handlerOf names what runs for m, for the log.
-func handlerOf(m event.Event) string {
+// handlerName names what runs for m, for the log.
+func handlerName(m event.Event) string {
 	switch m := m.(type) {
 	case event.Join:
 		return "the join"
@@ -254,7 +254,7 @@ func (s *Interpreter) dead() bool { return s.ctx.Err() != nil }
 // ends the process with a crash report for the given phase.
 func (s *Interpreter) handle(during string, m event.Event, handler func(state any) (any, error)) []effect.Effect {
 	var effects []effect.Effect
-	err := s.limited(m, func() error {
+	err := s.guardWithTimeout(m, func() error {
 		state, err := handler(s.state)
 		if err != nil {
 			return err

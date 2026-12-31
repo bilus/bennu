@@ -27,7 +27,7 @@ func (p *slowPage) HandleServerEvent(lv livectx.Ctx, state any, _ event.ServerEv
 	return state, p.script(lv)
 }
 
-func quick(livectx.Ctx) error { return nil }
+func returnsNil(livectx.Ctx) error { return nil }
 
 func TestWithHandlerTimeout_endsProcess(t *testing.T) {
 	returnsError := func(lv livectx.Ctx) error { <-lv.Done(); return lv.Err() }
@@ -37,9 +37,9 @@ func TestWithHandlerTimeout_endsProcess(t *testing.T) {
 		name           string
 		mount, handler func(livectx.Ctx) error
 	}{
-		{"handler returns the context's error", quick, returnsError},
-		{"handler returns no error", quick, ignoresError},
-		{"handler ignores the context", quick, ignoresContext},
+		{"handler returns the context's error", returnsNil, returnsError},
+		{"handler returns no error", returnsNil, ignoresError},
+		{"handler ignores the context", returnsNil, ignoresContext},
 		{"mount", returnsError, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -63,7 +63,7 @@ func TestWithHandlerTimeout_endsProcess(t *testing.T) {
 func TestWithHandlerTimeout_countsEachHandlerAlone(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := new(slowPage)
-		p.script = quick
+		p.script = returnsNil
 		s := interpreter.New(p, interpreter.WithHandlerTimeout(time.Second))
 		s.Handle(event.Join{View: "/slow", URL: "", ClientURL: "", Session: nil})
 		p.script = func(livectx.Ctx) error { time.Sleep(900 * time.Millisecond); return nil }

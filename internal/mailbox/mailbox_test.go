@@ -111,21 +111,21 @@ func TestMailbox_Close_endsReaderAndRefusesMessages(t *testing.T) {
 
 func TestMailbox_Take_freesMemoryAfterLongQueue(t *testing.T) {
 	box := mailbox.New[[128]byte]()
-	before := heap()
+	before := heapBytes()
 	for range 100_000 {
 		box.Put([128]byte{})
 	}
 	for range 100_000 {
 		box.Take(nil)
 	}
-	if kept := heap() - before; kept > 1<<20 {
+	if kept := heapBytes() - before; kept > 1<<20 {
 		t.Errorf("the empty mailbox keeps %d bytes of a queue of 12.8 MB", kept)
 	}
 	runtime.KeepAlive(box)
 }
 
-// heap returns the bytes in use after a collection.
-func heap() int64 {
+// heapBytes returns the bytes in use after a collection.
+func heapBytes() int64 {
 	runtime.GC()
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)

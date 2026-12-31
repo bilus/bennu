@@ -42,7 +42,7 @@ func TestApp_Socket_endsSilentConnection(t *testing.T) {
 func TestApp_Socket_keepsConnectionWithHeartbeats(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		desk := openPipedDesk(t)
-		desk.passMinutes(t, 5)
+		desk.sendHeartbeats(t, 5)
 		if err := desk.rename("fresh"); err != nil {
 			t.Fatalf("a cast to the page after 5 minutes of heartbeats = %v", err)
 		}
@@ -75,8 +75,8 @@ type pipedDesk struct {
 	wait   func() error // starts a handler that waits for the page's end
 }
 
-// passMinutes passes n minutes with the heartbeats of a browser.
-func (d pipedDesk) passMinutes(t *testing.T, n int) {
+// sendHeartbeats passes n minutes, with a heartbeat every 30 seconds.
+func (d pipedDesk) sendHeartbeats(t *testing.T, n int) {
 	t.Helper()
 	for range 2 * n {
 		time.Sleep(30 * time.Second)

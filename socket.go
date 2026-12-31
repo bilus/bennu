@@ -24,9 +24,9 @@ func (app App) Socket() (string, http.Handler) {
 	return "GET " + app.socketPath + "/websocket", http.HandlerFunc(app.serveSocket)
 }
 
-// silenceLimit ends the connection of a browser that vanished without closing it.
+// idleTimeout ends the connection of a browser that vanished without closing it.
 // NOTE: It exceeds heartbeatIntervalMs of phoenix.js, the 30 seconds between two heartbeats of a page.
-const silenceLimit = 60 * time.Second
+const idleTimeout = 60 * time.Second
 
 // serveSocket upgrades a request with the supported serializer version
 // and delegates the connection to the engine. It closes the connection
@@ -46,13 +46,13 @@ func (app App) serveSocket(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// wsReader fails a read when the browser sends nothing for silenceLimit.
+// wsReader fails a read when the browser sends nothing for idleTimeout.
 type wsReader struct {
 	conn *websocket.Conn
 }
 
 func (r wsReader) ReadMessage() (int, []byte, error) {
-	if err := r.conn.SetReadDeadline(time.Now().Add(silenceLimit)); err != nil {
+	if err := r.conn.SetReadDeadline(time.Now().Add(idleTimeout)); err != nil {
 		return 0, nil, err
 	}
 	return r.conn.ReadMessage()
@@ -69,11 +69,11 @@ type wsWriter struct {
 func newWSWriter(conn *websocket.Conn) *wsWriter { return &wsWriter{conn: conn} }
 
 // Write holds the mutex while sending p as one WebSocket text message.
-// It fails when the browser takes nothing of p for silenceLimit.
+// It fails when the browser takes nothing of p for idleTimeout.
 func (w *wsWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if err := w.conn.SetWriteDeadline(time.Now().Add(silenceLimit)); err != nil {
+	if err := w.conn.SetWriteDeadline(time.Now().Add(idleTimeout)); err != nil {
 		return 0, err
 	}
 	if err := w.conn.WriteMessage(websocket.TextMessage, p); err != nil {
@@ -82,7 +82,7 @@ func (w *wsWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// closed recognizes gorilla close errors, ErrCloseSent and a passed silenceLimit.
+// closed recognizes gorilla close errors, ErrCloseSent and a passed idleTimeout.
 func closed(err error) bool {
 	var ce *websocket.CloseError
 	var ne net.Error
