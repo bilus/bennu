@@ -61,6 +61,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A call to a process whose program has stopped returns `context.DeadlineExceeded` after the call's wait.
 - A cast to another process returns nil once the bus took the message.
 - `test.NewTransport()` and its `Peer()` connect several apps inside one test.
+- `bennu.WithPageHandlerTimeout(d)` limits each handler of a page: 60 seconds by default, 0 for no limit.
 - The example `examples/counters-nats` runs two replicas that share counters over NATS.
 
 ### Changed
@@ -71,6 +72,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** a mount only builds the state; load data, call actors, subscribe and warn in `Init`.
 - **Breaking:** `bennu.WithDevTools` takes a mount with the new signature.
 - **Breaking:** `<Interface>Topic{Name: name}.Method(lv, args)` returns `error` alone; it returned a subscriber count before.
+- A page whose handler runs over the limit ends; its `lv` is canceled and its browser joins again.
+- A connection ends after 60 seconds without a message from the browser; the page connects again.
+- A busy page handles every click and message later; it dropped them once 64 were waiting.
 
 ### Fixed
 
