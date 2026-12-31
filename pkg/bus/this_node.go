@@ -38,7 +38,7 @@ func startThisNode(store RegistryStore, node string, refresh time.Duration) (*th
 		return nil, err //nolint:wrapcheck // Join names the operation
 	}
 	names := &procNameCache{entries: map[string]cachedProcName{}}
-	nodes := &memberNodeCache{node: node, nodes: map[string]struct{}{}, removedNodes: mailbox.New[string]()}
+	nodes := &memberNodeCache{node: node, nodes: map[string]struct{}{}, removedNodes: mailbox.New[string](), renewalRequests: make(chan struct{}, 1)}
 	stopWatch, err := store.Watch(cacheWatcher{procNameCache: names, memberNodeCache: nodes})
 	if err != nil {
 		return nil, errors.Join(err, store.RemoveNode(ctx, node))
@@ -54,9 +54,10 @@ func startThisNode(store RegistryStore, node string, refresh time.Duration) (*th
 		names:       names,
 		nodes:       nodes,
 		stopWatch:   stopWatch,
-		stopRenewal: startRenewal(store, node, refresh),
+		stopRenewal: nil,
 		stopSweeps:  nil,
 	}
+	n.stopRenewal = n.startRenewal(refresh)
 	n.stopSweeps = n.startSweeps()
 	return n, nil
 }
@@ -194,8 +195,9 @@ func (n *thisNode) removeProcess(ctx context.Context, r Registration) error {
 	return n.store.RemoveProcess(ctx, r) //nolint:wrapcheck // sweep names the operation
 }
 
-// startRenewal renews the node at each interval; stop waits for a renewal that runs.
-func startRenewal(store RegistryStore, node string, every time.Duration) (stop func()) {
+// startRenewal renews the node at each interval, and at once when its record has expired.
+// Stop waits for a renewal that runs.
+func (n *thisNode) startRenewal(every time.Duration) (stop func()) {
 	stopped, ended := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(ended)
@@ -206,17 +208,23 @@ func startRenewal(store RegistryStore, node string, every time.Duration) (stop f
 			case <-stopped:
 				return
 			case <-ticker.C:
+			case <-n.nodes.renewalRequests:
 			}
-			ctx, cancel := newStoreContext(context.Background())
-			if err := store.RenewNode(ctx, node); err != nil {
-				log.Printf("bus: renew the node %s in the registry: %v", node, err)
-			}
-			cancel()
+			n.renew()
 		}
 	}()
 	return func() {
 		close(stopped)
 		<-ended
+	}
+}
+
+// renew extends the node's record.
+func (n *thisNode) renew() {
+	ctx, cancel := newStoreContext(context.Background())
+	defer cancel()
+	if err := n.store.RenewNode(ctx, n.node); err != nil {
+		log.Printf("bus: renew the node %s in the registry: %v", n.node, err)
 	}
 }
 

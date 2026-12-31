@@ -19,6 +19,8 @@ type memberNodeCache struct {
 	nodes map[string]struct{}
 	// removedNodes queues the nodes whose names can be left in the store.
 	removedNodes *mailbox.Mailbox[string]
+	// renewalRequests holds a value once the store has lost the record of the cache's own node.
+	renewalRequests chan struct{}
 }
 
 // NodeAdded implements RegistryWatcher.
@@ -33,7 +35,14 @@ func (c *memberNodeCache) NodeRemoved(node string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.nodes, node)
-	c.removedNodes.Put(node)
+	if node != c.node {
+		c.removedNodes.Put(node)
+		return
+	}
+	select {
+	case c.renewalRequests <- struct{}{}:
+	default:
+	}
 }
 
 // has reports whether the node runs, as far as the watch has told; the cache's own node always does.
