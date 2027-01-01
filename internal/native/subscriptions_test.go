@@ -3,12 +3,14 @@ package native_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/livectx"
@@ -99,10 +101,21 @@ func newArena(t *testing.T) arena {
 // open joins the board on the topic and waits for the reply of its mount.
 func (a arena) open(t *testing.T, topic string, b *board) {
 	t.Helper()
-	before := len(a.in.got())
+	before := a.joins()
 	withActors := interpreter.WithCtxHook(func(lv livectx.Ctx) livectx.Ctx { return livectx.WithActors(lv, a.sys) })
 	a.conn.Spawn(interpreter.New(b, withActors), joinOf(topic, "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}))
-	test.AssertEventually(t, func() bool { return len(a.in.got()) > before }, "the join's reply")
+	test.AssertEventually(t, func() bool { return a.joins() > before }, "the join's reply")
+}
+
+// joins counts the replies with a full render, which only a join gets.
+func (a arena) joins() int {
+	joined := 0
+	for _, r := range a.in.got() {
+		if slices.ContainsFunc(r.Effects, func(e effect.Effect) bool { _, ok := e.(effect.Render); return ok }) {
+			joined++
+		}
+	}
+	return joined
 }
 
 // score broadcasts one Added call.
