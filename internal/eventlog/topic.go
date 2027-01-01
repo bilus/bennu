@@ -3,13 +3,21 @@ package eventlog
 import (
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// ViewDebugEvents is the topic of one view: its events, and those of the actors in its chain.
-// It exists for devtools, and its messages are sent only with devtool.KeepEvents.
+// ViewDebugEvents is the topic of one view for its devtools.
 type ViewDebugEvents interface {
+	// OnWarn reports the warnings of one event of the view.
+	OnWarn(lv livectx.Ctx, warnings []effect.Warning)
+	// OnDown reports the end of the view; crash is nil without a crash.
+	OnDown(lv livectx.Ctx, crash *effect.CrashReport)
+
+	// The other methods report the events of the view and of the actors in its chain.
+	// Their messages are sent only with devtool.KeepEvents.
+
 	OnJoin(lv livectx.Ctx, e JoinEntry)
 	OnClientEvent(lv livectx.Ctx, e ClientEventEntry)
 	OnCall(lv livectx.Ctx, e CallEntry)

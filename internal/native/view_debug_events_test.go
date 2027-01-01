@@ -136,14 +136,24 @@ func TestConn_Spawn_monitorJoinsBeforeEvents(t *testing.T) {
 	}
 }
 
-func TestConn_Spawn_subscribesNoneWithoutViewDebugEvents(t *testing.T) {
-	c := newMonitoredConn(t)
-	c.spawnMonitor()
-	c.spawnPage()
-	c.broadcast(t, c.sys.RegisterView(new(listener)).Node, 2)
-	select {
-	case m := <-c.monitor.events:
-		t.Fatalf("the monitor got %+v; want no event", m)
-	case <-time.After(50 * time.Millisecond):
+func TestConn_Spawn_subscribesAtBusOnlyWithViewDebugEvents(t *testing.T) {
+	for name, tt := range map[string]struct {
+		opts []native.Option
+		want int32
+	}{
+		"without": {opts: nil, want: 0},
+		"with":    {opts: []native.Option{native.WithViewDebugEvents()}, want: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sys, counting := newCountingSystem(t, tt.opts...)
+			c := native.NewConn(sys, keepReply)
+			defer c.Close()
+			collect(c)
+			c.Spawn(interpreter.New(new(page)), joinOf("monitor", "", "", joinOfView("monitor")))
+			c.Spawn(interpreter.New(new(page)), joinOf("page", "", "", joinOfView("page")), "monitor")
+			if got := counting.subscribed.Load(); got != tt.want {
+				t.Fatalf("the bus got %d subscriptions; want %d", got, tt.want)
+			}
+		})
 	}
 }

@@ -60,7 +60,7 @@ func (c *Conn[T]) Replies() <-chan T { return c.replies }
 
 // Spawn starts an interpreter for the join's topic and delivers join as its
 // first message. With an actor system, the processes of the monitor topics get
-// its [ViewEvents], and with [WithViewDebugEvents] also its events.
+// its [eventlog.ViewDebugEvents].
 // After Close it starts nothing.
 func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessage, monitors ...string) {
 	c.mu.Lock()
@@ -88,19 +88,22 @@ func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessag
 	}
 }
 
-// subscribeMonitor subscribes monitor to the topics of page, and logs any error.
+// subscribeMonitor subscribes monitor to the topic of page, and logs any error.
 func (c *Conn[T]) subscribeMonitor(monitor, page *topicWorker) {
 	if c.actors == nil {
 		return
 	}
-	if err := c.actors.SubscribeLocalOnly(newViewTopic(page.self), monitor.self); err != nil {
+	topic := eventlog.NewViewDebugTopic(page.self)
+	if err := c.actors.SubscribeLocalOnly(topic, monitor.self); err != nil {
 		log.Printf("native: %s does not monitor %s: %v", monitor.topic, page.topic, err)
 	}
 	if !c.actors.viewDebugEvents {
 		return
 	}
-	if err := c.actors.Subscribe(eventlog.NewViewDebugTopic(page.self), monitor.self); err != nil {
-		log.Printf("native: %s gets no events of %s: %v", monitor.topic, page.topic, err)
+	// NOTE: A separate step, so the monitor gets the messages of this node when the bus fails.
+	// The topic holds each subscriber once, so no message arrives twice.
+	if err := c.actors.Subscribe(topic, monitor.self); err != nil {
+		log.Printf("native: %s gets no events of %s from other nodes: %v", monitor.topic, page.topic, err)
 	}
 }
 
@@ -142,7 +145,7 @@ type topicWorker struct {
 	topic   string
 	joinRef string                               // join reference used for actor messages to this process
 	mbox    *mailbox.Mailbox[message.AnyMessage] // deleteTopic closes it to stop the worker
-	// monitors lists the topics whose processes get this one's ViewEvents.
+	// monitors lists the topics whose processes get this one's ViewDebugEvents.
 	monitors []string
 	// self is the view's PID in the actor system; zero without one.
 	self actorsys.PID //exhaustruct:optional
@@ -189,7 +192,7 @@ func (c *Conn[T]) run(w *topicWorker) error {
 	if err != nil {
 		crash = c.crashed(w, err)
 	}
-	c.notifyMonitors(w, downMessage(crash))
+	c.broadcastDebugEvent(w, downMessage(crash))
 	return err
 }
 
@@ -215,7 +218,7 @@ func (c *Conn[T]) loop(w *topicWorker) (*effect.CrashReport, error) {
 			}
 		}
 		if len(warnings) > 0 {
-			c.notifyMonitors(w, warnMessage(warnings))
+			c.broadcastDebugEvent(w, warnMessage(warnings))
 		}
 		if ended {
 			return crashOf(effects), nil

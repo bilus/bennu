@@ -1,6 +1,7 @@
 package native_test
 
 import (
+	"errors"
 	"reflect"
 	"sync/atomic"
 	"testing"
@@ -17,6 +18,7 @@ type countingBus struct {
 	bus.Bus
 
 	published, subscribed atomic.Int32
+	refuses               bool // makes Subscribe fail
 }
 
 func (b *countingBus) Publish(bus.TopicAddress, bus.Message) error {
@@ -25,15 +27,18 @@ func (b *countingBus) Publish(bus.TopicAddress, bus.Message) error {
 }
 
 func (b *countingBus) Subscribe(bus.Topic, func(bus.Message)) (func(), error) {
+	if b.refuses {
+		return nil, errors.New("no connection")
+	}
 	b.subscribed.Add(1)
 	return func() {}, nil
 }
 
-func newCountingSystem(t *testing.T) (*native.ActorSystem, *countingBus) {
+func newCountingSystem(t *testing.T, opts ...native.Option) (*native.ActorSystem, *countingBus) {
 	t.Helper()
 	counting := new(countingBus)
 	counting.Bus = bus.Local()
-	sys, err := native.NewActorSystemWith(counting, bus.LocalRegistry())
+	sys, err := native.NewActorSystemWith(counting, bus.LocalRegistry(), opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,6 +55,27 @@ func (b *countingBus) staysLocal(t *testing.T) {
 
 func TestConn_Spawn_crashReportStaysOnNode(t *testing.T) {
 	sys, counting := newCountingSystem(t)
+	checkMonitorGetsCrash(t, sys)
+	counting.staysLocal(t)
+}
+
+func TestConn_Spawn_crashReportStaysOnNodeWithViewDebugEvents(t *testing.T) {
+	sys, counting := newCountingSystem(t, native.WithViewDebugEvents())
+	checkMonitorGetsCrash(t, sys)
+	if got := counting.published.Load(); got != 0 {
+		t.Fatalf("the bus got %d messages; want none", got)
+	}
+}
+
+func TestConn_Spawn_monitorGetsCrashReportWithoutBus(t *testing.T) {
+	sys, counting := newCountingSystem(t, native.WithViewDebugEvents())
+	counting.refuses = true
+	checkMonitorGetsCrash(t, sys)
+}
+
+// checkMonitorGetsCrash fails the test unless the monitor of a crashing page gets its report.
+func checkMonitorGetsCrash(t *testing.T, sys *native.ActorSystem) {
+	t.Helper()
 	c := native.NewConn(sys, keepReply)
 	defer c.Close()
 	collect(c)
@@ -67,7 +93,6 @@ func TestConn_Spawn_crashReportStaysOnNode(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the monitor got no crash report")
 	}
-	counting.staysLocal(t)
 }
 
 func TestActorSystem_BroadcastLocalOnly_reachesSubscribersOfThisNode(t *testing.T) {
@@ -102,5 +127,21 @@ func TestActorSystem_Subscribe_reachesBusAfterSubscribeLocalOnly(t *testing.T) {
 	}
 	if got := counting.subscribed.Load(); got != 1 {
 		t.Fatalf("the bus got %d subscriptions; want 1", got)
+	}
+}
+
+func TestActorSystem_Subscribe_deliversOnceAfterSubscribeLocalOnly(t *testing.T) {
+	sys, _ := newCountingSystem(t)
+	topic := bus.NewTopic(scores, nil)
+	sub := new(listener)
+	view := sys.RegisterView(sub)
+	if err := errors.Join(sys.SubscribeLocalOnly(topic, view), sys.Subscribe(topic, view)); err != nil {
+		t.Fatal(err)
+	}
+	if err := sys.Broadcast(scores, actorsys.Message{Name: "Added", Args: []any{5}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := sub.calls; !reflect.DeepEqual(got, []string{"Added[5]"}) {
+		t.Fatalf("the subscriber got %+v; want one message", got)
 	}
 }

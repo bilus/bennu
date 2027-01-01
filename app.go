@@ -88,7 +88,8 @@ type AppOption func(*appoptions.Options)
 const devtoolsName = "devtools"
 
 // WithDevTools installs a development view alongside every page.
-// *T needs the methods of [ViewEvents].
+// *T needs the methods OnWarn(Ctx, []Warning) and OnDown(Ctx, *CrashReport).
+// The report is nil when the page ends without a crash.
 func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Params) (*T, error)) AppOption {
 	return func(o *appoptions.Options) {
 		o.DevtoolsEvents = false // an earlier option can have set it for another view

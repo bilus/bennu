@@ -4,11 +4,7 @@ package bennu
 
 import (
 	"github.com/bilus/bennu/internal/effect"
-	"github.com/bilus/bennu/internal/native"
 )
-
-// ViewEvents holds the devtools handlers of a page's warnings and of its end.
-type ViewEvents = native.ViewEvents
 
 // Warning is one warning, as lv.Warn recorded it.
 type Warning = effect.Warning
