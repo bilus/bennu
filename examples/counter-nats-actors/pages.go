@@ -66,17 +66,17 @@ func (v *counterView) Init(lv bennu.Ctx) error {
 
 // Inc is the handler of the plus button.
 func (v *counterView) Inc(lv bennu.Ctx) {
-	v.call(lv, func(counter CounterRef) error { return counter.Add(lv, 1) })
+	v.call(lv, func(counter CounterRef) (Count, error) { return counter.Add(lv, 1) })
 }
 
 // Dec is the handler of the minus button.
 func (v *counterView) Dec(lv bennu.Ctx) {
-	v.call(lv, func(counter CounterRef) error { return counter.Add(lv, -1) })
+	v.call(lv, func(counter CounterRef) (Count, error) { return counter.Add(lv, -1) })
 }
 
 // Reset is the handler of the reset button.
 func (v *counterView) Reset(lv bennu.Ctx) {
-	v.call(lv, func(counter CounterRef) error { return counter.Reset(lv) })
+	v.call(lv, func(counter CounterRef) (Count, error) { return counter.Reset(lv) })
 }
 
 // Changed shows the count that the actor announced.
@@ -97,15 +97,19 @@ func (v *counterView) Owner() string { return v.count.Owner }
 // LastCallFailed reports whether the last click changed nothing.
 func (v *counterView) LastCallFailed() bool { return v.lastCallFailed }
 
-// call passes the counter's actor to change; after a failure the page keeps its count and says so.
+// call passes the counter's actor to change and shows the returned count.
+// After a failure the page keeps its count and says so.
 // It looks the actor up each time, since the replica of the last one can have ended.
-func (v *counterView) call(lv bennu.Ctx, change func(CounterRef) error) {
+func (v *counterView) call(lv bennu.Ctx, change func(CounterRef) (Count, error)) {
 	counter, err := findCounter(lv, v.id, v.replica, v.count.N)
+	var count Count
 	if err == nil {
-		err = change(counter)
+		count, err = change(counter)
 	}
 	v.lastCallFailed = err != nil
 	if v.lastCallFailed {
 		lv.Warn("change failed", "counter", v.id, "error", err.Error())
+		return
 	}
+	v.count = count
 }

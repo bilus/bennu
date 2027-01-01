@@ -26,16 +26,14 @@ func (ref_qd1 CounterRef) Get(lv_qd2 bennu.Ctx) (Count, error) {
 	return livegen.Call[Count](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Get")
 }
 
-// Add runs the handler Add and returns its error.
-func (ref_qd1 CounterRef) Add(lv_qd2 bennu.Ctx, delta_qd3 int) error {
-	_, err_qd4 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Add", delta_qd3)
-	return err_qd4
+// Add runs the handler Add and returns its reply.
+func (ref_qd1 CounterRef) Add(lv_qd2 bennu.Ctx, delta_qd3 int) (Count, error) {
+	return livegen.Call[Count](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Add", delta_qd3)
 }
 
-// Reset runs the handler Reset and returns its error.
-func (ref_qd1 CounterRef) Reset(lv_qd2 bennu.Ctx) error {
-	_, err_qd3 := livegen.Call[any](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Reset")
-	return err_qd3
+// Reset runs the handler Reset and returns its reply.
+func (ref_qd1 CounterRef) Reset(lv_qd2 bennu.Ctx) (Count, error) {
+	return livegen.Call[Count](lv_qd2, livegen.NewActorAddress[Counter](ref_qd1.PID, ref_qd1.Name), "Reset")
 }
 
 // CounterEventsTopic addresses the CounterEvents topic at Name.

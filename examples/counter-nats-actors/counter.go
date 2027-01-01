@@ -25,14 +25,17 @@ type CounterEvents interface {
 // Get returns the count.
 func (c *Counter) Get(bennu.Ctx) (Count, error) { return c.count, nil }
 
-// Add changes the count by delta.
-func (c *Counter) Add(lv bennu.Ctx, delta int) error { return c.set(lv, c.count.N+delta) }
+// Add changes the count by delta and returns it.
+func (c *Counter) Add(lv bennu.Ctx, delta int) (Count, error) { return c.set(lv, c.count.N+delta), nil }
 
-// Reset sets the count to zero.
-func (c *Counter) Reset(lv bennu.Ctx) error { return c.set(lv, 0) }
+// Reset sets the count to zero and returns it.
+func (c *Counter) Reset(lv bennu.Ctx) (Count, error) { return c.set(lv, 0), nil }
 
-// set stores the count and sends it to the counter's pages.
-func (c *Counter) set(lv bennu.Ctx, n int) error {
+// set stores the count and announces it. Pages that miss it are right again after the next change.
+func (c *Counter) set(lv bennu.Ctx, n int) Count {
 	c.count.N = n
-	return CounterEventsTopic{Name: c.id}.Changed(lv, c.count)
+	if err := (CounterEventsTopic{Name: c.id}).Changed(lv, c.count); err != nil {
+		lv.Warn("announce failed", "counter", c.id, "error", err.Error())
+	}
+	return c.count
 }
