@@ -340,20 +340,25 @@ func TestNetworkRegistry_Join_errors(t *testing.T) {
 	}
 }
 
-// badUnwatchableStore is a store that nobody can watch.
+// badUnwatchableStore is a store whose Watch fails, later than any other operation would.
 type badUnwatchableStore struct{ *testregistry.Store }
 
 var errNoWatch = errors.New("no watch")
 
-func (badUnwatchableStore) Watch(bus.RegistryWatcher) (func(), error) { return nil, errNoWatch }
+func (badUnwatchableStore) Watch(bus.RegistryWatcher) (func(), error) {
+	time.Sleep(6 * time.Second)
+	return nil, errNoWatch
+}
 
 func TestNetworkRegistry_Join_failedWatchRemovesNode(t *testing.T) {
-	s := testregistry.NewStore()
-	r := bus.NetworkRegistry(badUnwatchableStore{Store: s})
-	if _, err := r.Join("here", func(bus.NameConflict) {}); !errors.Is(err, errNoWatch) || !strings.HasPrefix(err.Error(), "bus: join") {
-		t.Fatalf("Join = %v; want the error of the watch", err)
-	}
-	join(t, s, "here")
+	synctest.Test(t, func(t *testing.T) {
+		s := testregistry.NewStore()
+		r := bus.NetworkRegistry(badUnwatchableStore{Store: s})
+		if _, err := r.Join("here", func(bus.NameConflict) {}); !errors.Is(err, errNoWatch) || !strings.HasPrefix(err.Error(), "bus: join") {
+			t.Fatalf("Join = %v; want the error of the watch", err)
+		}
+		join(t, s, "here")
+	})
 }
 
 // badPanickingRenewStore is a store that panics in its second renewal, the first one after Join.

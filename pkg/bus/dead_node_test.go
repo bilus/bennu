@@ -295,15 +295,16 @@ func TestNetworkRegistry_Join_keepsNamesOfReturnedNode(t *testing.T) {
 	})
 }
 
-// badHangingRemoveStore is a store whose RemoveProcess waits for the end of its context, for the names of the node dead.
+// badHangingRemoveStore is a store whose RemoveProcess waits for the end of its context, for the names of one node.
 type badHangingRemoveStore struct {
 	*testregistry.Store
 
+	node  string
 	ended *atomic.Bool // the removal has returned
 }
 
 func (s badHangingRemoveStore) RemoveProcess(ctx context.Context, r bus.Registration) error {
-	if r.Process.Node != "dead" {
+	if r.Process.Node != s.node {
 		return s.Store.RemoveProcess(ctx, r) //nolint:wrapcheck // the store under test
 	}
 	<-ctx.Done()
@@ -314,7 +315,7 @@ func (s badHangingRemoveStore) RemoveProcess(ctx context.Context, r bus.Registra
 
 func TestNetworkRegistry_Join_leaveInterruptsRemoval(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := badHangingRemoveStore{Store: testregistry.NewStore(), ended: new(atomic.Bool)}
+		s := badHangingRemoveStore{Store: testregistry.NewStore(), node: "dead", ended: new(atomic.Bool)}
 		addDeadNode(t, s.Store, "door")
 		time.Sleep(s.NodeTTL() + time.Millisecond)
 		_, leave := join(t, s, "here")
@@ -324,5 +325,17 @@ func TestNetworkRegistry_Join_leaveInterruptsRemoval(t *testing.T) {
 		if took := time.Since(start); !s.ended.Load() || took > time.Second {
 			t.Fatalf("leave took %v, and the removal had ended: %v; want an interrupted removal before leave returns", took, s.ended.Load())
 		}
+	})
+}
+
+func TestNetworkRegistry_Join_leaveRemovesNodeAfterHangingRemovals(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := badHangingRemoveStore{Store: testregistry.NewStore(), node: "here", ended: new(atomic.Bool)}
+		here, leave := join(t, s, "here")
+		there, _ := join(t, s.Store, "there")
+		register(t, here, "door", bus.PID{Node: "here", ID: 1})
+		leave()
+		synctest.Wait()
+		register(t, there, "door", bus.PID{Node: "there", ID: 1})
 	})
 }

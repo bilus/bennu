@@ -45,7 +45,7 @@ func startThisNode(store RegistryStore, node string, refresh time.Duration, onCo
 	nodes := &memberNodeCache{node: node, nodes: map[string]struct{}{}, removedNodes: mailbox.New[string](), renewalRequests: make(chan struct{}, 1)}
 	stopWatch, err := store.Watch(cacheWatcher{procNameCache: names, memberNodeCache: nodes})
 	if err != nil {
-		return nil, errors.Join(err, store.RemoveNode(ctx, node))
+		return nil, errors.Join(err, removeNode(store, node))
 	}
 	for other := range names.nodes() {
 		if !nodes.has(other) {
@@ -82,10 +82,18 @@ func (n *thisNode) leave() {
 	}
 	n.stopWatch()
 	// NOTE: The node goes last, so no other node takes these names for those of a dead node.
-	errs = append(errs, n.store.RemoveNode(ctx, n.node))
+	errs = append(errs, removeNode(n.store, n.node))
 	if err := errors.Join(errs...); err != nil {
 		log.Printf("bus: the node %s leaves names in the registry: %v", n.node, err)
 	}
+}
+
+// removeNode removes the node from the store, with a time limit of its own.
+// Without the node, the other nodes remove the names that it still has.
+func removeNode(store RegistryStore, node string) error {
+	ctx, cancel := newStoreContext(context.Background())
+	defer cancel()
+	return store.RemoveNode(ctx, node) //nolint:wrapcheck // the callers name the operation
 }
 
 // lookupProcess returns the process registered under the name, and false when its node no longer runs.
