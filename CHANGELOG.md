@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The Events tab of devtools keeps the last 1,000 events; it kept 100 before.
+
 ## [0.1.0] - 2027-01-01
 
 ### Added

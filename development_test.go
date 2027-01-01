@@ -135,6 +135,15 @@ func readFrameContaining(t *testing.T, conn *websocket.Conn, topic, text string)
 	}
 }
 
+// openEventsTab opens the devtools panel with the list of events.
+func openEventsTab(t *testing.T, conn *websocket.Conn, devTopic string) {
+	t.Helper()
+	for _, event := range []string{"Toggle", "ListEvents"} {
+		click(t, conn, devTopic, event)
+		readFrame(t, conn, devTopic)
+	}
+}
+
 // TestDevelopmentModeSmoke checks devtools placement, independent joins
 // and delivery of a mount warning as a diff.
 func TestDevelopmentModeSmoke(t *testing.T) {
@@ -327,6 +336,7 @@ func TestEnable_listsEventsOfThePage(t *testing.T) {
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
 	readFrame(t, conn, devTopic)
+	openEventsTab(t, conn, devTopic)
 	topic := joinProbe(t, srv, conn)
 	if p := string(readFrame(t, conn, devTopic).Payload); !strings.Contains(p, `"join"`) || !strings.Contains(p, "/probe") {
 		t.Fatalf("devtools got %s; want a diff with the page's join", p)
@@ -391,6 +401,7 @@ func TestWithGlobalViewDebugEvents_listsActorOfAnotherApp(t *testing.T) {
 			conn := dial(t, srv)
 			devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
 			readFrame(t, conn, devTopic)
+			openEventsTab(t, conn, devTopic)
 			joinProbe(t, srv, conn)
 			if p := string(readFrame(t, conn, devTopic).Payload); !strings.Contains(p, tt.want) {
 				t.Fatalf("devtools got %s; want a diff with the kind %s", p, tt.want)

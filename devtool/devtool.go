@@ -49,7 +49,7 @@ type devtools struct {
 const warningLimit = 100
 
 // eventLimit caps the number of events in the list.
-const eventLimit = 100
+const eventLimit = 1000
 
 // warning pairs an bennu.Warning with its number among all warnings received.
 type warning struct {

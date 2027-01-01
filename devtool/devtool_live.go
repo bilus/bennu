@@ -63,88 +63,95 @@ func devtoolsPageTree(lv bennu.Ctx, d *devtools) (*livegen.Tree, error) {
 	style_qd15, names_qd16 := livegen.ClassAttr(lv, []any{/*line devtool.templ:61:45*/templ.KV("bennu-devtools-unlisted", !d.ShowsEvents)/*line devtool_live.go:63:166*/}...)
 	t_qd1.Set(24, style_qd15)
 	t_qd1.Set(25, livegen.Text(names_qd16))
-	rows_qd18 := livegen.NewList(devtoolsPageTreeStatics[3])
-	for/*line devtool.templ:62:10*/_, e := range d.eventRows()/*line devtool_live.go:67:90*/{
-		row_qd17 := livegen.NewRow(rows_qd18)
-		/*line devtool.templ:63:18*//* key */ _key61_9 := e.ID/*line devtool_live.go:69:87*/
-		root_qd19 := livegen.NewRoot(devtoolsPageTreeStatics[4])
-		style_qd20, names_qd21 := livegen.ClassAttr(lv, []any{/*line devtool.templ:63:33*/templ.KV("bennu-devtools-failed", e.Failed), templ.KV("bennu-devtools-called", e.Called)/*line devtool_live.go:71:204*/}...)
-		root_qd19.Set(0, style_qd20)
-		root_qd19.Set(1, livegen.Text(names_qd21))
-		root_qd19.Set(2, livegen.Text(/*line devtool.templ:64:46*/strconv.FormatBool(len(e.Details) > 0)/*line devtool_live.go:74:130*/))
-		root_qd19.Set(3, livegen.Text(livegen.On(lv, "ToggleEvent", livegen.Method[func(bennu.Ctx, string)](/*line devtool.templ:64:99*/d.ToggleEvent/*line devtool_live.go:75:175*/))))
-		root_qd19.Set(4, livegen.Text(livegen.Arg[string](/*line devtool.templ:64:117*/e.ID/*line devtool_live.go:76:117*/)))
-		root_qd19.Set(5, livegen.Text(/*line devtool.templ:65:17*/e.Time/*line devtool_live.go:77:97*/))
-		root_qd19.Set(6, livegen.Text(/*line devtool.templ:66:17*/e.Kind/*line devtool_live.go:78:97*/))
-		root_qd19.Set(7, livegen.Text(/*line devtool.templ:68:52*/e.Name/*line devtool_live.go:79:97*/))
-		if/*line devtool.templ:69:13*/e.Failed/*line devtool_live.go:80:71*/{
-			branch_qd22 := livegen.New(devtoolsPageTreeStatics[5])
-			root_qd19.Set(8, branch_qd22)
-		} else {
-			branch_qd23 := livegen.New(devtoolsPageTreeStatics[6])
-			root_qd19.Set(8, branch_qd23)
-		}
-		root_qd19.Set(9, livegen.Text(/*line devtool.templ:73:55*/e.Duration/*line devtool_live.go:87:102*/))
-		if/*line devtool.templ:75:11*/len(e.Details) > 0/*line devtool_live.go:88:81*/{
-			branch_qd24 := livegen.New(devtoolsPageTreeStatics[7])
-			rows_qd26 := livegen.NewList(devtoolsPageTreeStatics[8])
-			for/*line devtool.templ:77:14*/i, attr := range e.Details/*line devtool_live.go:91:91*/{
-				row_qd25 := livegen.NewRow(rows_qd26)
-				/*line devtool.templ:78:21*//* key */ _key76_13 := i/*line devtool_live.go:93:87*/
-				row_qd25.Set(0, livegen.Text(/*line devtool.templ:78:27*/attr.Key/*line devtool_live.go:94:101*/))
-				row_qd25.Set(1, livegen.Text(/*line devtool.templ:79:17*/attr.Value/*line devtool_live.go:95:103*/))
-				if err_qd27 := row_qd25.Add(_key76_13); err_qd27 != nil {
-					return nil, err_qd27
+	if/*line devtool.templ:62:9*/d.Open && d.ShowsEvents/*line devtool_live.go:66:84*/{
+		branch_qd17 := livegen.New(devtoolsPageTreeStatics[3])
+		rows_qd19 := livegen.NewList(devtoolsPageTreeStatics[4])
+		for/*line devtool.templ:63:11*/_, e := range d.eventRows()/*line devtool_live.go:69:91*/{
+			row_qd18 := livegen.NewRow(rows_qd19)
+			/*line devtool.templ:64:19*//* key */ _key62_10 := e.ID/*line devtool_live.go:71:89*/
+			root_qd20 := livegen.NewRoot(devtoolsPageTreeStatics[5])
+			style_qd21, names_qd22 := livegen.ClassAttr(lv, []any{/*line devtool.templ:64:34*/templ.KV("bennu-devtools-failed", e.Failed), templ.KV("bennu-devtools-called", e.Called)/*line devtool_live.go:73:205*/}...)
+			root_qd20.Set(0, style_qd21)
+			root_qd20.Set(1, livegen.Text(names_qd22))
+			root_qd20.Set(2, livegen.Text(/*line devtool.templ:65:47*/strconv.FormatBool(len(e.Details) > 0)/*line devtool_live.go:76:131*/))
+			root_qd20.Set(3, livegen.Text(livegen.On(lv, "ToggleEvent", livegen.Method[func(bennu.Ctx, string)](/*line devtool.templ:65:100*/d.ToggleEvent/*line devtool_live.go:77:177*/))))
+			root_qd20.Set(4, livegen.Text(livegen.Arg[string](/*line devtool.templ:65:118*/e.ID/*line devtool_live.go:78:118*/)))
+			root_qd20.Set(5, livegen.Text(/*line devtool.templ:66:18*/e.Time/*line devtool_live.go:79:98*/))
+			root_qd20.Set(6, livegen.Text(/*line devtool.templ:67:18*/e.Kind/*line devtool_live.go:80:98*/))
+			root_qd20.Set(7, livegen.Text(/*line devtool.templ:69:53*/e.Name/*line devtool_live.go:81:98*/))
+			if/*line devtool.templ:70:14*/e.Failed/*line devtool_live.go:82:72*/{
+				branch_qd23 := livegen.New(devtoolsPageTreeStatics[6])
+				root_qd20.Set(8, branch_qd23)
+			} else {
+				branch_qd24 := livegen.New(devtoolsPageTreeStatics[7])
+				root_qd20.Set(8, branch_qd24)
+			}
+			root_qd20.Set(9, livegen.Text(/*line devtool.templ:74:56*/e.Duration/*line devtool_live.go:89:103*/))
+			if/*line devtool.templ:76:12*/len(e.Details) > 0/*line devtool_live.go:90:82*/{
+				branch_qd25 := livegen.New(devtoolsPageTreeStatics[8])
+				rows_qd27 := livegen.NewList(devtoolsPageTreeStatics[9])
+				for/*line devtool.templ:78:15*/i, attr := range e.Details/*line devtool_live.go:93:92*/{
+					row_qd26 := livegen.NewRow(rows_qd27)
+					/*line devtool.templ:79:22*//* key */ _key77_14 := i/*line devtool_live.go:95:88*/
+					row_qd26.Set(0, livegen.Text(/*line devtool.templ:79:28*/attr.Key/*line devtool_live.go:96:102*/))
+					row_qd26.Set(1, livegen.Text(/*line devtool.templ:80:18*/attr.Value/*line devtool_live.go:97:104*/))
+					if err_qd28 := row_qd26.Add(_key77_14); err_qd28 != nil {
+						return nil, err_qd28
+					}
 				}
+				branch_qd25.Set(0, rows_qd27)
+				root_qd20.Set(10, branch_qd25)
+			} else {
+				branch_qd29 := livegen.New(devtoolsPageTreeStatics[10])
+				root_qd20.Set(10, branch_qd29)
 			}
-			branch_qd24.Set(0, rows_qd26)
-			root_qd19.Set(10, branch_qd24)
-		} else {
-			branch_qd28 := livegen.New(devtoolsPageTreeStatics[9])
-			root_qd19.Set(10, branch_qd28)
-		}
-		row_qd17.Set(0, root_qd19)
-		if err_qd29 := row_qd17.Add(_key61_9); err_qd29 != nil {
-			return nil, err_qd29
-		}
-	}
-	t_qd1.Set(26, rows_qd18)
-	if/*line devtool.templ:87:7*/c := d.Crash; c != nil/*line devtool_live.go:112:84*/{
-		branch_qd30 := livegen.New(devtoolsPageTreeStatics[10])
-		branch_qd30.Set(0, livegen.Text(/*line devtool.templ:89:49*/c.Message/*line devtool_live.go:114:104*/))
-		branch_qd30.Set(1, livegen.Text(/*line devtool.templ:91:14*/c.Phase/*line devtool_live.go:115:102*/))
-		branch_qd30.Set(2, livegen.Text(/*line devtool.templ:91:26*/c.Event/*line devtool_live.go:116:102*/))
-		branch_qd30.Set(3, livegen.Text(/*line devtool.templ:91:38*/valuesText(c.Values)/*line devtool_live.go:117:115*/))
-		rows_qd32 := livegen.NewList(devtoolsPageTreeStatics[11])
-		for/*line devtool.templ:92:11*/j, f := range appFrames(*c)/*line devtool_live.go:119:92*/{
-			row_qd31 := livegen.NewRow(rows_qd32)
-			/*line devtool.templ:93:19*//* key */ _key91_10 := j/*line devtool_live.go:121:87*/
-			root_qd33 := livegen.NewRoot(devtoolsPageTreeStatics[12])
-			root_qd33.Set(0, livegen.Text(/*line devtool.templ:93:25*/frameText(f)/*line devtool_live.go:123:106*/))
-			row_qd31.Set(0, root_qd33)
-			if err_qd34 := row_qd31.Add(_key91_10); err_qd34 != nil {
-				return nil, err_qd34
+			row_qd18.Set(0, root_qd20)
+			if err_qd30 := row_qd18.Add(_key62_10); err_qd30 != nil {
+				return nil, err_qd30
 			}
 		}
-		branch_qd30.Set(4, rows_qd32)
-		rows_qd36 := livegen.NewList(devtoolsPageTreeStatics[13])
-		for/*line devtool.templ:97:12*/j, f := range libraryFrames(*c)/*line devtool_live.go:131:96*/{
-			row_qd35 := livegen.NewRow(rows_qd36)
-			/*line devtool.templ:98:20*//* key */ _key96_11 := j/*line devtool_live.go:133:87*/
-			root_qd37 := livegen.NewRoot(devtoolsPageTreeStatics[14])
-			root_qd37.Set(0, livegen.Text(/*line devtool.templ:98:26*/frameText(f)/*line devtool_live.go:135:106*/))
-			row_qd35.Set(0, root_qd37)
-			if err_qd38 := row_qd35.Add(_key96_11); err_qd38 != nil {
-				return nil, err_qd38
-			}
-		}
-		branch_qd30.Set(5, rows_qd36)
-		branch_qd30.Set(6, livegen.Text(/*line devtool.templ:101:14*/c.State/*line devtool_live.go:142:103*/))
-		branch_qd30.Set(7, livegen.Text(livegen.URL(/*line devtool.templ:102:17*/d.URL/*line devtool_live.go:143:113*/)))
-		t_qd1.Set(27, branch_qd30)
+		branch_qd17.Set(0, rows_qd19)
+		t_qd1.Set(26, branch_qd17)
 	} else {
-		branch_qd39 := livegen.New(devtoolsPageTreeStatics[15])
-		t_qd1.Set(27, branch_qd39)
+		branch_qd31 := livegen.New(devtoolsPageTreeStatics[11])
+		t_qd1.Set(26, branch_qd31)
+	}
+	if/*line devtool.templ:89:7*/c := d.Crash; c != nil/*line devtool_live.go:119:84*/{
+		branch_qd32 := livegen.New(devtoolsPageTreeStatics[12])
+		branch_qd32.Set(0, livegen.Text(/*line devtool.templ:91:49*/c.Message/*line devtool_live.go:121:104*/))
+		branch_qd32.Set(1, livegen.Text(/*line devtool.templ:93:14*/c.Phase/*line devtool_live.go:122:102*/))
+		branch_qd32.Set(2, livegen.Text(/*line devtool.templ:93:26*/c.Event/*line devtool_live.go:123:102*/))
+		branch_qd32.Set(3, livegen.Text(/*line devtool.templ:93:38*/valuesText(c.Values)/*line devtool_live.go:124:115*/))
+		rows_qd34 := livegen.NewList(devtoolsPageTreeStatics[13])
+		for/*line devtool.templ:94:11*/j, f := range appFrames(*c)/*line devtool_live.go:126:92*/{
+			row_qd33 := livegen.NewRow(rows_qd34)
+			/*line devtool.templ:95:19*//* key */ _key93_10 := j/*line devtool_live.go:128:87*/
+			root_qd35 := livegen.NewRoot(devtoolsPageTreeStatics[14])
+			root_qd35.Set(0, livegen.Text(/*line devtool.templ:95:25*/frameText(f)/*line devtool_live.go:130:106*/))
+			row_qd33.Set(0, root_qd35)
+			if err_qd36 := row_qd33.Add(_key93_10); err_qd36 != nil {
+				return nil, err_qd36
+			}
+		}
+		branch_qd32.Set(4, rows_qd34)
+		rows_qd38 := livegen.NewList(devtoolsPageTreeStatics[15])
+		for/*line devtool.templ:99:12*/j, f := range libraryFrames(*c)/*line devtool_live.go:138:96*/{
+			row_qd37 := livegen.NewRow(rows_qd38)
+			/*line devtool.templ:100:20*//* key */ _key98_11 := j/*line devtool_live.go:140:88*/
+			root_qd39 := livegen.NewRoot(devtoolsPageTreeStatics[16])
+			root_qd39.Set(0, livegen.Text(/*line devtool.templ:100:26*/frameText(f)/*line devtool_live.go:142:107*/))
+			row_qd37.Set(0, root_qd39)
+			if err_qd40 := row_qd37.Add(_key98_11); err_qd40 != nil {
+				return nil, err_qd40
+			}
+		}
+		branch_qd32.Set(5, rows_qd38)
+		branch_qd32.Set(6, livegen.Text(/*line devtool.templ:103:14*/c.State/*line devtool_live.go:149:103*/))
+		branch_qd32.Set(7, livegen.Text(livegen.URL(/*line devtool.templ:104:17*/d.URL/*line devtool_live.go:150:113*/)))
+		t_qd1.Set(27, branch_qd32)
+	} else {
+		branch_qd41 := livegen.New(devtoolsPageTreeStatics[17])
+		t_qd1.Set(27, branch_qd41)
 	}
 	return t_qd1, nil
 }
@@ -156,11 +163,13 @@ var devtoolsPageTreeStatics = [][]string{
 	{"", ""},
 	{"<div id=\"", "\">", " ", "</div>"},
 	{"", ""},
+	{"", ""},
 	{"", "<div class=\"", "\"><button type=\"button\" aria-expanded=\"", "\" phx-click=\"", "\" phx-value-id=\"", "\"><span>", "</span> <span>", "</span> <span class=\"bennu-devtools-event-title\"><span class=\"bennu-devtools-event-name\">", "</span> ", "</span> <span class=\"bennu-devtools-event-duration\">", "</span></button> ", "</div>"},
 	{"<span class=\"bennu-devtools-event-failure\">failed</span>"},
 	{""},
 	{"<dl>", "</dl>"},
 	{"<dt>", "</dt><dd>", "</dd>"},
+	{""},
 	{""},
 	{"<div id=\"bennu-devtools-crash\"><div class=\"bennu-devtools-crash-header\">", "</div><div class=\"bennu-devtools-crash-body\"><div>", " ", " ", "</div>", "<details><summary>library frames</summary> ", "</details><pre>", "</pre><a href=\"", "\">Refresh</a></div></div>"},
 	{"", ""},

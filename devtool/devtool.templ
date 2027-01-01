@@ -59,28 +59,30 @@ templ devtoolsPage(lv bennu.Ctx, d *devtools) {
 					<button id="bennu-devtools-clear" type="button" phx-click={ d.ClearEvents }>Clear</button>
 				</div>
 				<div id="bennu-devtools-events" class={ templ.KV("bennu-devtools-unlisted", !d.ShowsEvents) }>
-					for _, e := range d.eventRows() {
-						<div key={ e.ID } class={ templ.KV("bennu-devtools-failed", e.Failed), templ.KV("bennu-devtools-called", e.Called) }>
-							<button type="button" aria-expanded={ strconv.FormatBool(len(e.Details) > 0) } phx-click={ d.ToggleEvent(lv, e.ID) }>
-								<span>{ e.Time }</span>
-								<span>{ e.Kind }</span>
-								<span class="bennu-devtools-event-title">
-									<span class="bennu-devtools-event-name">{ e.Name }</span>
-									if e.Failed {
-										<span class="bennu-devtools-event-failure">failed</span>
-									}
-								</span>
-								<span class="bennu-devtools-event-duration">{ e.Duration }</span>
-							</button>
-							if len(e.Details) > 0 {
-								<dl>
-									for i, attr := range e.Details {
-										<dt key={ i }>{ attr.Key }</dt>
-										<dd>{ attr.Value }</dd>
-									}
-								</dl>
-							}
-						</div>
+					if d.Open && d.ShowsEvents {
+						for _, e := range d.eventRows() {
+							<div key={ e.ID } class={ templ.KV("bennu-devtools-failed", e.Failed), templ.KV("bennu-devtools-called", e.Called) }>
+								<button type="button" aria-expanded={ strconv.FormatBool(len(e.Details) > 0) } phx-click={ d.ToggleEvent(lv, e.ID) }>
+									<span>{ e.Time }</span>
+									<span>{ e.Kind }</span>
+									<span class="bennu-devtools-event-title">
+										<span class="bennu-devtools-event-name">{ e.Name }</span>
+										if e.Failed {
+											<span class="bennu-devtools-event-failure">failed</span>
+										}
+									</span>
+									<span class="bennu-devtools-event-duration">{ e.Duration }</span>
+								</button>
+								if len(e.Details) > 0 {
+									<dl>
+										for i, attr := range e.Details {
+											<dt key={ i }>{ attr.Key }</dt>
+											<dd>{ attr.Value }</dd>
+										}
+									</dl>
+								}
+							</div>
+						}
 					}
 				</div>
 			</div>

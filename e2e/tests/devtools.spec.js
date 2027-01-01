@@ -145,7 +145,9 @@ test('devtools: the Events tab lists a click of the page and none of its own', a
   await page.click('#bennu-devtools-warnings-tab');
   await expect(page.locator('#bennu-devtools-events')).toBeHidden();
   await expect(page.locator('#bennu-devtools-warnings')).toBeVisible();
-  await expect(events(page)).toHaveCount(2);
+  await page.click('#probe-take');
+  await page.click('#bennu-devtools-events-tab');
+  await expect(events(page)).toHaveCount(3);
 });
 
 test('devtools: the Events tab marks a failed event', async ({ page }) => {
