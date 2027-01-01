@@ -68,6 +68,8 @@ func (s fakeSocket) ReadMessage() (int, []byte, error) {
 	return 1, data, nil
 }
 
+func (fakeSocket) Close() error { return nil }
+
 // frameSink makes each written frame available to the test.
 type frameSink struct {
 	frames chan wire.Frame
@@ -200,6 +202,8 @@ func TestServeReturnsWhenCtxEnds(t *testing.T) {
 type panicSocket struct{}
 
 func (panicSocket) ReadMessage() (int, []byte, error) { panic("read failed") }
+
+func (panicSocket) Close() error { return nil }
 
 func TestServeEndsOnAPanicWhileReading(t *testing.T) {
 	served := make(chan error, 1)

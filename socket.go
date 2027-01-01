@@ -29,8 +29,8 @@ func (app App) Socket() (string, http.Handler) {
 const idleTimeout = 60 * time.Second
 
 // serveSocket upgrades a request with the supported serializer version
-// and delegates the connection to the engine. It closes the connection
-// on return and logs errors other than WebSocket closure and silence.
+// and delegates the connection to the engine, which closes it.
+// It logs errors other than WebSocket closure and silence.
 func (app App) serveSocket(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("vsn") != "2.0.0" {
 		http.Error(w, "unsupported vsn", http.StatusBadRequest)
@@ -40,7 +40,6 @@ func (app App) serveSocket(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	defer conn.Close()
 	if err := app.engine.Serve(r.Context(), wsReader{conn: conn}, newWSWriter(conn)); err != nil && !closed(err) {
 		log.Println("socket:", err)
 	}
@@ -57,6 +56,8 @@ func (r wsReader) ReadMessage() (int, []byte, error) {
 	}
 	return r.conn.ReadMessage()
 }
+
+func (r wsReader) Close() error { return r.conn.Close() }
 
 // wsWriter holds a gorilla connection and a mutex for concurrent writes.
 // Its Write method locks around each text message to satisfy gorilla's

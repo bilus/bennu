@@ -21,9 +21,10 @@ import (
 )
 
 // socket reads messages through the same method as gorilla's connection.
-// A *websocket.Conn satisfies this interface.
+// Close ends a pending read and fails later writes. A *websocket.Conn satisfies this interface.
 type socket interface {
 	ReadMessage() (int, []byte, error)
+	Close() error
 }
 
 // Serve runs the views on one connection, reading from in and writing each
@@ -32,9 +33,8 @@ type socket interface {
 // malformed frame JSON, and read or write errors end Serve. Recovery confines
 // a panic during frame handling to its topic and an encoding failure to its
 // view. A panic outside that recovery in the loop, reader or reply pump
-// returns an internal error. On return, all native connection processes end.
-// The caller must close the client connection afterwards to release any
-// pending read. Serve returns nil once the engine is stopped.
+// returns an internal error. Serve then closes in, and returns once all native
+// connection processes have ended. It returns nil once the engine is stopped.
 func (e *Engine) Serve(ctx context.Context, in socket, out io.Writer) error {
 	return safe.Run(func() error { return e.serve(ctx, in, out) })
 }
@@ -46,6 +46,8 @@ func (e *Engine) serve(ctx context.Context, in socket, out io.Writer) error {
 	defer cancel()
 	procs := native.NewConn(e.actors, e.encodeReply)
 	defer procs.Close()
+	// NOTE: Before procs.Close, which waits for the running handlers, so the browser can connect again at once.
+	defer in.Close()
 	written := safe.Go(func() error { return writeReplies(out, procs.Replies()) })
 	reads := make(chan []byte)
 	readDone := safe.Go(func() error { return readAll(in, reads, ctx.Done()) })

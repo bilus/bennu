@@ -9,6 +9,7 @@ import (
 
 	"github.com/bilus/bennu"
 	testactor "github.com/bilus/bennu/internal/test/actor"
+	"github.com/bilus/bennu/livegen"
 	"github.com/gorilla/websocket"
 )
 
@@ -76,10 +77,31 @@ func TestApp_Stop_endsPageConnection(t *testing.T) {
 	if err := app.Stop(); err != nil {
 		t.Fatal(err)
 	}
+	checkAbnormalClosure(t, conn)
+}
+
+func TestApp_Stop_endsConnectionOfHangingPage(t *testing.T) {
+	app := newApp(t)
+	conn, page := serveDesk(t, app)
+	started, release := make(chan struct{}), make(chan struct{})
+	defer close(release)
+	if err := livegen.Cast(app.Ctx(t.Context()), livegen.NewActorAddress[deskPage](page, ""), "Hang", started, release); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	if err := app.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	checkAbnormalClosure(t, conn)
+}
+
+// checkAbnormalClosure fails the test unless the page's socket closes within 5 seconds, without a frame before.
+// The client of a page connects again after an abnormal closure, not after a normal one.
+func checkAbnormalClosure(t *testing.T, conn *websocket.Conn) {
+	t.Helper()
 	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	// The client of a page connects again after an abnormal closure, not after a normal one.
 	if _, update, err := conn.ReadMessage(); !websocket.IsCloseError(err, websocket.CloseAbnormalClosure) {
 		t.Fatalf("the page's socket gave %q, %v; want an abnormal closure", update, err)
 	}

@@ -35,6 +35,12 @@ func (p *deskPage) Renamed(_ bennu.Ctx, label string) { p.label = label }
 // Wait returns once the page's context ends.
 func (p *deskPage) Wait(lv bennu.Ctx) { <-lv.Done() }
 
+// Hang closes started, then returns on release alone, also after the page's end.
+func (p *deskPage) Hang(_ bennu.Ctx, started chan<- struct{}, release <-chan struct{}) {
+	close(started)
+	<-release
+}
+
 var errNoLabel = errors.New("no label")
 
 // Rename sets the label and returns the one before; it refuses an empty label and returns the kept one.
