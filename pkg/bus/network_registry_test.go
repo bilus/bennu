@@ -356,6 +356,36 @@ func TestNetworkRegistry_Join_failedWatchRemovesNode(t *testing.T) {
 	join(t, s, "here")
 }
 
+// badPanickingRenewStore is a store that panics in its second renewal, the first one after Join.
+type badPanickingRenewStore struct {
+	*testregistry.Store
+
+	renewals atomic.Int32
+}
+
+func (s *badPanickingRenewStore) RenewNode(ctx context.Context, node string) error {
+	if s.renewals.Add(1) == 2 {
+		panic("the store is broken")
+	}
+	return s.Store.RenewNode(ctx, node) //nolint:wrapcheck // the store under test
+}
+
+func TestNetworkRegistry_Join_renewsAfterPanicOfStore(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &badPanickingRenewStore{Store: testregistry.NewStore(), renewals: atomic.Int32{}}
+		leave, err := bus.NetworkRegistry(s).Join("here", func(bus.NameConflict) {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer leave()
+
+		time.Sleep(11 * time.Second) // two refreshes
+		if got := s.renewals.Load(); got != 3 {
+			t.Fatalf("the node renewed its record %d times; want 3, one of them after the panic", got)
+		}
+	})
+}
+
 // renewalLog is a store that notes when a node renews its record.
 type renewalLog struct {
 	*testregistry.Store

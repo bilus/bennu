@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/bilus/bennu/internal/mailbox"
+	"github.com/bilus/bennu/internal/safe"
 )
 
 // storeTimeout bounds the wait of one operation for the store.
@@ -174,22 +175,21 @@ func (n *thisNode) addProcess(ctx context.Context, name string, process PID) (Re
 // startSweeps removes the names of each node that the watch reports as removed; stop interrupts it.
 func (n *thisNode) startSweeps() (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
-	ended := make(chan struct{})
-	go func() {
-		defer close(ended)
+	stopped := startLoop(func() {
 		for {
 			node, open := n.nodes.removedNodes.Take(ctx.Done())
 			if !open {
 				return
 			}
-			if err := n.sweep(ctx, node); err != nil && ctx.Err() == nil {
+			err := safe.Run(func() error { return n.sweep(ctx, node) })
+			if err != nil && ctx.Err() == nil {
 				log.Printf("bus: the names of the dead node %s stay in the registry until a process takes them: %v", node, err)
 			}
 		}
-	}()
+	})
 	return func() {
 		cancel()
-		<-ended
+		<-stopped
 	}
 }
 
@@ -215,35 +215,34 @@ func (n *thisNode) removeProcess(ctx context.Context, r Registration) error {
 
 // startClaimSync syncs the unsynced claims whenever that is due; stop waits for a sync that runs.
 func (n *thisNode) startClaimSync() (stop func()) {
-	stopped, ended := make(chan struct{}), make(chan struct{})
-	go func() {
-		defer close(ended)
+	stopping := make(chan struct{})
+	stopped := startLoop(func() {
 		for {
 			select {
-			case <-stopped:
+			case <-stopping:
 				return
 			case <-n.names.claimSyncRequests:
-				n.syncClaims(stopped)
+				n.syncClaims(stopping)
 			}
 		}
-	}()
+	})
 	return sync.OnceFunc(func() {
-		close(stopped)
-		<-ended
+		close(stopping)
+		<-stopped
 	})
 }
 
 // syncClaims syncs each unsynced claim in turn. After a failure it leaves the rest to the next renewal of the node,
 // since a store that does not answer would hold up each of them.
-func (n *thisNode) syncClaims(stopped <-chan struct{}) {
+func (n *thisNode) syncClaims(stopping <-chan struct{}) {
 	claims := n.names.takeUnsyncedClaims()
 	for i, claim := range claims {
 		select {
-		case <-stopped:
+		case <-stopping:
 			return
 		default:
 		}
-		if err := n.syncClaim(claim); err != nil {
+		if err := safe.Run(func() error { return n.syncClaim(claim) }); err != nil {
 			n.names.postponeClaims(claims[i:]...)
 			log.Printf("bus: the node %s syncs %d names with the registry later: %v", n.node, len(claims)-i, err)
 			return
@@ -278,24 +277,23 @@ func (n *thisNode) syncClaim(claim nameClaim) error {
 // startRenewal renews the node at each interval, and at once when its record has expired.
 // Stop waits for a renewal that runs.
 func (n *thisNode) startRenewal(every time.Duration) (stop func()) {
-	stopped, ended := make(chan struct{}), make(chan struct{})
-	go func() {
-		defer close(ended)
+	stopping := make(chan struct{})
+	stopped := startLoop(func() {
 		ticker := time.NewTicker(every)
 		defer ticker.Stop()
 		for {
 			select {
-			case <-stopped:
+			case <-stopping:
 				return
 			case <-ticker.C:
 			case <-n.nodes.renewalRequests:
 			}
 			n.renew()
 		}
-	}()
+	})
 	return func() {
-		close(stopped)
-		<-ended
+		close(stopping)
+		<-stopped
 	}
 }
 
@@ -303,11 +301,28 @@ func (n *thisNode) startRenewal(every time.Duration) (stop func()) {
 func (n *thisNode) renew() {
 	ctx, cancel := newStoreContext(context.Background())
 	defer cancel()
-	if err := n.store.RenewNode(ctx, n.node); err != nil {
+	if err := safe.Run(func() error { return n.store.RenewNode(ctx, n.node) }); err != nil {
 		log.Printf("bus: renew the node %s in the registry: %v", n.node, err)
 		return
 	}
 	n.names.requestClaimSync()
+}
+
+// startLoop runs the loop in a goroutine and logs its panic. The channel closes when the loop ends.
+func startLoop(loop func()) <-chan struct{} {
+	done := make(chan struct{})
+	safe.Go(func() error {
+		defer close(done)
+		err := safe.Run(func() error {
+			loop()
+			return nil
+		})
+		if err != nil {
+			log.Printf("bus: a loop of the registry ended: %v", err)
+		}
+		return nil
+	})
+	return done
 }
 
 // newStoreContext returns a context for one operation on the store, which goes on when ctx ends.

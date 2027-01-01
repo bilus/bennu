@@ -4,11 +4,13 @@ package registry
 import (
 	"cmp"
 	"context"
+	"log"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/bilus/bennu/internal/mailbox"
+	"github.com/bilus/bennu/internal/safe"
 	"github.com/bilus/bennu/pkg/bus"
 )
 
@@ -120,17 +122,23 @@ func (s *Store) Watch(w bus.RegistryWatcher) (stop func(), err error) {
 	for _, r := range registrations {
 		w.ProcessAdded(r)
 	}
-	go func() {
+	safe.Go(func() error {
 		for {
 			deliver, open := changes.Take(nil)
 			if !open {
-				return
+				return nil
 			}
-			s.delivery.Lock()
-			deliver(w)
-			s.delivery.Unlock()
+			err := safe.Run(func() error {
+				s.delivery.Lock()
+				defer s.delivery.Unlock()
+				deliver(w)
+				return nil
+			})
+			if err != nil {
+				log.Printf("registry: a watcher panicked: %v", err)
+			}
 		}
-	}()
+	})
 	return func() {
 		s.mu.Lock()
 		delete(s.watchers, changes)
