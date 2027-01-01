@@ -69,6 +69,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `bennu.WithPageHandlerTimeout(d)` limits each handler of a page: 60 seconds by default, 0 for no limit.
 - The example `examples/counters-nats` runs two replicas that share counters over NATS.
 - The example `examples/counter-nats-actors` runs each counter as one actor in a cluster of three replicas.
+- `bennu.WithEventLog(logger)` logs each page's joins and client events, and each message that a page or an actor handles.
+- An entry has the event's id and, where they exist, its cause, origin, values or arguments, durations and error.
+- The event log writes at DEBUG, and at ERROR for a failure.
+- A call to a page's method logs neither its reply nor its returned error, which go to the caller alone.
+- The event log hides a browser's value when its key contains `password`, `secret` or `token`.
+- An argument or an actor's reply that implements `slog.LogValuer` appears in the event log as its log value.
+- `devtool.Enable(devtool.KeepEvents(n))` adds an Events tab with the last n events of the page and its actors.
+- The Events tab filters by name, shows errors only, expands an event to its details and clears the list.
+- `bennu.MonitorEvents` holds the methods `OnWarn` and `OnDown`, which bring a page's warnings and its end to a devtools view.
 
 ### Changed
 
@@ -77,10 +86,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** a mount is `func(bennu.Params) (*T, error)`; it took `bennu.Ctx` before.
 - **Breaking:** a mount only builds the state; load data, call actors, subscribe and warn in `Init`.
 - **Breaking:** `bennu.WithDevTools` takes a mount with the new signature.
+- **Breaking:** `bennu.WithDevTools` takes a third parameter, `events`; pass `false` for a devtools view of your own.
+- **Breaking:** the state of a devtools view of your own needs the methods `OnWarn` and `OnDown` of `bennu.MonitorEvents`.
+- The crash report of devtools appears above its open panel; it covered the panel before.
 - **Breaking:** `<Interface>Topic{Name: name}.Method(lv, args)` returns `error` alone; it returned a subscriber count before.
 - A page whose handler runs over the limit ends; its `lv` is canceled and its browser joins again.
 - A connection ends after 60 seconds without a message from the browser; the page connects again.
 - A busy page handles every click and message later; it dropped them once 64 were waiting.
+
+### Removed
+
+- **Breaking:** `bennu.ServerEvent`, `bennu.Warnings` and `bennu.Down`, with the `HandleServerEvent` method of a view's state.
 
 ### Fixed
 
