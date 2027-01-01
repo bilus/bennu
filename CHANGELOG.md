@@ -68,6 +68,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `registry.NewStore()` in `bennu/test/registry` shares names between several apps inside one test.
 - `bennu.WithPageHandlerTimeout(d)` limits each handler of a page: 60 seconds by default, 0 for no limit.
 - The example `examples/counters-nats` runs two replicas that share counters over NATS.
+- The example `examples/counter-nats-actors` runs each counter as one actor in a cluster of three replicas.
 
 ### Changed
 

@@ -32,6 +32,7 @@ module.exports = defineConfig({
     },
     ...examples.map(exampleProject),
     exampleProject({ name: 'counters-nats', port: 4020 }),
+    exampleProject({ name: 'counter-nats-actors', port: 4030 }), // its test starts the replicas
   ],
   webServer: [
     {
