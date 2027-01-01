@@ -197,3 +197,73 @@ test("devtools: each page lists its own event of a broadcast and the actors that
   await expect(called.filter({ hasText: 'Announce' })).toHaveCount(1);
   await expect(called.filter({ hasText: 'Add' })).toHaveCount(1);
 });
+
+test('devtools: the Events tab filters by name', async ({ page }) => {
+  await page.goto('/dev/probe');
+  await syncLV(page);
+  await openEvents(page);
+  await page.click('#probe-take');
+  await page.click('#probe-warn');
+  await expect(events(page)).toHaveCount(3);
+  await page.fill('#bennu-devtools-filter input', 'TAK');
+  await expect(events(page)).toHaveCount(1);
+  await expect(events(page)).toContainText('Take');
+  await page.click('#probe-take');
+  await expect(events(page)).toHaveCount(2);
+  await page.press('#bennu-devtools-filter input', 'Enter');
+  await syncLV(page);
+  await expect(events(page)).toHaveCount(2);
+  await page.fill('#bennu-devtools-filter input', '');
+  await expect(events(page)).toHaveCount(4);
+});
+
+test('devtools: Errors only hides the events without a failure', async ({ page }) => {
+  await page.goto('/dev/probe');
+  await syncLV(page);
+  await openEvents(page);
+  await page.click('#probe-take');
+  await page.click('#probe-boom');
+  await expect(events(page)).toHaveCount(3);
+  await page.click('#bennu-devtools-errors-only');
+  await expect(events(page)).toHaveCount(1);
+  await expect(events(page)).toContainText('Boom');
+  await page.click('#bennu-devtools-errors-only');
+  await expect(events(page)).toHaveCount(3);
+});
+
+test('devtools: a click on an event shows its details until the next click', async ({ page }) => {
+  await page.goto('/tally/events');
+  await syncLV(page);
+  await openEvents(page);
+  await page.locator('#tally button.add').click();
+  const added = events(page).filter({ hasText: 'Added' });
+  await expect(added).toHaveCount(1);
+  const details = page.locator('#bennu-devtools-events dl');
+  await expect(details).toHaveCount(0);
+  await added.locator('button').click();
+  await expect(details).toHaveCount(1);
+  for (const key of ['id', 'cause', 'origin', 'process', 'args', 'handler', 'render']) {
+    await expect(details.locator('dt').filter({ hasText: new RegExp(`^${key}$`) })).toHaveCount(1);
+  }
+  // Later events move the row down and keep it open.
+  const id = await details.locator('dd').first().textContent();
+  await page.locator('#bennu-devtools-filter input').fill('added');
+  await page.locator('#tally button.add').click();
+  await expect(events(page)).toHaveCount(2);
+  await expect(details.locator('dd').first()).toHaveText(id);
+  await events(page).last().locator('button').click();
+  await expect(details).toHaveCount(0);
+});
+
+test('devtools: Clear empties the Events tab', async ({ page }) => {
+  await page.goto('/dev/probe');
+  await syncLV(page);
+  await openEvents(page);
+  await page.click('#probe-take');
+  await expect(events(page)).toHaveCount(2);
+  await page.click('#bennu-devtools-clear');
+  await expect(events(page)).toHaveCount(0);
+  await expect(page.locator('#bennu-devtools-events-tab')).toHaveText('Events 0');
+  await page.click('#probe-take');
+  await expect(events(page)).toHaveCount(1);
+});

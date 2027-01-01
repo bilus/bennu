@@ -54,6 +54,12 @@ type devtools struct {
 	Events []eventlog.Loggable
 	// ShowsEvents tells whether the panel shows the events or the warnings.
 	ShowsEvents bool
+	// Filter selects the listed events by name.
+	Filter eventFilter
+	// OnlyErrors hides the events without a failure.
+	OnlyErrors bool
+	// Expanded is the ID of the expanded event, or empty. The event can be gone from Events.
+	Expanded string
 	// Crash holds the latest report, or nil.
 	Crash *bennu.CrashReport
 	URL   string

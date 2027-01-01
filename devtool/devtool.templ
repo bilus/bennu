@@ -13,67 +13,94 @@ templ devtoolsPage(lv bennu.Ctx, d *devtools) {
 		<style>
 			#bennu-devtools-badge { min-width: 24px; height: 24px; padding: 0 8px; border: 0; border-radius: 12px; background: #9ca3af; color: #422006; font: bold 12px/24px system-ui, sans-serif; cursor: pointer; }
 			#bennu-devtools-badge.bennu-devtools-warned { background: #facc15; }
-			#bennu-devtools-panel { display: none; position: absolute; right: 0; bottom: 32px; width: 360px; max-height: 50vh; overflow: auto; padding: 8px; background: #fff; color: #111827; border: 1px solid #d1d5db; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }
+			#bennu-devtools-panels { display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; position: absolute; right: 0; bottom: 32px; max-height: calc(100vh - 64px); }
+			#bennu-devtools-panel { display: none; flex-shrink: 0; width: 360px; max-height: 50vh; overflow: auto; padding: 8px; background: #fff; color: #111827; border: 1px solid #d1d5db; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }
 			#bennu-devtools-panel.bennu-devtools-open { display: block; }
 			#bennu-devtools-panel.bennu-devtools-with-events { width: 520px; }
 			#bennu-devtools-tabs { margin-bottom: 8px; }
-			#bennu-devtools-tabs button { padding: 2px 8px; border: 1px solid #d1d5db; border-radius: 4px; background: #fff; color: #111827; font: inherit; cursor: pointer; }
-			#bennu-devtools-tabs button[aria-pressed="true"] { background: #e5e7eb; }
+			#bennu-devtools-tabs button, #bennu-devtools-events-tools button { padding: 2px 8px; border: 1px solid #d1d5db; border-radius: 4px; background: #fff; color: #111827; font: inherit; cursor: pointer; }
+			#bennu-devtools-tabs button[aria-pressed="true"], #bennu-devtools-events-tools button[aria-pressed="true"] { background: #e5e7eb; }
 			#bennu-devtools-panel .bennu-devtools-unlisted { display: none; }
-			#bennu-devtools-events > div { display: grid; grid-template-columns: 64px 48px minmax(0, 1fr) 72px; gap: 8px; padding: 4px 0; border-top: 1px solid #e5e7eb; }
+			#bennu-devtools-events-tools { display: flex; gap: 8px; margin-bottom: 8px; }
+			#bennu-devtools-filter { flex: 1; margin: 0; }
+			#bennu-devtools-filter input { box-sizing: border-box; width: 100%; padding: 2px 8px; border: 1px solid #d1d5db; border-radius: 4px; background: #fff; color: #111827; font: inherit; }
+			#bennu-devtools-events > div { border-top: 1px solid #e5e7eb; }
+			#bennu-devtools-events > div > button { display: grid; grid-template-columns: 64px 48px minmax(0, 1fr) 72px; gap: 8px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+			#bennu-devtools-events dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 8px; margin: 0; padding: 4px 8px 8px; background: #f3f4f6; }
+			#bennu-devtools-events dt { color: #4b5563; }
+			#bennu-devtools-events dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 			#bennu-devtools-events .bennu-devtools-event-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 			#bennu-devtools-events .bennu-devtools-event-duration { text-align: right; }
 			#bennu-devtools-events .bennu-devtools-called .bennu-devtools-event-name { padding-left: 16px; }
 			#bennu-devtools-events .bennu-devtools-failed .bennu-devtools-event-name { color: #dc2626; }
-			#bennu-devtools-crash { position: absolute; right: 0; bottom: 32px; width: 520px; max-height: 70vh; overflow: auto; background: #fff; color: #111827; border: 1px solid #fca5a5; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }
+			#bennu-devtools-crash { width: 520px; max-height: 70vh; overflow: auto; background: #fff; color: #111827; border: 1px solid #fca5a5; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }
 			#bennu-devtools-crash .bennu-devtools-crash-header { padding: 6px 8px; background: #dc2626; color: #fff; font-weight: bold; }
 			#bennu-devtools-crash .bennu-devtools-crash-body { padding: 8px; }
 			#bennu-devtools-crash pre { white-space: pre-wrap; }
 		</style>
 		<button id="bennu-devtools-badge" type="button" class={ templ.KV("bennu-devtools-warned", d.Seen > 0) } phx-click={ d.Toggle }>{ d.count() }</button>
-		<div id="bennu-devtools-panel" class={ templ.KV("bennu-devtools-open", d.Open), templ.KV("bennu-devtools-with-events", d.KeepEvents > 0) }>
-			if d.KeepEvents > 0 {
-				<div id="bennu-devtools-tabs">
-					<button id="bennu-devtools-warnings-tab" type="button" aria-pressed={ strconv.FormatBool(!d.ShowsEvents) } phx-click={ d.ListWarnings }>Warnings { d.count() }</button>
-					<button id="bennu-devtools-events-tab" type="button" aria-pressed={ strconv.FormatBool(d.ShowsEvents) } phx-click={ d.ListEvents }>Events { len(d.Events) }</button>
+		<div id="bennu-devtools-panels">
+			<div id="bennu-devtools-panel" class={ templ.KV("bennu-devtools-open", d.Open), templ.KV("bennu-devtools-with-events", d.KeepEvents > 0) }>
+				if d.KeepEvents > 0 {
+					<div id="bennu-devtools-tabs">
+						<button id="bennu-devtools-warnings-tab" type="button" aria-pressed={ strconv.FormatBool(!d.ShowsEvents) } phx-click={ d.ListWarnings }>Warnings { d.count() }</button>
+						<button id="bennu-devtools-events-tab" type="button" aria-pressed={ strconv.FormatBool(d.ShowsEvents) } phx-click={ d.ListEvents }>Events { len(d.Events) }</button>
+					</div>
+				}
+				<div id="bennu-devtools-warnings" phx-update="stream" class={ templ.KV("bennu-devtools-unlisted", d.ShowsEvents) }>
+					for id, w := range d.Warnings.Items() {
+						<div id={ id }>{ w.Message } { attrsText(w.Attrs) }</div>
+					}
 				</div>
-			}
-			<div id="bennu-devtools-warnings" phx-update="stream" class={ templ.KV("bennu-devtools-unlisted", d.ShowsEvents) }>
-				for id, w := range d.Warnings.Items() {
-					<div id={ id }>{ w.Message } { attrsText(w.Attrs) }</div>
+				if d.KeepEvents > 0 {
+					<div id="bennu-devtools-events-tools" class={ templ.KV("bennu-devtools-unlisted", !d.ShowsEvents) }>
+						<form id="bennu-devtools-filter" for={ d.Filter } phx-change={ d.FilterEvents } phx-submit={ d.FilterEvents }>
+							<input name="name" value={ d.Filter.Name } placeholder="Filter by name" aria-label="Filter by name" autocomplete="off"/>
+						</form>
+						<button id="bennu-devtools-errors-only" type="button" aria-pressed={ strconv.FormatBool(d.OnlyErrors) } phx-click={ d.ToggleErrors }>Errors only</button>
+						<button id="bennu-devtools-clear" type="button" phx-click={ d.ClearEvents }>Clear</button>
+					</div>
+					<div id="bennu-devtools-events" class={ templ.KV("bennu-devtools-unlisted", !d.ShowsEvents) }>
+						for _, e := range d.eventRows() {
+							<div key={ e.ID } class={ templ.KV("bennu-devtools-failed", e.Failed), templ.KV("bennu-devtools-called", e.Called) }>
+								<button type="button" aria-expanded={ strconv.FormatBool(len(e.Details) > 0) } phx-click={ d.ToggleEvent(lv, e.ID) }>
+									<span>{ e.Time }</span>
+									<span>{ e.Kind }</span>
+									<span class="bennu-devtools-event-name">{ e.Name }</span>
+									<span class="bennu-devtools-event-duration">{ e.Duration }</span>
+								</button>
+								if len(e.Details) > 0 {
+									<dl>
+										for i, attr := range e.Details {
+											<dt key={ i }>{ attr.Key }</dt>
+											<dd>{ attr.Value }</dd>
+										}
+									</dl>
+								}
+							</div>
+						}
+					</div>
 				}
 			</div>
-			if d.KeepEvents > 0 {
-				<div id="bennu-devtools-events" class={ templ.KV("bennu-devtools-unlisted", !d.ShowsEvents) }>
-					for _, e := range d.eventRows() {
-						<div key={ e.ID } class={ templ.KV("bennu-devtools-failed", e.Failed), templ.KV("bennu-devtools-called", e.Called) }>
-							<span>{ e.Time }</span>
-							<span>{ e.Kind }</span>
-							<span class="bennu-devtools-event-name">{ e.Name }</span>
-							<span class="bennu-devtools-event-duration">{ e.Duration }</span>
-						</div>
-					}
+			if c := d.Crash; c != nil {
+				<div id="bennu-devtools-crash">
+					<div class="bennu-devtools-crash-header">{ c.Message }</div>
+					<div class="bennu-devtools-crash-body">
+						<div>{ c.Phase } { c.Event } { valuesText(c.Values) }</div>
+						for j, f := range appFrames(*c) {
+							<div key={ j }>{ frameText(f) }</div>
+						}
+						<details>
+							<summary>library frames</summary>
+							for j, f := range libraryFrames(*c) {
+								<div key={ j }>{ frameText(f) }</div>
+							}
+						</details>
+						<pre>{ c.State }</pre>
+						<a href={ d.URL }>Refresh</a>
+					</div>
 				</div>
 			}
 		</div>
-		if c := d.Crash; c != nil {
-			<div id="bennu-devtools-crash">
-				<div class="bennu-devtools-crash-header">{ c.Message }</div>
-				<div class="bennu-devtools-crash-body">
-					<div>{ c.Phase } { c.Event } { valuesText(c.Values) }</div>
-					for j, f := range appFrames(*c) {
-						<div key={ j }>{ frameText(f) }</div>
-					}
-					<details>
-						<summary>library frames</summary>
-						for j, f := range libraryFrames(*c) {
-							<div key={ j }>{ frameText(f) }</div>
-						}
-					</details>
-					<pre>{ c.State }</pre>
-					<a href={ d.URL }>Refresh</a>
-				</div>
-			</div>
-		}
 	</div>
 }
