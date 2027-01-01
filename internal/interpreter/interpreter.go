@@ -57,7 +57,8 @@ type Interpreter struct {
 	self actorsys.PID
 	// events is the number of the newest event.
 	events uint64
-	record eventlog.Recorder
+	// record is nil without an event log.
+	record eventlog.Recorder //exhaustruct:optional
 }
 
 // Option changes an [Interpreter] that New creates.
@@ -84,7 +85,7 @@ func WithEventLog(record eventlog.Recorder) Option {
 // New creates an [Interpreter] for v.
 func New(v View, opts ...Option) *Interpreter {
 	ctx, cancel := context.WithCancelCause(context.Background())
-	s := &Interpreter{view: v, ctx: ctx, cancel: cancel, record: eventlog.Discard}
+	s := &Interpreter{view: v, ctx: ctx, cancel: cancel}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -169,7 +170,7 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 		effects = append(effects, effect.NewRender(t))
 		return nil
 	})
-	s.recordEvent(id, cause, j, took, err)
+	s.recordEvent(id, cause, j, "", took, err)
 	if err != nil {
 		return s.crash(PhaseJoin, j, err)
 	}
@@ -283,6 +284,8 @@ func (s *Interpreter) handle(during string, m event.Event, handler func(state an
 	id, cause := s.nextEvent(m)
 	took := timing{eventStart: time.Now(), handler: 0, render: 0}
 	s.lv = livectx.WithCause(s.lv, cause.Next(id))
+	// NOTE: Before the handler, since a caller can change its arguments once it has the reply.
+	callArgs := s.formatCallArgs(m)
 	err := s.guardWithTimeout(m, func() error {
 		if err := timed(&took.handler, func() error {
 			state, err := handler(s.state)
@@ -305,7 +308,7 @@ func (s *Interpreter) handle(during string, m event.Event, handler func(state an
 		effects = append(effects, effect.NewMorph(change))
 		return nil
 	})
-	s.recordEvent(id, cause, m, took, err)
+	s.recordEvent(id, cause, m, callArgs, took, err)
 	if err != nil {
 		return s.crash(during, m, err)
 	}
@@ -322,8 +325,17 @@ func (s *Interpreter) nextEvent(m event.Event) (bus.EventID, bus.Cause) {
 	return id, bus.Cause{}
 }
 
+// formatCallArgs returns the arguments of a call as text, or "" for another event and without an event log.
+func (s *Interpreter) formatCallArgs(m event.Event) string {
+	e, ok := m.(event.ActorMessage)
+	if !ok || s.record == nil || !e.Message.ExpectsReply() {
+		return ""
+	}
+	return eventlog.FormatArgs(e.Message.Args)
+}
+
 // newEventLogEntry describes the event m with its durations and its error.
-func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.Event, took timing, err error) eventlog.Loggable {
+func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.Event, callArgs string, took timing, err error) eventlog.Loggable {
 	entry := eventlog.Entry{
 		ID:             id,
 		Cause:          cause,
@@ -340,11 +352,10 @@ func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.
 		return eventlog.ClientEventEntry{Entry: entry, ValueAttrs: eventlog.ClientValues(m)}
 	case event.ActorMessage:
 		entry.Name = m.Message.Name
-		args := eventlog.FormatArgs(m.Message.Args)
 		if m.Message.ExpectsReply() {
-			return eventlog.CallEntry{Entry: entry, Args: args}
+			return eventlog.CallEntry{Entry: entry, Args: callArgs}
 		}
-		return eventlog.CastEntry{Entry: entry, Args: args}
+		return eventlog.CastEntry{Entry: entry, Args: eventlog.FormatArgs(m.Message.Args)}
 	}
 	// NOTE: Only the join is left, since a Failure gets no entry.
 	if join, ok := m.(event.Join); ok {
@@ -363,11 +374,11 @@ type timing struct {
 }
 
 // recordEvent passes the recorder a function that builds the entry of m.
-func (s *Interpreter) recordEvent(id bus.EventID, cause bus.Cause, m event.Event, took timing, err error) {
-	if s.stoppedByClose(err) {
+func (s *Interpreter) recordEvent(id bus.EventID, cause bus.Cause, m event.Event, callArgs string, took timing, err error) {
+	if s.record == nil || s.stoppedByClose(err) {
 		return
 	}
-	s.record(func() eventlog.Loggable { return s.newEventLogEntry(id, cause, m, took, err) })
+	s.record(func() eventlog.Loggable { return s.newEventLogEntry(id, cause, m, callArgs, took, err) })
 }
 
 // timed runs f and sets d to its duration, also when f panics.

@@ -35,7 +35,7 @@ type Engine struct {
 	killViews func()        // makes every Serve return; later calls do nothing
 
 	handlerTimeout time.Duration     // limits each handler of a view; zero sets no limit
-	recordPage     eventlog.Recorder // records the events of the pages
+	recordPage     eventlog.Recorder // records the events of the pages; nil without a destination
 }
 
 // EventSinks selects the destinations for the events of pages and actors.
@@ -48,12 +48,12 @@ type EventSinks struct {
 	GlobalViewDebugEvents bool
 }
 
-// recorder returns a recorder that sends each event to the selected destinations.
+// recorder returns a recorder that sends each event to the selected destinations, or nil without any.
 // The function page selects the PID that names the topic of the event.
 func (sinks EventSinks) recorder(actors func() *native.ActorSystem, page func(eventlog.Entry) bus.PID) eventlog.Recorder {
 	debugs := sinks.Devtools || sinks.GlobalViewDebugEvents
 	if sinks.Log == nil && !debugs {
-		return eventlog.Discard
+		return nil
 	}
 	return func(build func() eventlog.Loggable) {
 		entry := build()
@@ -86,7 +86,10 @@ func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, ha
 	// An actor's event goes to the topic of the process that handled its origin.
 	recordActor := events.recorder(system, func(e eventlog.Entry) bus.PID { return e.Cause.Origin.Process })
 	recordPage := events.recorder(system, func(e eventlog.Entry) bus.PID { return e.ID.Process })
-	opts := []native.Option{native.WithEventLog(recordActor)}
+	var opts []native.Option
+	if recordActor != nil {
+		opts = append(opts, native.WithEventLog(recordActor))
+	}
 	if events.GlobalViewDebugEvents {
 		opts = append(opts, native.WithGlobalViewDebugEvents())
 	}
@@ -152,7 +155,7 @@ func (e *Engine) BootView(name string) (*interpreter.Interpreter, error) {
 		return nil, fmt.Errorf("unknown view %q", name)
 	}
 	opts := []interpreter.Option{interpreter.WithCtxHook(e.withActors), interpreter.WithHandlerTimeout(e.handlerTimeout)}
-	if !isDevtools {
+	if !isDevtools && e.recordPage != nil {
 		opts = append(opts, interpreter.WithEventLog(e.recordPage))
 	}
 	return interpreter.New(v, opts...), nil

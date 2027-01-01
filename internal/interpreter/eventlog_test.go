@@ -148,6 +148,38 @@ func TestWithEventLog_failedHandler(t *testing.T) {
 	}
 }
 
+// replyingPage replies to a call, and its handler goes on until the caller has changed the argument.
+type replyingPage struct {
+	timedPage
+
+	changed chan struct{}
+}
+
+func (p replyingPage) HandleActorMessage(_ livectx.Ctx, state any, e event.ActorMessage) (any, error) {
+	e.Message.Reply(nil, nil)
+	<-p.changed
+	return state, nil
+}
+
+func TestWithEventLog_callerChangesArgumentAfterReply(t *testing.T) {
+	var entries []eventlog.Loggable
+	page := replyingPage{timedPage: timedPage{closing: nil}, changed: make(chan struct{})}
+	s := interpreter.New(page, interpreter.WithEventLog(func(entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
+	s.Handle(event.Join{View: "/tasks", URL: "/tasks", ClientURL: "/tasks", Session: nil})
+	titles := []string{"Milk"}
+	call := actorsys.Message{Name: "AddTasks", Args: []any{titles}}.ExpectReply()
+	go func() {
+		<-call.Result()
+		titles[0] = "Bread"
+		close(page.changed)
+	}()
+	s.Handle(event.NewActorMessage(call))
+	entry, ok := entries[len(entries)-1].(eventlog.CallEntry)
+	if !ok || entry.Args != "[[Milk]]" {
+		t.Fatalf("the entry of the call = %+v; want the arguments [[Milk]] that the handler got", entries[len(entries)-1])
+	}
+}
+
 // TestWithEventLog_closedPageIsNoFailure closes the page while a handler runs, as after a closed browser tab.
 func TestWithEventLog_closedPageIsNoFailure(t *testing.T) {
 	s, entries := joined(t)
