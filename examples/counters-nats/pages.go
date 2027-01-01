@@ -39,7 +39,7 @@ func newCounters(app bennu.App) *counters {
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", http.RedirectHandler("/counters/new", http.StatusSeeOther))
 	mux.HandleFunc("GET /counters/new", serveNew)
-	mux.Handle(c.app.Handler("/counters/{id}", counterPageTree, c.mount))
+	mux.Handle(c.app.Handler("/counters/{id}", counterPageTree, c.factory))
 	mux.Handle(c.app.Assets())
 	mux.Handle(c.app.Socket())
 	c.Handler = mux
@@ -61,8 +61,8 @@ func (c *counters) counter(id string) (CounterRef, error) {
 	return ref, nil
 }
 
-// mount creates the view of a counter.
-func (c *counters) mount() (*counterView, error) { return &counterView{counters: c}, nil }
+// factory creates the view of a counter.
+func (c *counters) factory() (*counterView, error) { return &counterView{counters: c}, nil }
 
 // serveNew sends the browser to the page of a counter with a new id.
 func serveNew(w http.ResponseWriter, r *http.Request) {

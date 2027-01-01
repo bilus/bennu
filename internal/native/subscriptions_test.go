@@ -41,7 +41,7 @@ func newBoard() *board {
 	return &board{calls: make(chan actorsys.Message, 100), breaks: false, entered: make(chan struct{}, 1), hold: nil}
 }
 
-func (b *board) Mount(livectx.Ctx) (any, error) { return b, nil }
+func (b *board) New() (any, error) { return b, nil }
 
 func (b *board) OnMount(lv livectx.Ctx, _ livectx.Params) error {
 	b.lv = lv

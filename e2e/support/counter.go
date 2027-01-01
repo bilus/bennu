@@ -9,7 +9,7 @@ type counter struct {
 	Count int
 }
 
-func mountCounter() (*counter, error) {
+func counterFactory() (*counter, error) {
 	return &counter{}, nil
 }
 

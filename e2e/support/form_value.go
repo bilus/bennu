@@ -35,5 +35,5 @@ type stamp struct {
 // Submit keeps the name and the template's number.
 func (s *stamp) Submit(lv bennu.Ctx, n int) { s.Saved = s.Name + " " + strconv.Itoa(n) }
 
-// mountFormValue starts with an empty form.
-func mountFormValue() (*formValue, error) { return &formValue{}, nil }
+// formValueFactory creates an empty form.
+func formValueFactory() (*formValue, error) { return &formValue{}, nil }

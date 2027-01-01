@@ -12,16 +12,18 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 )
 
-// slowPage runs script as its mount and as the handler of each actor message.
+// slowPage runs script as its OnMount and as the handler of each actor message.
 type slowPage struct {
 	lifetimePage
 
 	script func(lv livectx.Ctx) error
 }
 
-func (p *slowPage) Mount(lv livectx.Ctx) (any, error) {
+func (p *slowPage) New() (any, error) { return p, nil }
+
+func (p *slowPage) OnMount(lv livectx.Ctx, _ livectx.Params) error {
 	p.lv = lv
-	return p, p.script(lv)
+	return p.script(lv)
 }
 
 func (p *slowPage) HandleActorMessage(lv livectx.Ctx, state any, _ event.ActorMessage) (any, error) {

@@ -56,7 +56,7 @@ type Ctx struct {
 }
 
 // Connected reports whether a socket is open: false on the dead render, true on
-// a join, in event handlers etc. Guard expensive side effects with it in mount.
+// a join, in event handlers etc. Guard expensive side effects with it in OnMount.
 func (c Ctx) Connected() bool { return c.connected }
 
 // PathValue returns the value the route's {name} wildcard matched, or "".

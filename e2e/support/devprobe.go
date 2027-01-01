@@ -22,8 +22,8 @@ func (p *devProbe) Take(lv bennu.Ctx) { p.Left-- }
 // Boom panics with the test value "boom".
 func (p *devProbe) Boom(lv bennu.Ctx) { panic("boom") }
 
-// mountDevProbe creates a probe with two items.
-func mountDevProbe() (*devProbe, error) { return &devProbe{Left: 2}, nil }
+// devProbeFactory creates a probe with two items.
+func devProbeFactory() (*devProbe, error) { return &devProbe{Left: 2}, nil }
 
 // OnMount records the warning "mounted", and panics with "connected mount boom" in a join that fails.
 func (p *devProbe) OnMount(lv bennu.Ctx, _ bennu.Params) error {
@@ -34,8 +34,8 @@ func (p *devProbe) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	return nil
 }
 
-// mountDevCrash crashes the page's dead render with a "mount boom" panic.
-func mountDevCrash() (*devProbe, error) { panic("mount boom") }
+// devCrashFactory crashes the page's dead render with a "factory boom" panic.
+func devCrashFactory() (*devProbe, error) { panic("factory boom") }
 
-// mountDevJoinCrash creates a probe whose join alone crashes.
-func mountDevJoinCrash() (*devProbe, error) { return &devProbe{Left: 2, failsJoin: true}, nil }
+// devJoinCrashFactory creates a probe whose join alone crashes.
+func devJoinCrashFactory() (*devProbe, error) { return &devProbe{Left: 2, failsJoin: true}, nil }

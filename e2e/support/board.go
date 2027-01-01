@@ -18,6 +18,6 @@ type board struct {
 	Left, Right cell
 }
 
-func mountBoard() (*board, error) {
+func boardFactory() (*board, error) {
 	return &board{}, nil
 }

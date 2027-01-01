@@ -30,8 +30,8 @@ type tick struct {
 // Add counts a click.
 func (t *tick) Add(lv bennu.Ctx) { t.N++ }
 
-// mountEscapedIDs starts with items, a section name, labels and a grid row.
-func mountEscapedIDs() (*escapedIDs, error) {
+// escapedIDsFactory creates a state with items, a section name, labels and a grid row.
+func escapedIDsFactory() (*escapedIDs, error) {
 	labels := []*tick{{Name: "a\rb"}, {Name: "a\nb"}, {Name: "x\x00y"}, {Name: "x\uFFFDy"}, {Name: "\xff"}, {Name: "\uFFFD"}}
 	grid := []*gridRow{{ID: 1, Cells: []*tick{{ID: 7}}, Others: []*tick{{ID: 7}}}}
 	return &escapedIDs{Items: []*tick{{ID: 1}, {ID: 2}, {ID: 3}}, Section: "world/europe", Labels: labels, Grid: grid}, nil

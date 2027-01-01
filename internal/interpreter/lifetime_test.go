@@ -17,12 +17,14 @@ import (
 	"github.com/bilus/bennu/internal/tree"
 )
 
-// lifetimePage records the Ctx its mount received, and its handler fails.
+// lifetimePage records the Ctx its OnMount received, and its handler fails.
 type lifetimePage struct{ lv livectx.Ctx }
 
-func (p *lifetimePage) Mount(lv livectx.Ctx) (any, error) {
+func (p *lifetimePage) New() (any, error) { return p, nil }
+
+func (p *lifetimePage) OnMount(lv livectx.Ctx, _ livectx.Params) error {
 	p.lv = lv
-	return p, nil
+	return nil
 }
 
 func (p *lifetimePage) Render(livectx.Ctx, any) (*tree.Tree, error) {
@@ -87,14 +89,14 @@ type badge struct {
 	seen []actorsys.PID
 }
 
-// badgeView mounts a badge that shares its record with the test.
+// badgeView creates a badge that shares its record with the test.
 type badgeView struct {
 	lifetimePage
 
 	seen *[]actorsys.PID
 }
 
-func (v *badgeView) Mount(livectx.Ctx) (any, error) {
+func (v *badgeView) New() (any, error) {
 	return &badge{Actor: actor.Actor{}, seen: nil}, nil
 }
 

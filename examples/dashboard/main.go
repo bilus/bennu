@@ -16,7 +16,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/dashboard", dashboardPageTree, mountDashboard))
+	mux.Handle(app.Handler("/dashboard", dashboardPageTree, dashboardFactory))
 	mux.Handle(app.Assets())
 	mux.Handle(app.Socket())
 

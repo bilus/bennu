@@ -22,7 +22,7 @@ import (
 // panicPage supplies a client event handler that panics for the test.
 type panicPage struct{ Left int }
 
-func (p *panicPage) Mount(livectx.Ctx) (any, error) { return p, nil }
+func (p *panicPage) New() (any, error) { return p, nil }
 
 func (p *panicPage) Render(livectx.Ctx, any) (*tree.Tree, error) {
 	return tree.New([]string{"<p>x</p>"}), nil
@@ -66,7 +66,7 @@ func TestCrashReportDescribesAPanic(t *testing.T) {
 // titlePage fails its render with the error of a template's value.
 type titlePage struct{}
 
-func (p *titlePage) Mount(livectx.Ctx) (any, error) { return p, nil }
+func (p *titlePage) New() (any, error) { return p, nil }
 
 func (p *titlePage) Render(livectx.Ctx, any) (*tree.Tree, error) {
 	return nil, templ.Error{Err: errors.New("no title"), FileName: "page.templ", Line: 6, Col: 29}
@@ -129,7 +129,7 @@ func TestAnInternalCrashReportsItsFrames(t *testing.T) {
 // is set. Until then, it renders a tree.
 type treelessPage struct{ Treeless bool }
 
-func (p *treelessPage) Mount(livectx.Ctx) (any, error) { return p, nil }
+func (p *treelessPage) New() (any, error) { return p, nil }
 
 func (p *treelessPage) Render(livectx.Ctx, any) (*tree.Tree, error) {
 	if p.Treeless {
@@ -184,7 +184,7 @@ func wantNoTree(t *testing.T, effects []effect.Effect, phase string) {
 // collidingPage records two states under one id in every render.
 type collidingPage struct{}
 
-func (p *collidingPage) Mount(livectx.Ctx) (any, error) { return p, nil }
+func (p *collidingPage) New() (any, error) { return p, nil }
 
 func (p *collidingPage) Render(lv livectx.Ctx, _ any) (*tree.Tree, error) {
 	lv.WithField("Left").Target(new(int))
@@ -234,10 +234,10 @@ func TestAFailureCrashesTheProcess(t *testing.T) {
 	}
 }
 
-// renderPanicPage mounts successfully and panics during Render.
+// renderPanicPage starts successfully and panics during Render.
 type renderPanicPage struct{ Left int }
 
-func (p *renderPanicPage) Mount(livectx.Ctx) (any, error) { return p, nil }
+func (p *renderPanicPage) New() (any, error) { return p, nil }
 
 func (p *renderPanicPage) Render(livectx.Ctx, any) (*tree.Tree, error) { panic("boom") }
 

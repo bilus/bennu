@@ -30,21 +30,21 @@ func (e groupsEvent) List(name string) ([]string, bool) {
 }
 
 // TestGroupsTreeMatchesRender checks that the stitched tree matches templ's
-// render for both the mounted form and the filled form.
+// render for both the new form and the filled form.
 func TestGroupsTreeMatchesRender(t *testing.T) {
 	lv := livectx.New(t.Context(), "/groups", &url.URL{Path: "/groups"}, nil, false)
-	mounted, err := mountGroups()
+	fresh, err := groupsFactory()
 	if err != nil {
 		t.Fatal(err)
 	}
-	filled, err := mountGroups()
+	filled, err := groupsFactory()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := form.Decode(&filled.Choice, groupsEvent{"colors[]": {"", "red", "", "blue"}, "shade": {"dark"}, "finish[]": {"", "gloss", ""}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, g := range []*groups{mounted, filled} {
+	for _, g := range []*groups{fresh, filled} {
 		var w strings.Builder
 		if err := groupsPage(lv, g).Render(lv, &w); err != nil {
 			t.Fatal(err)

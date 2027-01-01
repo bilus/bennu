@@ -41,7 +41,7 @@ func newPages() (*pages, error) {
 	}
 	p := &pages{app: app, charts: map[string]ChartActorRef{}}
 	mux := http.NewServeMux()
-	mux.Handle(p.app.Handler("/charts/{id}", chartPageTree, p.mount))
+	mux.Handle(p.app.Handler("/charts/{id}", chartPageTree, p.factory))
 	mux.Handle(p.app.Assets())
 	mux.Handle(p.app.Socket())
 	p.Handler = admitSandbox(mux)
@@ -72,8 +72,8 @@ func (p *pages) chart(id string) (ChartActorRef, error) {
 	return ref, nil
 }
 
-// mount creates the view of a shown chart.
-func (p *pages) mount() (*chartView, error) { return &chartView{pages: p}, nil }
+// factory creates the view of a shown chart.
+func (p *pages) factory() (*chartView, error) { return &chartView{pages: p}, nil }
 
 // OnMount finds the chart that the path names; an unknown id is an error.
 // It subscribes before it reads the chart, so no change between the two is lost.

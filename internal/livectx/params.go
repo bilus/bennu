@@ -2,7 +2,7 @@ package livectx
 
 import "net/url"
 
-// Params gives a mount function the request's data, so mount can build the state without acting.
+// Params gives OnMount the request's data.
 type Params struct {
 	// URL is the page's original URL from the dead render.
 	URL *url.URL

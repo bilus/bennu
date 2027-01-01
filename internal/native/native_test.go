@@ -29,9 +29,9 @@ type page struct {
 	urls    []string
 	lv      livectx.Ctx
 	inUse   atomic.Int32
-	gate    chan struct{} // non-nil: Mount waits until closed
+	gate    chan struct{} // non-nil: OnMount waits until closed
 	panics  bool
-	warns   bool // Mount warns once
+	warns   bool // OnMount warns once
 	err     error
 	tree    *tree.Tree
 	wait    bool                  // wait for context cancellation in HandleClientEvent
@@ -39,7 +39,9 @@ type page struct {
 	infos   chan actorsys.Message // receive forwarded actor messages
 }
 
-func (p *page) Mount(lv livectx.Ctx) (any, error) {
+func (p *page) New() (any, error) { return p, nil }
+
+func (p *page) OnMount(lv livectx.Ctx, _ livectx.Params) error {
 	p.inUse.Add(1)
 	defer p.inUse.Add(-1)
 	if p.gate != nil {
@@ -55,10 +57,7 @@ func (p *page) Mount(lv livectx.Ctx) (any, error) {
 	p.urls = append(p.urls, lv.URL.String())
 	p.lv = lv
 	p.mu.Unlock()
-	if p.err != nil {
-		return nil, p.err
-	}
-	return p, nil
+	return p.err
 }
 
 func (p *page) Render(livectx.Ctx, any) (*tree.Tree, error) {

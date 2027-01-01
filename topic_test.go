@@ -26,7 +26,7 @@ type newsPage struct {
 	label string
 }
 
-func mountNewsPage() (*newsPage, error) {
+func newsPageFactory() (*newsPage, error) {
 	return &newsPage{Actor: bennu.Actor{}, label: "old"}, nil
 }
 
@@ -43,7 +43,7 @@ func renderNewsPage(_ bennu.Ctx, p *newsPage) (*tree.Tree, error) {
 func TestBroadcast_rendersSubscribedPage(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/news", renderNewsPage, mountNewsPage))
+	mux.Handle(app.Handler("/news", renderNewsPage, newsPageFactory))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()

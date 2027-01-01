@@ -3,7 +3,7 @@
 const { test, expect } = require('Bennu-e2e/test-fixtures');
 const { syncLV } = require('Bennu-e2e/utils');
 
-// The dead render picks each conditional attribute's branch for the mounted state.
+// The dead render picks each conditional attribute's branch for the new state.
 test('cond attrs: the dead render picks each branch', async ({ page }) => {
   const resp = await page.goto('/cond-attrs');
   expect(resp.status()).toBe(200);

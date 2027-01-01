@@ -18,8 +18,8 @@ type condAttrs struct {
 // newCondAttrs returns the page off, in mode "a", with the items x and y.
 func newCondAttrs() *condAttrs { return &condAttrs{Mode: "a", Items: []string{"x", "y"}} }
 
-// mountCondAttrs starts the page through newCondAttrs.
-func mountCondAttrs() (*condAttrs, error) { return newCondAttrs(), nil }
+// condAttrsFactory creates the state with newCondAttrs.
+func condAttrsFactory() (*condAttrs, error) { return newCondAttrs(), nil }
 
 // Toggle flips On.
 func (c *condAttrs) Toggle(lv bennu.Ctx) { c.On = !c.On }

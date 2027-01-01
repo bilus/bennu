@@ -47,7 +47,9 @@ func cast(lv livectx.Ctx) error {
 	return nil
 }
 
-func (p castingPage) Mount(lv livectx.Ctx) (any, error) { return p, cast(lv) }
+func (p castingPage) New() (any, error) { return p, nil }
+
+func (castingPage) OnMount(lv livectx.Ctx, _ livectx.Params) error { return cast(lv) }
 
 func (castingPage) Render(livectx.Ctx, any) (*tree.Tree, error) {
 	return tree.New([]string{"<p>x</p>"}), nil

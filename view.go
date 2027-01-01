@@ -44,8 +44,8 @@ func (v *view) readSession(r *http.Request) (map[string]string, error) {
 	return v.session(r)
 }
 
-// Mount returns a new state from the view's factory.
-func (v *view) Mount(Ctx) (any, error) {
+// New returns a new state from the view's factory.
+func (v *view) New() (any, error) {
 	state, err := v.factory()
 	if err != nil {
 		return nil, fmt.Errorf("factory: %w", err)

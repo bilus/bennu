@@ -18,8 +18,8 @@ type cond struct {
 	Counter     counter
 }
 
-// mountCond initializes the page with mode "a".
-func mountCond() (*cond, error) {
+// condFactory creates the state with mode "a".
+func condFactory() (*cond, error) {
 	return &cond{Mode: "a", Items: []string{"x", "y"}, ShowItems: true, ShowCounter: true}, nil
 }
 

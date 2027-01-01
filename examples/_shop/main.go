@@ -15,7 +15,7 @@ func main() {
 		log.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/shop", shopPageTree, mountShop))
+	mux.Handle(app.Handler("/shop", shopPageTree, shopFactory))
 	mux.Handle(app.Assets())
 	mux.Handle(app.Socket())
 	log.Println("serving http://127.0.0.1:4002/shop")

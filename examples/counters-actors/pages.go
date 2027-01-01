@@ -39,7 +39,7 @@ func newCounters() (*counters, error) {
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", http.RedirectHandler("/counters/new", http.StatusSeeOther))
 	mux.HandleFunc("GET /counters/new", c.serveNew)
-	mux.Handle(c.app.Handler("/counters/{id}", counterPageTree, mount))
+	mux.Handle(c.app.Handler("/counters/{id}", counterPageTree, counterViewFactory))
 	mux.Handle(c.app.Assets())
 	mux.Handle(c.app.Socket())
 	c.Handler = mux
@@ -51,8 +51,8 @@ func (c *counters) serveNew(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/counters/"+strconv.FormatInt(c.last.Add(1), 10), http.StatusSeeOther)
 }
 
-// mount creates the view of the counter with the id of the path.
-func mount() (*counterView, error) { return &counterView{}, nil }
+// counterViewFactory creates the view of a counter.
+func counterViewFactory() (*counterView, error) { return &counterView{}, nil }
 
 // OnMount finds the counter's actor by its name and starts it for the first view of the id.
 // It subscribes before it reads the count, so no change between the two is lost.

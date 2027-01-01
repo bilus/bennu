@@ -21,6 +21,6 @@ func (s *start) Save(lv bennu.Ctx) {
 	s.Saved = "Hello, " + s.Profile.Name
 }
 
-func mountStart() (*start, error) {
+func startFactory() (*start, error) {
 	return &start{}, nil
 }

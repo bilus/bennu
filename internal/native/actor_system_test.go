@@ -43,8 +43,8 @@ type bank struct {
 	early   chan actorsys.PID // the OnInit of the account "slow" sends its PID here
 }
 
-// open returns the factory of the account with that name.
-func (b *bank) open(name string) func() (*account, error) {
+// newAccountFactory returns the factory of the account with that name.
+func (b *bank) newAccountFactory(name string) func() (*account, error) {
 	return func() (*account, error) {
 		b.opened.Add(1)
 		if b.closed.Load() {
@@ -151,7 +151,7 @@ func start(t *testing.T) (*native.ActorSystem, *bank) {
 
 // spawn starts the account with that name.
 func (b *bank) spawn(sys *native.ActorSystem, name string) (actorsys.PID, error) {
-	spec, err := actor.NewSpec[livectx.Ctx](b.open(name))
+	spec, err := actor.NewSpec[livectx.Ctx](b.newAccountFactory(name))
 	if err != nil {
 		return actorsys.PID{}, err
 	}

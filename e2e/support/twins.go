@@ -13,7 +13,7 @@ type twins struct {
 	Second *stream.Stream[string]
 }
 
-func mountTwins() (*twins, error) { return &twins{}, nil }
+func twinsFactory() (*twins, error) { return &twins{}, nil }
 
 // OnMount fills both streams under the name from the path.
 func (t *twins) OnMount(_ bennu.Ctx, p bennu.Params) error {

@@ -24,7 +24,7 @@ type debugSubscriber struct {
 	unprepared atomic.Int32
 }
 
-func (m *debugSubscriber) Mount(livectx.Ctx) (any, error) { return m, nil }
+func (m *debugSubscriber) New() (any, error) { return m, nil }
 
 func (m *debugSubscriber) HandleActorMessage(_ livectx.Ctx, state any, e event.ActorMessage) (any, error) {
 	if state == nil {

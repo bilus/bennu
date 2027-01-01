@@ -2,7 +2,6 @@
 
 package main
 
-
 // paths reaches one component by two routes.
 type paths struct {
 	Box pathBox
@@ -13,5 +12,5 @@ type pathBox struct {
 	Inner tick
 }
 
-// mountPaths starts with a tick at 0.
-func mountPaths() (*paths, error) { return &paths{}, nil }
+// pathsFactory creates a state with a tick at 0.
+func pathsFactory() (*paths, error) { return &paths{}, nil }

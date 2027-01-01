@@ -37,13 +37,13 @@ func greetingPage(bennu.Ctx, *greeting) (*tree.Tree, error) {
 	return tree.New([]string{"<h1>Hello, world!</h1>"}), nil
 }
 
-func mountGreeting() (*greeting, error) { return &greeting{}, nil }
+func greetingFactory() (*greeting, error) { return &greeting{}, nil }
 
 // TestJoinRepliesWithStatics checks the join sends the dead render's statics.
 func TestJoinRepliesWithStatics(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
+	mux.Handle(app.Handler("/hello", greetingPage, greetingFactory))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -238,14 +238,14 @@ func TestSessionReachesTheJoin(t *testing.T) {
 func TestForgedTokenJoinRepliesStale(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
+	mux.Handle(app.Handler("/hello", greetingPage, greetingFactory))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
 	forger := newApp(t)
 	fmux := http.NewServeMux()
-	fmux.Handle(forger.Handler("/hello", greetingPage, mountGreeting))
+	fmux.Handle(forger.Handler("/hello", greetingPage, greetingFactory))
 	fsrv := httptest.NewServer(fmux)
 	defer fsrv.Close()
 
@@ -292,7 +292,7 @@ func TestForgedTokenJoinRepliesStale(t *testing.T) {
 func TestJoinOnAnotherTopicGetsAStaleReply(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
+	mux.Handle(app.Handler("/hello", greetingPage, greetingFactory))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -335,7 +335,7 @@ func TestJoinOnAnotherTopicGetsAStaleReply(t *testing.T) {
 func TestForgedStaticTokenGetsAStaleReply(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
+	mux.Handle(app.Handler("/hello", greetingPage, greetingFactory))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -379,8 +379,8 @@ func TestForgedStaticTokenGetsAStaleReply(t *testing.T) {
 func TestStaticTokenOfAnotherPageIsRejected(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
-	mux.Handle(app.Handler("/other", greetingPage, mountGreeting))
+	mux.Handle(app.Handler("/hello", greetingPage, greetingFactory))
+	mux.Handle(app.Handler("/other", greetingPage, greetingFactory))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -444,7 +444,7 @@ func staticOf(t *testing.T, url string) string {
 func TestJoinURLMismatchCrashes(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
+	mux.Handle(app.Handler("/hello", greetingPage, greetingFactory))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -809,7 +809,7 @@ func TestEventRunsTheHandler(t *testing.T) {
 func TestUnknownEventCrashesTheProcess(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
+	mux.Handle(app.Handler("/hello", greetingPage, greetingFactory))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()

@@ -15,8 +15,8 @@ func main() {
 		log.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/start", startPageTree, mountStart))
-	mux.Handle(app.Handler("/signup", signupPageTree, mountSignup))
+	mux.Handle(app.Handler("/start", startPageTree, startFactory))
+	mux.Handle(app.Handler("/signup", signupPageTree, signupFactory))
 	mux.Handle(app.Assets())
 	mux.Handle(app.Socket())
 	log.Println("serving http://127.0.0.1:4002/signup")

@@ -100,7 +100,7 @@ test('devtools: a crashed dead render keeps its crash panel after the join', asy
   expect(response.status()).toBe(500);
   await syncLV(page);
   const crash = page.locator('#bennu-devtools-crash');
-  await expect(crash).toContainText('panic: mount boom');
+  await expect(crash).toContainText('panic: factory boom');
   await expect(crash).toContainText('dead render');
   await expect(crash).toContainText('devprobe.go');
   await expect(page.locator('[data-phx-main]')).toHaveCount(0);

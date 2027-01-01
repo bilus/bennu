@@ -13,11 +13,11 @@ import (
 // message protocol.
 type Event interface{ isEvent() }
 
-// Join requests a connected mount and the resulting tree.
+// Join requests a connected view and its first tree.
 // View names a registered view. View, URL and Session come from the
 // verified session token: URL is the dead render's URL, and Session
 // is its session map. ClientURL comes from the unsigned join payload.
-// The interpreter checks ClientURL against URL before mounting the
+// The interpreter checks ClientURL against URL before starting the
 // view, so callers must supply the verified token fields separately.
 type Join struct {
 	View      string

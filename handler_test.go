@@ -15,8 +15,8 @@ import (
 	testfixtures "github.com/bilus/bennu/internal/test/fixtures"
 )
 
-// failingServer serves the socket and /probe with a failing mount.
-// The mount panics when panics is true. Otherwise it returns an error.
+// failingServer serves the socket and /probe with a failing factory.
+// The factory panics when panics is true. Otherwise it returns an error.
 func failingServer(t *testing.T, panics bool, opts ...bennu.AppOption) *httptest.Server {
 	t.Helper()
 	app := newApp(t, opts...)
@@ -59,7 +59,7 @@ func get(t *testing.T, url string) (int, string) {
 }
 
 // TestAFailedDeadRenderHidesTheError checks that HTTP returns status 500 and
-// the reason phrase without the failed mount's text.
+// the reason phrase without the failed factory's text.
 func TestAFailedDeadRenderHidesTheError(t *testing.T) {
 	status, body := get(t, failingServer(t, false).URL+"/probe")
 	if status != http.StatusInternalServerError || body != "Internal Server Error" {

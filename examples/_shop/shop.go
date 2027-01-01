@@ -40,8 +40,8 @@ type shop struct {
 	Step     int
 }
 
-// mountShop starts a guest with an empty cart.
-func mountShop() (*shop, error) { return newShop(), nil }
+// shopFactory creates a shop with an empty cart.
+func shopFactory() (*shop, error) { return newShop(), nil }
 
 // newShop returns a guest's shop with an empty cart and three products.
 func newShop() *shop {

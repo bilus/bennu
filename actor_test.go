@@ -87,9 +87,9 @@ func renderVisitPage(lv bennu.Ctx, p *visitPage) (*tree.Tree, error) {
 func TestSpawn_actorCallableFromPage(t *testing.T) {
 	app := newApp(t)
 	home := spawnVisits(t, app.Ctx(t.Context()), "home")
-	mount := func() (*visitPage, error) { return &visitPage{label: "", home: home}, nil }
+	factory := func() (*visitPage, error) { return &visitPage{label: "", home: home}, nil }
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/visit", renderVisitPage, mount))
+	mux.Handle(app.Handler("/visit", renderVisitPage, factory))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()

@@ -34,39 +34,46 @@ func TestDeadRenderRejectsAnUnknownView(t *testing.T) {
 	}
 }
 
-// crasher supplies a view whose Mount panics.
+// crasher supplies a view whose factory panics.
 type crasher struct{ hello }
 
-func (crasher) Mount(livectx.Ctx) (any, error) { panic("boom") }
+func (crasher) New() (any, error) { panic("boom") }
 
 // crashPanel reads and renders a session's crash message like devtools.
-type crashPanel struct{ hello }
+type crashPanel struct {
+	hello
 
-func (crashPanel) Mount(lv livectx.Ctx) (any, error) {
+	message string
+}
+
+func (crashPanel) New() (any, error) { return &crashPanel{hello: hello{}, message: ""}, nil }
+
+func (p *crashPanel) OnMount(lv livectx.Ctx, _ livectx.Params) error {
 	crash, _, err := lv.LookupCrash()
-	return crash.Message, err
+	p.message = crash.Message
+	return err
 }
 
 func (crashPanel) Render(_ livectx.Ctx, state any) (*tree.Tree, error) {
 	t := tree.New([]string{"<b>", "</b>"})
-	t.Set(0, tree.Text(state.(string)))
+	t.Set(0, tree.Text(state.(*crashPanel).message))
 	return t, nil
 }
 
 func TestDeadRenderShowsACrashInDevtools(t *testing.T) {
 	e := newEngine()
 	e.RegisterView("/crash", crasher{})
-	e.RegisterDevTools("devtools", crashPanel{})
+	e.RegisterDevTools("devtools", crashPanel{hello: hello{}, message: ""})
 	body, err := e.DeadRender(t.Context(), "/crash", &url.URL{Path: "/crash"}, nil)
 	if err == nil || !strings.Contains(body, "<b>panic: boom</b>") || strings.Contains(body, "data-phx-main") {
 		t.Fatalf("DeadRender = %s, %v, want devtools with the crash and no main container", body, err)
 	}
 }
 
-// failing supplies a view whose Mount returns an error.
+// failing supplies a view whose factory returns an error.
 type failing struct{ hello }
 
-func (failing) Mount(livectx.Ctx) (any, error) { return nil, errors.New("db down") }
+func (failing) New() (any, error) { return nil, errors.New("db down") }
 
 func TestDeadRenderFailsWithoutDevtools(t *testing.T) {
 	e := newEngine()

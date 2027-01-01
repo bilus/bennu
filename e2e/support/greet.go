@@ -14,6 +14,6 @@ type greeter struct {
 // Rename gives the greeting another name.
 func (g *greeter) Rename(lv bennu.Ctx) { g.Name = "bob" }
 
-func mountGreeter() (*greeter, error) {
+func greeterFactory() (*greeter, error) {
 	return &greeter{Name: "alice"}, nil
 }

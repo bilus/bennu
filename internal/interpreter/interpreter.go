@@ -24,11 +24,11 @@ import (
 )
 
 // View defines the callbacks shared by a view's processes.
-// Mount creates each process's state, and Render builds its tree.
+// New creates each process's state, and Render builds its tree.
 // HandleClientEvent and HandleActorMessage return the state to render
 // after handling a browser event or an actor message, respectively.
 type View interface {
-	Mount(lv livectx.Ctx) (any, error)
+	New() (any, error)
 	Render(lv livectx.Ctx, state any) (*tree.Tree, error)
 	HandleClientEvent(lv livectx.Ctx, state any, e event.ClientEvent) (any, error)
 	HandleActorMessage(lv livectx.Ctx, state any, e event.ActorMessage) (any, error)
@@ -75,7 +75,7 @@ type Interpreter struct {
 // Option changes an [Interpreter] that New creates.
 type Option func(*Interpreter)
 
-// WithCtxHook passes the context of the view's join through hook before the mount.
+// WithCtxHook passes the context of the view's join through hook before the view starts.
 // Several hooks run in the order of their options.
 func WithCtxHook(hook func(livectx.Ctx) livectx.Ctx) Option {
 	return func(s *Interpreter) { s.ctxHooks = append(s.ctxHooks, hook) }
@@ -145,7 +145,7 @@ func (s *Interpreter) Handle(m event.Event) (effects []effect.Effect, ended bool
 	}
 }
 
-// join mounts the connected view and returns its rendered tree.
+// join starts the connected view and returns its rendered tree.
 func (s *Interpreter) join(j event.Join) []effect.Effect {
 	s.name = j.View
 	s.self = j.Self
@@ -426,11 +426,11 @@ func (s *Interpreter) newCtx(j event.Join, u *url.URL) livectx.Ctx {
 	return lv
 }
 
-// start mounts the view's state and binds it to the process self.
+// start creates the view's state and binds it to the process self.
 // It then runs the OnInit of a state with an Actor, and the OnMount of a state that has one.
-// An error of either returns the mounted state too, for the crash report.
+// An error of either returns the state too, for the crash report.
 func start(v View, lv livectx.Ctx, self actorsys.PID) (any, error) {
-	state, err := v.Mount(lv)
+	state, err := v.New()
 	if err != nil {
 		return nil, err
 	}

@@ -32,28 +32,28 @@ import (
 var (
 	// mu guards nextOn and lastState against the server's goroutines.
 	mu sync.Mutex
-	// nextOn holds the On value of the next mounted state.
+	// nextOn holds the On value of the next created state.
 	nextOn bool
-	// lastState holds the most recently mounted state.
+	// lastState holds the most recently created state.
 	lastState *p.B
 )
 
-// mount builds a fresh page state with the chosen On value.
-func mount() (*p.B, error) {
+// factory builds a fresh page state with the chosen On value.
+func factory() (*p.B, error) {
 	mu.Lock()
 	defer mu.Unlock()
 	lastState = p.NewB(nextOn)
 	return lastState, nil
 }
 
-// choose sets the On value for the next mount.
+// choose sets the On value for the next state.
 func choose(on bool) {
 	mu.Lock()
 	defer mu.Unlock()
 	nextOn = on
 }
 
-// latest returns the most recently mounted state.
+// latest returns the most recently created state.
 func latest() *p.B {
 	mu.Lock()
 	defer mu.Unlock()
@@ -78,7 +78,7 @@ func TestProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/page", p.PageTree, mount))
+	mux.Handle(app.Handler("/page", p.PageTree, factory))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()

@@ -56,8 +56,8 @@ type tallyPage struct {
 	tally   testactor.TallyRef // set by OnMount
 }
 
-// mount creates the page of one of the tallies.
-func (ts *tallies) mount() (*tallyPage, error) {
+// factory creates the view of one of the tallies.
+func (ts *tallies) factory() (*tallyPage, error) {
 	return &tallyPage{Total: 0, Reached: "no", key: "", tallies: ts, tally: testactor.TallyRef{PID: bennu.PID{}, Name: ""}}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 

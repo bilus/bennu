@@ -457,7 +457,7 @@ func newDriver(t *testing.T) (*driver, []byte) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/users/{dir}", usersPageTree, mountUsers))
+	mux.Handle(app.Handler("/users/{dir}", usersPageTree, usersFactory))
 	mux.Handle(app.Socket())
 	runs++
 	d := &driver{t: t, srv: httptest.NewUnstartedServer(mux), pipes: newPipes()}

@@ -39,8 +39,8 @@ func newCondEdge(mode, count int, items []*item) *condEdge {
 	return c
 }
 
-// mountCondEdge starts the page in mode 0, with the items one and two.
-func mountCondEdge() (*condEdge, error) {
+// condEdgeFactory creates the state in mode 0, with the items one and two.
+func condEdgeFactory() (*condEdge, error) {
 	return newCondEdge(0, 0, []*item{{ID: 1, Title: "one"}, {ID: 2, Title: "two"}}), nil
 }
 

@@ -62,8 +62,8 @@ func (r *row) Reset(lv bennu.Ctx) {
 	r.Form = form.New(taskForm{Title: r.Saved, Done: r.Form.Done})
 }
 
-// mountTasks starts with an empty list.
-func mountTasks() (*tasks, error) { return &tasks{}, nil }
+// tasksFactory creates an empty list.
+func tasksFactory() (*tasks, error) { return &tasks{}, nil }
 
 // OnMount loads the stored tasks into the list.
 func (s *tasks) OnMount(lv bennu.Ctx, _ bennu.Params) error {

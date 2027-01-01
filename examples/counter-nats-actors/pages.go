@@ -22,11 +22,11 @@ type counterView struct {
 
 // newCounters returns the handler of the counter pages of one replica.
 func newCounters(app bennu.App, replica string) http.Handler {
-	mount := func() (*counterView, error) { return &counterView{replica: replica}, nil }
+	factory := func() (*counterView, error) { return &counterView{replica: replica}, nil }
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", http.RedirectHandler("/counters/new", http.StatusSeeOther))
 	mux.HandleFunc("GET /counters/new", serveNew)
-	mux.Handle(app.Handler("/counters/{id}", counterPageTree, mount))
+	mux.Handle(app.Handler("/counters/{id}", counterPageTree, factory))
 	mux.Handle(app.Assets())
 	mux.Handle(app.Socket())
 	return mux

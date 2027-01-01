@@ -10,17 +10,19 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 )
 
-// closingPage closes its own interpreter during the mount, as a rejoin
-// does, and then fails the mount with err.
+// closingPage closes its own interpreter in its OnMount, as a rejoin
+// does, and then fails it with err.
 type closingPage struct {
 	lifetimePage
 	s   *interpreter.Interpreter
 	err func(lv livectx.Ctx) error
 }
 
-func (p *closingPage) Mount(lv livectx.Ctx) (any, error) {
+func (p *closingPage) New() (any, error) { return p, nil }
+
+func (p *closingPage) OnMount(lv livectx.Ctx, _ livectx.Params) error {
 	p.s.Close()
-	return nil, p.err(lv)
+	return p.err(lv)
 }
 
 func TestInterpreter_Close(t *testing.T) {

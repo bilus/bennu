@@ -21,7 +21,7 @@ func (t *Thermostat) OnMount(_ bennu.Ctx, p bennu.Params) (err error) {
     return err
 }
 
-func mountThermostat() (*Thermostat, error) {
+func thermostatFactory() (*Thermostat, error) {
     return &Thermostat{read: func(bennu.Params) (int, error) { return 70, nil }}, nil
 }
 
@@ -33,7 +33,7 @@ func (t *Thermostat) SetTemperature(lv bennu.Ctx, degrees int) {
     t.Temperature = degrees
 }
 
-func mountHouseThermostat() (*Thermostat, error) {
+func houseThermostatFactory() (*Thermostat, error) {
     return &Thermostat{read: readHouse}, nil
 }
 
@@ -42,7 +42,7 @@ func readHouse(p bennu.Params) (int, error) {
     return getHouseReading(house), nil
 }
 
-func mountUserThermostat() (*Thermostat, error) {
+func userThermostatFactory() (*Thermostat, error) {
     return &Thermostat{read: readUser}, nil
 }
 
@@ -54,7 +54,7 @@ func readUser(p bennu.Params) (int, error) {
     return getUserReading(userID), nil
 }
 
-func mountUserHouseThermostat() (*Thermostat, error) {
+func userHouseThermostatFactory() (*Thermostat, error) {
     return &Thermostat{read: readUserHouse}, nil
 }
 

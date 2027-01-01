@@ -11,14 +11,14 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 )
 
-// TestChoresTreeMatchesRender checks that stitching the tree gives templ's render, mounted and filled.
+// TestChoresTreeMatchesRender checks that stitching the tree gives templ's render, new and filled.
 func TestChoresTreeMatchesRender(t *testing.T) {
 	lv := livectx.New(t.Context(), "/chores", &url.URL{Path: "/chores"}, nil, false)
-	mounted, err := mountChores()
+	fresh, err := choresFactory()
 	if err != nil {
 		t.Fatal(err)
 	}
-	filled, err := mountChores()
+	filled, err := choresFactory()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestChoresTreeMatchesRender(t *testing.T) {
 	if err := form.Validate(&filled.New); err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []*chores{mounted, filled} {
+	for _, s := range []*chores{fresh, filled} {
 		var w strings.Builder
 		if err := choresPage(lv, s).Render(lv, &w); err != nil {
 			t.Fatal(err)

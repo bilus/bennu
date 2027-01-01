@@ -52,7 +52,7 @@ type stats struct{ Hits int }
 // Hit increments the field's hit count.
 func (s *stats) Hit(lv bennu.Ctx) { s.Hits++ }
 
-func mountRows() (*rows, error) {
+func rowsFactory() (*rows, error) {
 	items := []*item{
 		{ID: 1, Title: "a", Owner: &owner{Name: "ann"}},
 		{ID: 2, Title: "b", Hidden: true},

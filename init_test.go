@@ -58,9 +58,9 @@ func (g *guest) OnMount(lv bennu.Ctx, p bennu.Params) error {
 	return nil
 }
 
-func mountGuest(book *guestbook, broken bool) func() (*guest, error) {
+func newGuestFactory(book *guestbook, broken bool) func() (*guest, error) {
 	return func() (*guest, error) {
-		book.add("mount")
+		book.add("factory")
 		return &guest{Actor: bennu.Actor{}, book: book, broken: broken, greeting: ""}, nil
 	}
 }
@@ -73,7 +73,7 @@ func TestHandler_onMountRunsAfterOnInit(t *testing.T) {
 	book := new(guestbook)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/guests/{name}", renderGuest, mountGuest(book, false),
+	mux.Handle(app.Handler("/guests/{name}", renderGuest, newGuestFactory(book, false),
 		bennu.WithSession(func(*http.Request) (map[string]string, error) { return map[string]string{"user": "101"}, nil })))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
@@ -96,8 +96,8 @@ func TestHandler_onMountRunsAfterOnInit(t *testing.T) {
 	}
 
 	want := []string{
-		"mount", "init", "OnMount connected=false name=ann user=101 table=7",
-		"mount", "init", "OnMount connected=true name=ann user=101 table=7",
+		"factory", "init", "OnMount connected=false name=ann user=101 table=7",
+		"factory", "init", "OnMount connected=true name=ann user=101 table=7",
 	}
 	if got := book.read(); !slices.Equal(got, want) {
 		t.Fatalf("the view started with the steps %v; want %v", got, want)
@@ -107,14 +107,14 @@ func TestHandler_onMountRunsAfterOnInit(t *testing.T) {
 func TestHandler_onMountErrorFailsView(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/on-mount", renderGuest, mountGuest(new(guestbook), true)))
-	mux.Handle(app.Handler("/mount", renderGuest, func() (*guest, error) { return nil, errors.New("no guest list") }))
+	mux.Handle(app.Handler("/on-mount", renderGuest, newGuestFactory(new(guestbook), true)))
+	mux.Handle(app.Handler("/factory", renderGuest, func() (*guest, error) { return nil, errors.New("no guest list") }))
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
 	failedOnMount, _ := get(t, srv.URL+"/on-mount")
-	failedMount, _ := get(t, srv.URL+"/mount")
-	if failedOnMount == http.StatusOK || failedOnMount != failedMount {
-		t.Fatalf("a failed OnMount answered %d and a failed mount %d; want the same failure", failedOnMount, failedMount)
+	failedFactory, _ := get(t, srv.URL+"/factory")
+	if failedOnMount == http.StatusOK || failedOnMount != failedFactory {
+		t.Fatalf("a failed OnMount answered %d and a failed factory %d; want the same failure", failedOnMount, failedFactory)
 	}
 }

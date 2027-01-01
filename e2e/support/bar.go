@@ -14,6 +14,6 @@ type bar struct {
 // Grow widens the bar by 50 pixels.
 func (b *bar) Grow(lv bennu.Ctx) { b.Width += 50 }
 
-func mountBar() (*bar, error) {
+func barFactory() (*bar, error) {
 	return &bar{Width: 100}, nil
 }

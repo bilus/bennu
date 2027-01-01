@@ -26,7 +26,7 @@ const (
 // timedPage handles the event Fail with an error and Panic with a panic.
 type timedPage struct{ closing func() }
 
-func (p timedPage) Mount(livectx.Ctx) (any, error) {
+func (p timedPage) New() (any, error) {
 	time.Sleep(handlerRuns)
 	return p, nil
 }

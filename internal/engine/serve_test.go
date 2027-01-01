@@ -28,7 +28,7 @@ import (
 // hello supplies the fixed paragraph for the join test.
 type hello struct{}
 
-func (hello) Mount(livectx.Ctx) (any, error) { return struct{}{}, nil }
+func (hello) New() (any, error) { return struct{}{}, nil }
 
 func (hello) Render(livectx.Ctx, any) (*tree.Tree, error) {
 	return tree.New([]string{"<p>hello</p>"}), nil

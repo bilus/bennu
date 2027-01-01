@@ -15,7 +15,7 @@ import (
 // brokenPage renders one set of statics for the join and another after.
 type brokenPage struct{ renders int }
 
-func (p *brokenPage) Mount(livectx.Ctx) (any, error) { return p, nil }
+func (p *brokenPage) New() (any, error) { return p, nil }
 
 func (p *brokenPage) HandleClientEvent(_ livectx.Ctx, state any, _ event.ClientEvent) (any, error) {
 	return state, nil

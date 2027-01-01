@@ -17,7 +17,7 @@ func docsServer(t *testing.T, opts ...bennu.AppOption) *httptest.Server {
 	t.Helper()
 	app := newApp(t, opts...)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/docs/hello", greetingPage, mountGreeting))
+	mux.Handle(app.Handler("/docs/hello", greetingPage, greetingFactory))
 	mux.Handle(app.Assets())
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)

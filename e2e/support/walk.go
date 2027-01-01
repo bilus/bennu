@@ -11,6 +11,6 @@ type walk struct {
 	Hand remote.Hand
 }
 
-func mountWalk() (*walk, error) {
+func walkFactory() (*walk, error) {
 	return &walk{}, nil
 }

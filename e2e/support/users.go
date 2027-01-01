@@ -108,7 +108,7 @@ type users struct {
 	Count   int
 }
 
-func mountUsers() (*users, error) { return &users{}, nil }
+func usersFactory() (*users, error) { return &users{}, nil }
 
 // OnMount loads the directory that the path names.
 func (u *users) OnMount(_ bennu.Ctx, p bennu.Params) error {

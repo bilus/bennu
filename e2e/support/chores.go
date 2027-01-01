@@ -64,7 +64,7 @@ func newChore(id, title string) *chore {
 	return &chore{ID: id, Title: title, Edit: form.New(choreForm{Title: title})}
 }
 
-// mountChores starts with two chores.
-func mountChores() (*chores, error) {
+// choresFactory creates a list of two chores.
+func choresFactory() (*chores, error) {
 	return &chores{Items: []*chore{newChore("1", "milk"), newChore("2", "eggs")}, next: 2}, nil
 }

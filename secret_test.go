@@ -20,7 +20,7 @@ func greetingServer(t *testing.T, secret []byte) *httptest.Server {
 	t.Helper()
 	app := newApp(t, bennu.WithSessionSecret(secret))
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/hello", greetingPage, mountGreeting))
+	mux.Handle(app.Handler("/hello", greetingPage, greetingFactory))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)

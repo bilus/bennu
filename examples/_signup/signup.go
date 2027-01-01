@@ -73,8 +73,8 @@ func (s *signup) Save(lv bennu.Ctx) {
 	s.Profile = profile{}
 }
 
-// mountSignup starts with an empty form, for the signup page and the edit page.
-func mountSignup() (*signup, error) { return &signup{}, nil }
+// signupFactory creates an empty form, for the signup page and the edit page.
+func signupFactory() (*signup, error) { return &signup{}, nil }
 
 // OnMount loads the user that the path of an edit page names into the form.
 func (s *signup) OnMount(lv bennu.Ctx, p bennu.Params) error {

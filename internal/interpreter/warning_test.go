@@ -13,12 +13,14 @@ import (
 	"github.com/bilus/bennu/internal/tree"
 )
 
-// warningPage records a warning during mount.
+// warningPage records a warning in its OnMount.
 type warningPage struct{}
 
-func (warningPage) Mount(lv livectx.Ctx) (any, error) {
+func (p warningPage) New() (any, error) { return p, nil }
+
+func (warningPage) OnMount(lv livectx.Ctx, _ livectx.Params) error {
 	lv.Warn("low stock", "left", 2)
-	return struct{}{}, nil
+	return nil
 }
 
 func (warningPage) Render(livectx.Ctx, any) (*tree.Tree, error) {
