@@ -29,10 +29,12 @@ templ devtoolsPage(lv bennu.Ctx, d *devtools) {
 			#bennu-devtools-events dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 8px; margin: 0; padding: 4px 8px 8px; background: #f3f4f6; }
 			#bennu-devtools-events dt { color: #4b5563; }
 			#bennu-devtools-events dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+			#bennu-devtools-events .bennu-devtools-event-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 			#bennu-devtools-events .bennu-devtools-event-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 			#bennu-devtools-events .bennu-devtools-event-duration { text-align: right; }
 			#bennu-devtools-events .bennu-devtools-called .bennu-devtools-event-name { padding-left: 16px; }
 			#bennu-devtools-events .bennu-devtools-failed .bennu-devtools-event-name { color: #dc2626; }
+			#bennu-devtools-events .bennu-devtools-event-failure { flex-shrink: 0; padding: 0 6px; border-radius: 8px; background: #dc2626; color: #fff; font-size: 11px; }
 			#bennu-devtools-crash { box-sizing: border-box; width: 520px; max-width: calc(100vw - 24px); max-height: 70vh; overflow: auto; background: #fff; color: #111827; border: 1px solid #fca5a5; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }
 			#bennu-devtools-crash .bennu-devtools-crash-header { padding: 6px 8px; background: #dc2626; color: #fff; font-weight: bold; }
 			#bennu-devtools-crash .bennu-devtools-crash-body { padding: 8px; }
@@ -66,7 +68,12 @@ templ devtoolsPage(lv bennu.Ctx, d *devtools) {
 								<button type="button" aria-expanded={ strconv.FormatBool(len(e.Details) > 0) } phx-click={ d.ToggleEvent(lv, e.ID) }>
 									<span>{ e.Time }</span>
 									<span>{ e.Kind }</span>
-									<span class="bennu-devtools-event-name">{ e.Name }</span>
+									<span class="bennu-devtools-event-title">
+										<span class="bennu-devtools-event-name">{ e.Name }</span>
+										if e.Failed {
+											<span class="bennu-devtools-event-failure">failed</span>
+										}
+									</span>
 									<span class="bennu-devtools-event-duration">{ e.Duration }</span>
 								</button>
 								if len(e.Details) > 0 {

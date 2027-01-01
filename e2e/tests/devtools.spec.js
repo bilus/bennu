@@ -172,6 +172,8 @@ test('devtools: the Events tab marks a failed event', async ({ page }) => {
   const failed = page.locator('#bennu-devtools-events > .bennu-devtools-failed');
   await expect(failed).toHaveCount(1);
   await expect(failed).toContainText('Boom');
+  await expect(events(page).getByText('failed', { exact: true })).toHaveCount(1);
+  await expect(failed.getByText('failed', { exact: true })).toBeVisible();
 });
 
 test("devtools: each page lists its own event of a broadcast and the actors that it called", async ({ context }) => {
