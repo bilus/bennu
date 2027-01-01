@@ -11,26 +11,6 @@ import (
 	"github.com/bilus/bennu/internal/tree"
 )
 
-// Handler serves a stateful live page at the route pattern, and returns the
-// mux pattern to register it under along with the handler itself:
-// mux.Handle(app.Handler(...)). page is the tree function the bennu CLI writes
-// for the page's template. The pattern identifies the page in its
-// session tokens, so two pages cannot share one. The factory builds a new
-// state on the GET, on the join, and on every reconnect. The state's optional
-// OnMount(lv Ctx, p Params) error runs after it, to read the request, load,
-// call or subscribe.
-func (app App) Handler[T any](
-	pattern string,
-	page func(lv Ctx, state *T) (*tree.Tree, error),
-	factory func() (*T, error),
-	options ...Option,
-) (string, http.Handler) {
-	return newViewHandler(app, pattern, reflect.TypeFor[*T](),
-		func(lv Ctx, state any) (*tree.Tree, error) { return page(lv, state.(*T)) },
-		func() (any, error) { return factory() },
-		options)
-}
-
 // newViewHandler implements App.Handler. It registers
 // the view under name for later joins and serves its first request at the
 // mux pattern GET name. The name identifies the view in session tokens and

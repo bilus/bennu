@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- bennu supports Go 1.26. There, `app.Handler` checks the types of its arguments when the program registers the route, and panics on a wrong one.
+
 ### Changed
 
 - **Breaking:** Views get `OnMount(lv bennu.Ctx, p bennu.Params)` that replaces `Init`. An actor, including a view that embeds `bennu.Actor`, has `OnInit` instead of `Init`. Note: if a view is not an actor, its `OnInit` is never called.

@@ -2,7 +2,7 @@
 
 module github.com/bilus/bennu
 
-go 1.27
+go 1.26.0
 
 require (
 	github.com/a-h/parse v0.0.0-20250122154542-74294addb73e
