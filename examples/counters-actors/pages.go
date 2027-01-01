@@ -26,7 +26,7 @@ type counterView struct {
 	N int //exhaustruct:optional
 
 	id      string
-	counter CounterRef //exhaustruct:optional set by Init
+	counter CounterRef //exhaustruct:optional set by OnMount
 }
 
 // newCounters returns the handler of the counter pages.
@@ -56,9 +56,9 @@ func mount(params bennu.Params) (*counterView, error) {
 	return &counterView{id: params.PathValue("id")}, nil
 }
 
-// Init finds the counter's actor by its name and starts it for the first view of the id.
+// OnMount finds the counter's actor by its name and starts it for the first view of the id.
 // It subscribes before it reads the count, so no change between the two is lost.
-func (v *counterView) Init(lv bennu.Ctx) error {
+func (v *counterView) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	counter, _, err := bennu.SpawnNamed(lv, func() (*Counter, error) { return &Counter{id: v.id}, nil }, v.id)
 	if err != nil {
 		return fmt.Errorf("counter %s: %w", v.id, err)

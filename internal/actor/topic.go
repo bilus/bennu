@@ -30,7 +30,7 @@ func Subscribe[T any](lv livectx.Ctx, name string, state HasActor) error {
 	}
 	if self.IsZero() {
 		if lv.Connected() {
-			return errors.New("actor: subscribe: no process runs the state; subscribe in the Init method of a view's state")
+			return errors.New("actor: subscribe: no process runs the state; subscribe in the OnMount method of a view's state")
 		}
 		return nil
 	}
@@ -61,7 +61,7 @@ func HandlerParams[C any](state reflect.Type, method string) ([]reflect.Type, bo
 // handlerNamed reads the named method of the type as a handler that takes a C first.
 func handlerNamed[C any](receiver reflect.Type, name string) (handler, error) {
 	method, ok := receiver.MethodByName(name)
-	if !ok || method.Type.NumIn() < 2 || method.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
+	if !ok || IsCallback(name) || method.Type.NumIn() < 2 || method.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
 		return handler{}, fmt.Errorf("actor: a %v has no handler %s: %w", receiver, name, bus.ErrBadCall)
 	}
 	h, err := handlerOf(method)

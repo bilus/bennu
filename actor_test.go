@@ -67,13 +67,13 @@ func TestSpawn_actorCallableOutsidePage(t *testing.T) {
 	}
 }
 
-// visitPage shows the visits that its Init and its render count on one actor.
+// visitPage shows the visits that its OnMount and its render count on one actor.
 type visitPage struct {
 	label string
 	home  livegen.ActorAddress
 }
 
-func (p *visitPage) Init(lv bennu.Ctx) error {
+func (p *visitPage) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	label, err := livegen.Call[string](lv, p.home, "Next")
 	p.label = label
 	return err

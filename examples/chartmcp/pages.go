@@ -78,8 +78,8 @@ func (p *pages) mount(params bennu.Params) (*chartView, error) {
 	return &chartView{id: id, actor: ref}, err
 }
 
-// Init subscribes before it reads the chart, so no change between the two is lost.
-func (v *chartView) Init(lv bennu.Ctx) error {
+// OnMount subscribes before it reads the chart, so no change between the two is lost.
+func (v *chartView) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	if err := (ChartEventsTopic{Name: v.id}).Subscribe(lv, v); err != nil {
 		return err
 	}

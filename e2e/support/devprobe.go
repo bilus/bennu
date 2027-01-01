@@ -22,8 +22,8 @@ func (p *devProbe) Boom(lv bennu.Ctx) { panic("boom") }
 // mountDevProbe creates a probe with two items.
 func mountDevProbe(bennu.Params) (*devProbe, error) { return &devProbe{Left: 2}, nil }
 
-// Init records the warning "mounted".
-func (p *devProbe) Init(lv bennu.Ctx) error {
+// OnMount records the warning "mounted".
+func (p *devProbe) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	lv.Warn("mounted")
 	return nil
 }

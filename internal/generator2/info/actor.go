@@ -9,7 +9,7 @@ import (
 	"github.com/bilus/bennu/internal/actor"
 	"github.com/bilus/bennu/internal/generator2/info/internal/typecheck"
 	"github.com/bilus/bennu/internal/generator2/internal/generr"
-	"github.com/bilus/bennu/internal/livectx"
+	"github.com/bilus/bennu/internal/interpreter"
 	xslices "github.com/bilus/bennu/pkg/slices"
 )
 
@@ -250,11 +250,11 @@ func (t Topic) check() error {
 }
 
 // handlersAmong returns the methods with a Ctx first.
-// It leaves out a method with the name of a callback of actor.Actor, since the runtime calls that one itself.
+// It leaves out a method with the name of a callback, since the runtime calls that one itself.
 func handlersAmong(methods []typecheck.MethodDecl) []ActorHandler {
 	var handlers []ActorHandler
 	for _, m := range methods {
-		if !isActorCallback(m.Func.Name()) && len(m.Params) > 0 && typecheck.IsRuntimeCtx(m.Params[0].Type.Type) {
+		if !interpreter.IsCallback(m.Func.Name()) && len(m.Params) > 0 && typecheck.IsRuntimeCtx(m.Params[0].Type.Type) {
 			handlers = append(handlers, ActorHandler{decl: m})
 		}
 	}
@@ -264,13 +264,6 @@ func handlersAmong(methods []typecheck.MethodDecl) []ActorHandler {
 // isReservedMethod reports whether a Ref type has its own member of the name.
 func isReservedMethod(name string) bool {
 	return name == RefPIDField || name == RefNameField || name == RefersToMethod
-}
-
-// isActorCallback reports whether actor.Actor declares a method of the name that takes a Ctx.
-func isActorCallback(name string) bool {
-	m, ok := reflect.TypeFor[actor.Actor]().MethodByName(name)
-	// The receiver comes first, so a callback has its Ctx second.
-	return ok && m.Type.NumIn() > 1 && m.Type.In(1) == reflect.TypeFor[livectx.Ctx]()
 }
 
 // isError reports whether t is the built-in error type.

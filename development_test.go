@@ -27,13 +27,13 @@ import (
 	"github.com/bilus/bennu/test"
 )
 
-// devServer serves /probe with an optional warning at Init and application options.
+// devServer serves /probe with an optional warning at OnMount and application options.
 func devServer(t *testing.T, warn bool, opts ...bennu.AppOption) *httptest.Server {
 	t.Helper()
 	app := newApp(t, opts...)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func(bennu.Params) (*testfixtures.DevProbe, error) {
-		return &testfixtures.DevProbe{Left: 2, WarnsAtInit: warn}, nil
+		return &testfixtures.DevProbe{Left: 2, WarnsAtMount: warn}, nil
 	}))
 	mux.Handle(app.Socket())
 	mux.Handle(app.Assets())
@@ -365,13 +365,13 @@ func TestWithDevTools_ignoresEventsWithoutMethod(t *testing.T) {
 	readFrameContaining(t, conn, devTopic, "low stock")
 }
 
-// totalPage is a page whose Init calls a tally.
+// totalPage is a page whose OnMount calls a tally.
 type totalPage struct {
 	tally testactor.TallyRef
 	total int
 }
 
-func (p *totalPage) Init(lv bennu.Ctx) (err error) {
+func (p *totalPage) OnMount(lv bennu.Ctx, _ bennu.Params) (err error) {
 	p.total, err = p.tally.Total(lv)
 	return err
 }

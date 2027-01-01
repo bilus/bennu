@@ -34,18 +34,26 @@ func (b *guestbook) read() []string {
 	return slices.Clone(b.steps)
 }
 
-// guest is a view whose Init greets, or fails when broken.
+// guest is a view and an actor whose OnMount greets, or fails when broken.
 type guest struct {
+	bennu.Actor
+
 	book     *guestbook
 	broken   bool
 	greeting string
 }
 
-func (g *guest) Init(lv bennu.Ctx) error {
+func (g *guest) Init(bennu.Ctx) error {
+	g.book.add("init")
+	return nil
+}
+
+func (g *guest) OnMount(lv bennu.Ctx, p bennu.Params) error {
 	if g.broken {
 		return errors.New("no guest list")
 	}
-	g.book.add(fmt.Sprint("init connected=", lv.Connected()))
+	g.book.add(fmt.Sprintf("OnMount connected=%v name=%s user=%s table=%s",
+		lv.Connected(), p.PathValue("name"), p.Session("user"), p.URL.Query().Get("table")))
 	g.greeting = "welcome"
 	return nil
 }
@@ -53,7 +61,7 @@ func (g *guest) Init(lv bennu.Ctx) error {
 func mountGuest(book *guestbook, broken bool) func(bennu.Params) (*guest, error) {
 	return func(bennu.Params) (*guest, error) {
 		book.add("mount")
-		return &guest{book: book, broken: broken, greeting: ""}, nil
+		return &guest{Actor: bennu.Actor{}, book: book, broken: broken, greeting: ""}, nil
 	}
 }
 
@@ -61,18 +69,19 @@ func renderGuest(_ bennu.Ctx, g *guest) (*tree.Tree, error) {
 	return tree.New([]string{"<p>greeting " + g.greeting + "</p>"}), nil
 }
 
-func TestHandler_initRunsAfterMount(t *testing.T) {
+func TestHandler_onMountRunsAfterInit(t *testing.T) {
 	book := new(guestbook)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/guest", renderGuest, mountGuest(book, false)))
+	mux.Handle(app.Handler("/guests/{name}", renderGuest, mountGuest(book, false),
+		bennu.WithSession(func(*http.Request) (map[string]string, error) { return map[string]string{"user": "101"}, nil })))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	status, body := get(t, srv.URL+"/guest")
+	status, body := get(t, srv.URL+"/guests/ann?table=7")
 	if status != http.StatusOK || !strings.Contains(body, "greeting welcome") {
-		t.Fatalf("the dead render answered %d without Init's greeting:\n%s", status, body)
+		t.Fatalf("the dead render answered %d without OnMount's greeting:\n%s", status, body)
 	}
 	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/live/websocket?vsn=2.0.0", nil)
 	if err != nil {
@@ -81,28 +90,31 @@ func TestHandler_initRunsAfterMount(t *testing.T) {
 	defer func() { _ = conn.Close() }()
 	id := match(t, `id="(phx-[^"]+)" data-phx-main`, []byte(body))
 	session := match(t, `data-phx-main data-phx-session="([^"]+)"`, []byte(body))
-	send(t, conn, fmt.Sprintf(`["1","1","lv:%s","phx_join",{"session":%q,"url":%q}]`, id, session, srv.URL+"/guest"))
+	send(t, conn, fmt.Sprintf(`["1","1","lv:%s","phx_join",{"session":%q,"url":%q}]`, id, session, srv.URL+"/guests/ann?table=7"))
 	if _, reply, err := conn.ReadMessage(); err != nil || !strings.Contains(string(reply), "greeting welcome") {
-		t.Fatalf("the join's reply, read with %v, lacks Init's greeting:\n%s", err, reply)
+		t.Fatalf("the join's reply, read with %v, lacks OnMount's greeting:\n%s", err, reply)
 	}
 
-	want := []string{"mount", "init connected=false", "mount", "init connected=true"}
+	want := []string{
+		"mount", "init", "OnMount connected=false name=ann user=101 table=7",
+		"mount", "init", "OnMount connected=true name=ann user=101 table=7",
+	}
 	if got := book.read(); !slices.Equal(got, want) {
 		t.Fatalf("the view started with the steps %v; want %v", got, want)
 	}
 }
 
-func TestHandler_initErrorFailsView(t *testing.T) {
+func TestHandler_onMountErrorFailsView(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/init", renderGuest, mountGuest(new(guestbook), true)))
+	mux.Handle(app.Handler("/on-mount", renderGuest, mountGuest(new(guestbook), true)))
 	mux.Handle(app.Handler("/mount", renderGuest, func(bennu.Params) (*guest, error) { return nil, errors.New("no guest list") }))
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	failedInit, _ := get(t, srv.URL+"/init")
+	failedOnMount, _ := get(t, srv.URL+"/on-mount")
 	failedMount, _ := get(t, srv.URL+"/mount")
-	if failedInit == http.StatusOK || failedInit != failedMount {
-		t.Fatalf("a failed Init answered %d and a failed mount %d; want the same failure", failedInit, failedMount)
+	if failedOnMount == http.StatusOK || failedOnMount != failedMount {
+		t.Fatalf("a failed OnMount answered %d and a failed mount %d; want the same failure", failedOnMount, failedMount)
 	}
 }

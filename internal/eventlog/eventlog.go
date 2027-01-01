@@ -28,7 +28,7 @@ type Entry struct {
 	Process string
 	// Name is the method of an event or a message, the path of a join, or the type of another payload.
 	Name string
-	// Duration is the handler's duration; a join counts the mount and Init.
+	// Duration is the handler's duration; a join counts the mount, Init and OnMount.
 	Duration time.Duration //exhaustruct:optional
 	// RenderDuration is zero when the handler failed, and for an actor.
 	RenderDuration time.Duration //exhaustruct:optional

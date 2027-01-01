@@ -81,8 +81,8 @@ func mountSignup(bennu.Params) (*signup, error) { return &signup{}, nil }
 // mountEdit starts an edit page for the user that the path names.
 func mountEdit(p bennu.Params) (*signup, error) { return &signup{id: p.PathValue("id")}, nil }
 
-// Init loads the user of an edit page into the form.
-func (s *signup) Init(lv bennu.Ctx) error {
+// OnMount loads the user of an edit page into the form.
+func (s *signup) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	if s.id == "" {
 		return nil
 	}

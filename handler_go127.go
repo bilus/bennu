@@ -17,7 +17,7 @@ import (
 // for the page's template. The pattern identifies the page in its
 // session tokens, so two pages cannot share one. Mount builds the state from
 // the request's data and runs on the GET, on the join, and on every reconnect.
-// A state's optional Init(lv Ctx) error runs after each mount, to load, call or subscribe.
+// A state's optional OnMount(lv Ctx, p Params) error runs after each mount, to load, call or subscribe.
 func (app App) Handler[T any](
 	pattern string,
 	page func(lv Ctx, state *T) (*tree.Tree, error),

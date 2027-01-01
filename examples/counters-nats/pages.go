@@ -75,8 +75,8 @@ func serveNew(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/counters/"+strings.ToLower(rand.Text()[:8]), http.StatusSeeOther)
 }
 
-// Init subscribes before it reads the count, so no change between the two is lost.
-func (v *counterView) Init(lv bennu.Ctx) error {
+// OnMount subscribes before it reads the count, so no change between the two is lost.
+func (v *counterView) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	if err := (CounterEventsTopic{Name: v.id}).Subscribe(lv, v); err != nil {
 		return err
 	}

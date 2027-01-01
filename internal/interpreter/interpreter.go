@@ -34,6 +34,17 @@ type View interface {
 	HandleActorMessage(lv livectx.Ctx, state any, e event.ActorMessage) (any, error)
 }
 
+// Mounter is a view's state with an OnMount, which runs at each start of the view.
+type Mounter interface {
+	OnMount(lv livectx.Ctx, p livectx.Params) error
+}
+
+// IsCallback reports whether bennu itself calls a state's method of the name, so the method is no handler.
+func IsCallback(method string) bool {
+	_, ok := reflect.TypeFor[Mounter]().MethodByName(method)
+	return ok || actor.IsCallback(method)
+}
+
 // Interpreter handles messages for one live view process. Calls to Handle
 // must be serial; once the process ends, it ignores further messages.
 type Interpreter struct {
@@ -415,17 +426,26 @@ func (s *Interpreter) newCtx(j event.Join, u *url.URL) livectx.Ctx {
 	return lv
 }
 
-// start mounts the view's state, binds it to the process self and runs its Init method, if it has one.
-// A failed Init returns the mounted state too, for the crash report.
+// start mounts the view's state and binds it to the process self.
+// It then runs the Init of a state with an Actor, and the OnMount of a state that has one.
+// An error of either returns the mounted state too, for the crash report.
 func start(v View, lv livectx.Ctx, self actorsys.PID) (any, error) {
 	state, err := v.Mount(lv)
 	if err != nil {
 		return nil, err
 	}
 	actor.Bind(state, self)
-	if s, ok := state.(interface{ Init(lv livectx.Ctx) error }); ok {
-		if err := s.Init(lv); err != nil {
+	if a, ok := state.(interface {
+		actor.HasActor
+		Init(lv livectx.Ctx) error
+	}); ok {
+		if err := a.Init(lv); err != nil {
 			return state, fmt.Errorf("init: %w", err)
+		}
+	}
+	if m, ok := state.(Mounter); ok {
+		if err := m.OnMount(lv, livectx.ParamsOf(lv)); err != nil {
+			return state, fmt.Errorf("mount: %w", err)
 		}
 	}
 	return state, nil

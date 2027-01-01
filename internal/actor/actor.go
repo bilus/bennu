@@ -63,8 +63,9 @@ func (Actor) hasActor() {}
 // nameConflictMessage is no method name, so no handler and no proxy's call has it.
 const nameConflictMessage = "name conflict"
 
-// isCallback reports whether Actor declares a method of the name; a spec calls such a method itself.
-func isCallback(method string) bool {
-	_, ok := reflect.TypeFor[Actor]().MethodByName(method)
-	return ok
+// IsCallback reports whether bennu itself calls an actor's method of the name, so the method is no handler.
+func IsCallback(method string) bool {
+	m, ok := reflect.TypeFor[Actor]().MethodByName(method)
+	// The receiver comes first, so a callback has its Ctx second.
+	return ok && m.Type.NumIn() > 1 && m.Type.In(1) == reflect.TypeFor[livectx.Ctx]()
 }

@@ -26,7 +26,7 @@ var scores = actorsys.TopicAddress{Type: "native_test.Scores", Name: "final"}
 
 var errBoardBroke = errors.New("the board broke")
 
-// board is a view that subscribes to scores in its Init.
+// board is a view that subscribes to scores in its OnMount.
 type board struct {
 	actor.Actor //exhaustruct:optional
 
@@ -34,7 +34,7 @@ type board struct {
 	breaks  bool                  // a client event fails
 	entered chan struct{}         // a client event sends here when it starts
 	hold    chan struct{}         // non-nil: a client event waits for its close
-	lv      livectx.Ctx           //exhaustruct:optional // the context of Init
+	lv      livectx.Ctx           //exhaustruct:optional // the context of OnMount
 }
 
 func newBoard() *board {
@@ -43,9 +43,9 @@ func newBoard() *board {
 
 func (b *board) Mount(livectx.Ctx) (any, error) { return b, nil }
 
-func (b *board) Init(lv livectx.Ctx) error {
+func (b *board) OnMount(lv livectx.Ctx, _ livectx.Params) error {
 	b.lv = lv
-	return livectx.Subscribe(lv, bus.NewTopic(scores, nil), b.PID()) //nolint:wrapcheck // the test reads no error of Init
+	return livectx.Subscribe(lv, bus.NewTopic(scores, nil), b.PID()) //nolint:wrapcheck // the test reads no error of OnMount
 }
 
 func (*board) Render(livectx.Ctx, any) (*tree.Tree, error) {

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** a page's `Init(lv)` is now `OnMount(lv bennu.Ctx, p bennu.Params) error`, which also gets the request's data.
+- **Breaking:** `Init` runs at a page's start only if the page's state embeds `bennu.Actor`.
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

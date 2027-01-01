@@ -78,7 +78,7 @@ func TestWithEventLog_actorCallNamesItsCause(t *testing.T) {
 	join(t, srv.URL+"/visit", body, "home 3, home 4")
 
 	const visits = "process=github.com/bilus/bennu_test.visits name=Next"
-	// NOTE: Init and the render call the actor once each, first for the HTTP response and then for the join.
+	// NOTE: OnMount and the render call the actor once each, first for the HTTP response and then for the join.
 	want := []string{
 		`level=DEBUG msg=call /1 ` + visits + ` reply="home 1"`,
 		`level=DEBUG msg=call /2 ` + visits + ` reply="home 2"`,

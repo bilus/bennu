@@ -65,8 +65,8 @@ func (r *row) Reset(lv bennu.Ctx) {
 // mountTasks starts with an empty list.
 func mountTasks(bennu.Params) (*tasks, error) { return &tasks{}, nil }
 
-// Init loads the stored tasks into the list.
-func (s *tasks) Init(lv bennu.Ctx) error {
+// OnMount loads the stored tasks into the list.
+func (s *tasks) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	for _, t := range storedTasks(lv) {
 		s.Items = append(s.Items, newRow(t.ID, t.Title, t.Done))
 	}

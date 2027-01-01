@@ -33,7 +33,7 @@ const (
 
 // NewSpec returns the spec of the actors that factory creates.
 // The spec's name is the package path and the name of T.
-// A method of *T that takes a C first is a handler, except one that Actor declares too:
+// A method of *T that takes a C first is a handler, except a callback:
 // the spec calls Init once at the actor's start, and OnActorNameConflict for the message of NameConflictMessage.
 // It returns an error for a handler with an unsupported signature.
 func NewSpec[C any, T HasActor](factory func() (*T, error)) (Spec, error) {
@@ -45,7 +45,7 @@ func NewSpec[C any, T HasActor](factory func() (*T, error)) (Spec, error) {
 	handlers := map[string]handler{}
 	for i := range actor.NumMethod() {
 		m := actor.Method(i)
-		if isCallback(m.Name) || m.Type.NumIn() < 2 || m.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
+		if IsCallback(m.Name) || m.Type.NumIn() < 2 || m.Type.In(1) != reflect.TypeFor[C]() { // the receiver comes first
 			continue
 		}
 		h, err := handlerOf(m)

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ type deskPage struct {
 	joined chan<- bennu.PID
 }
 
-func (p *deskPage) Init(lv bennu.Ctx) error {
+func (p *deskPage) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	if lv.Connected() {
 		p.joined <- p.PID()
 	}
@@ -120,6 +121,19 @@ func TestCall_toViewRendersView(t *testing.T) {
 		_, err := livegen.Call[string](lv, desk, "Rename", "late")
 		return errors.Is(err, bennu.ErrNoProcess)
 	}, "ErrNoProcess from a call to the ended view")
+}
+
+func TestCall_refusesCallbackOfView(t *testing.T) {
+	lv, _, page := openDesk(t)
+	desk := livegen.NewActorAddress[deskPage](page, "")
+	for method, args := range map[string][]any{
+		"Init":    nil,
+		"OnMount": {bennu.NewParams("/desk", new(url.URL), nil, true)},
+	} {
+		if _, err := livegen.Call[any](lv, desk, method, args...); !errors.Is(err, bennu.ErrBadCall) {
+			t.Errorf("a call of %s = %v; want ErrBadCall", method, err)
+		}
+	}
 }
 
 func TestKill_refusesView(t *testing.T) {

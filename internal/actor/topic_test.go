@@ -53,7 +53,7 @@ func TestSubscribe_unboundStateNoopWhenDeadErrorWhenConnected(t *testing.T) {
 			t.Fatalf("Subscribe of %s in a dead render = %v and asked %v; want no request", name, err, d.asked)
 		}
 		err := actor.Subscribe[shelfNews](livectx.Connect(ctxAt(d)), "n1", state)
-		const want = "actor: subscribe: no process runs the state; subscribe in the Init method of a view's state"
+		const want = "actor: subscribe: no process runs the state; subscribe in the OnMount method of a view's state"
 		if err == nil || err.Error() != want || len(d.asked) != 0 {
 			t.Fatalf("Subscribe of %s at a join = %v and asked %v; want the error %q", name, err, d.asked, want)
 		}

@@ -70,8 +70,8 @@ func newDevtools(url string, crash *bennu.CrashReport) *devtools {
 	return &devtools{Warnings: stream.New("warnings", warningKey), URL: url, Crash: crash}
 }
 
-// Init reads the session's crash report, if present.
-func (d *devtools) Init(lv bennu.Ctx) error {
+// OnMount reads the session's crash report, if present.
+func (d *devtools) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	crash, ok, err := lv.LookupCrash()
 	if err != nil {
 		return err

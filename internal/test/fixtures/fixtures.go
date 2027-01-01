@@ -56,16 +56,16 @@ func ClickerPage(lv bennu.Ctx, c *Clicker) (*tree.Tree, error) { return clickerP
 // DevProbe supplies warning and panic handlers for development tests.
 type DevProbe struct {
 	Left int
-	// WarnsAtInit makes Init record the warning "mounted".
-	WarnsAtInit bool
+	// WarnsAtMount makes OnMount record the warning "mounted".
+	WarnsAtMount bool
 }
 
 // NewDevProbe creates a probe with two items remaining.
-func NewDevProbe() *DevProbe { return &DevProbe{Left: 2, WarnsAtInit: false} }
+func NewDevProbe() *DevProbe { return &DevProbe{Left: 2, WarnsAtMount: false} }
 
-// Init records the warning "mounted" when the probe warns at Init.
-func (p *DevProbe) Init(lv bennu.Ctx) error {
-	if p.WarnsAtInit {
+// OnMount records the warning "mounted" when the probe warns at mount.
+func (p *DevProbe) OnMount(lv bennu.Ctx, _ bennu.Params) error {
+	if p.WarnsAtMount {
 		lv.Warn("mounted")
 	}
 	return nil
