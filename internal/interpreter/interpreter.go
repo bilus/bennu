@@ -25,13 +25,13 @@ import (
 
 // View defines the callbacks shared by a view's processes.
 // Mount creates each process's state, and Render builds its tree.
-// HandleClientEvent and HandleServerEvent return the state to render
-// after handling a browser event or a server event, respectively.
+// HandleClientEvent and HandleActorMessage return the state to render
+// after handling a browser event or an actor message, respectively.
 type View interface {
 	Mount(lv livectx.Ctx) (any, error)
 	Render(lv livectx.Ctx, state any) (*tree.Tree, error)
 	HandleClientEvent(lv livectx.Ctx, state any, e event.ClientEvent) (any, error)
-	HandleServerEvent(lv livectx.Ctx, state any, e event.ServerEvent) (any, error)
+	HandleActorMessage(lv livectx.Ctx, state any, e event.ActorMessage) (any, error)
 }
 
 // Interpreter handles messages for one live view process. Calls to Handle
@@ -75,7 +75,7 @@ func WithHandlerTimeout(d time.Duration) Option {
 	return func(s *Interpreter) { s.handlerTimeout = d }
 }
 
-// WithEventLog passes record an entry for each join, client event and server event.
+// WithEventLog passes record an entry for each join, client event and actor message.
 // An event that Close interrupts gets no entry.
 func WithEventLog(record eventlog.Recorder) Option {
 	return func(s *Interpreter) { s.record = record }
@@ -121,9 +121,9 @@ func (s *Interpreter) Handle(m event.Event) (effects []effect.Effect, ended bool
 		return s.withWarnings(s.handle(PhaseClientEvent, m, func(state any) (any, error) {
 			return s.view.HandleClientEvent(s.lv, state, m)
 		})), s.dead()
-	case event.ServerEvent:
-		return s.withWarnings(s.handle(PhaseServerEvent, m, func(state any) (any, error) {
-			return s.view.HandleServerEvent(s.lv, state, m)
+	case event.ActorMessage:
+		return s.withWarnings(s.handle(PhaseActorMessage, m, func(state any) (any, error) {
+			return s.view.HandleActorMessage(s.lv, state, m)
 		})), s.dead()
 	case event.Failure:
 		return s.withWarnings(s.crash(m.Phase, m, m.Err)), true
@@ -192,12 +192,12 @@ func checkClientURL(token *url.URL, client string) error {
 
 // Crash phases identify the operation that failed.
 const (
-	PhaseJoin        = "join"
-	PhaseClientEvent = "client event"
-	PhaseServerEvent = "server event"
-	PhaseDeadRender  = "dead render"
-	PhaseMessage     = "message"  // panic outside a guarded handler
-	PhaseInternal    = "internal" // library panic outside the view's code
+	PhaseJoin         = "join"
+	PhaseClientEvent  = "client event"
+	PhaseActorMessage = "actor message"
+	PhaseDeadRender   = "dead render"
+	PhaseMessage      = "message"  // panic outside a guarded handler
+	PhaseInternal     = "internal" // library panic outside the view's code
 )
 
 // crash logs the error and any panic stack, cancels the process context,
@@ -245,7 +245,7 @@ func handlerName(m event.Event) string {
 		return "the join"
 	case event.ClientEvent:
 		return m.Method.String()
-	case event.ServerEvent:
+	case event.ActorMessage:
 		return m.Message.Name
 	default:
 		return fmt.Sprintf("the handler of %T", m)
@@ -316,7 +316,7 @@ func (s *Interpreter) handle(during string, m event.Event, handler func(state an
 func (s *Interpreter) nextEvent(m event.Event) (bus.EventID, bus.Cause) {
 	s.events++
 	id := bus.EventID{Process: s.self, Number: s.events}
-	if e, ok := m.(event.ServerEvent); ok {
+	if e, ok := m.(event.ActorMessage); ok {
 		return id, e.Message.Cause
 	}
 	return id, bus.Cause{}
@@ -338,7 +338,7 @@ func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.
 	case event.ClientEvent:
 		entry.Name = m.Method.String()
 		return eventlog.ClientEventEntry{Entry: entry, ValueAttrs: eventlog.ClientValues(m)}
-	case event.ServerEvent:
+	case event.ActorMessage:
 		entry.Name = m.Message.Name
 		args := eventlog.FormatArgs(m.Message.Args)
 		if m.Message.ExpectsReply() {

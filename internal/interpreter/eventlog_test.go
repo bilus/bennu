@@ -50,7 +50,7 @@ func (p timedPage) HandleClientEvent(lv livectx.Ctx, state any, e event.ClientEv
 	return state, nil
 }
 
-func (timedPage) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (timedPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	time.Sleep(handlerRuns)
 	return state, nil
 }
@@ -85,8 +85,8 @@ func TestWithEventLog_entryPerEvent(t *testing.T) {
 	message := actorsys.Message{Name: "TaskRenamed", Args: []any{4, "Milk"}, Cause: cause}
 	for _, e := range []event.Event{
 		clientEvent(t, "Rename", map[string][]string{"id": {"4"}}),
-		event.NewServerEvent(message),
-		event.NewServerEvent(message.ExpectReply()),
+		event.NewActorMessage(message),
+		event.NewActorMessage(message.ExpectReply()),
 	} {
 		if _, dead := s.Handle(e); dead {
 			t.Fatalf("%T ended the process", e)

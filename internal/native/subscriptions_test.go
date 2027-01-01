@@ -63,7 +63,7 @@ func (b *board) HandleClientEvent(_ livectx.Ctx, state any, _ event.ClientEvent)
 	return state, nil
 }
 
-func (b *board) HandleServerEvent(_ livectx.Ctx, state any, e event.ServerEvent) (any, error) {
+func (b *board) HandleActorMessage(_ livectx.Ctx, state any, e event.ActorMessage) (any, error) {
 	if e.Message.Name == "Crash" {
 		return state, errBoardBroke
 	}

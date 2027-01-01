@@ -12,7 +12,7 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 )
 
-// slowPage runs script as its mount and as the handler of each server event.
+// slowPage runs script as its mount and as the handler of each actor message.
 type slowPage struct {
 	lifetimePage
 
@@ -24,7 +24,7 @@ func (p *slowPage) Mount(lv livectx.Ctx) (any, error) {
 	return p, p.script(lv)
 }
 
-func (p *slowPage) HandleServerEvent(lv livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (p *slowPage) HandleActorMessage(lv livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	return state, p.script(lv)
 }
 
@@ -51,7 +51,7 @@ func TestWithHandlerTimeout_endsProcess(t *testing.T) {
 				effects, ended := s.Handle(event.Join{View: "/slow", URL: "", ClientURL: "", Session: nil})
 				if c.handler != nil {
 					p.script = c.handler
-					effects, ended = s.Handle(event.NewServerEvent(actorsys.Message{Name: "Tick", Args: nil}))
+					effects, ended = s.Handle(event.NewActorMessage(actorsys.Message{Name: "Tick", Args: nil}))
 				}
 				if !ended || !crashed(effects) {
 					t.Fatalf("the late handler gave %v, ended %v; want the crash that makes the browser join again", effects, ended)
@@ -69,7 +69,7 @@ func TestWithHandlerTimeout_countsEachHandlerAlone(t *testing.T) {
 		s.Handle(event.Join{View: "/slow", URL: "", ClientURL: "", Session: nil})
 		p.script = func(livectx.Ctx) error { time.Sleep(900 * time.Millisecond); return nil }
 		for n := range 3 {
-			if effects, ended := s.Handle(event.NewServerEvent(actorsys.Message{Name: "Tick", Args: nil})); ended {
+			if effects, ended := s.Handle(event.NewActorMessage(actorsys.Message{Name: "Tick", Args: nil})); ended {
 				t.Fatalf("handler %d within the limit ended the process: %v", n+1, effects)
 			}
 		}

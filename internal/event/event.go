@@ -71,11 +71,11 @@ func (e ClientEvent) Values() map[string]string {
 	return last
 }
 
-// ServerEvent is a call, a cast or a topic's message for a view.
-type ServerEvent struct{ Message actorsys.Message }
+// ActorMessage is a call, a cast or a topic's message for a view.
+type ActorMessage struct{ Message actorsys.Message }
 
-// NewServerEvent wraps the message as an event.
-func NewServerEvent(m actorsys.Message) ServerEvent { return ServerEvent{Message: m} }
+// NewActorMessage wraps the message as an event.
+func NewActorMessage(m actorsys.Message) ActorMessage { return ActorMessage{Message: m} }
 
 // Failure asks a process to crash for an engine failure outside the view:
 // an undecodable event payload or a panic during frame handling.
@@ -88,7 +88,7 @@ type Failure struct {
 // NewFailure creates a failure message with the operation's phase and error.
 func NewFailure(phase string, err error) Failure { return Failure{Phase: phase, Err: err} }
 
-func (Join) isEvent()        {}
-func (ClientEvent) isEvent() {}
-func (ServerEvent) isEvent() {}
-func (Failure) isEvent()     {}
+func (Join) isEvent()         {}
+func (ClientEvent) isEvent()  {}
+func (ActorMessage) isEvent() {}
+func (Failure) isEvent()      {}

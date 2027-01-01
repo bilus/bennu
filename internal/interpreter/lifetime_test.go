@@ -33,7 +33,7 @@ func (p *lifetimePage) HandleClientEvent(_ livectx.Ctx, state any, _ event.Clien
 	return state, errors.New("scripted failure")
 }
 
-func (p *lifetimePage) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (p *lifetimePage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	return state, nil
 }
 

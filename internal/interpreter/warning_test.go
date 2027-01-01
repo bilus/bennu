@@ -29,7 +29,7 @@ func (warningPage) HandleClientEvent(_ livectx.Ctx, state any, _ event.ClientEve
 	return state, nil
 }
 
-func (warningPage) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (warningPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	return state, nil
 }
 

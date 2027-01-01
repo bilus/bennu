@@ -57,7 +57,7 @@ func (castingPage) HandleClientEvent(lv livectx.Ctx, state any, _ event.ClientEv
 	return state, cast(lv)
 }
 
-func (castingPage) HandleServerEvent(lv livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (castingPage) HandleActorMessage(lv livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	return state, cast(lv)
 }
 
@@ -77,7 +77,7 @@ func TestInterpreter_Handle_messagesCarryCause(t *testing.T) {
 	for _, e := range []event.Event{
 		event.Join{View: "", URL: "/", ClientURL: "/", Session: nil, Self: self},
 		event.NewClientEvent(save, nil),
-		event.NewServerEvent(actorsys.Message{Name: "Added", Args: nil, Cause: actors}),
+		event.NewActorMessage(actorsys.Message{Name: "Added", Args: nil, Cause: actors}),
 	} {
 		if _, dead := s.Handle(e); dead {
 			t.Fatalf("%T ended the process", e)

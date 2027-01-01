@@ -140,7 +140,7 @@ func (c *Conn[T]) Close() {
 type topicWorker struct {
 	interp  *interpreter.Interpreter
 	topic   string
-	joinRef string                               // join reference used for server events to this process
+	joinRef string                               // join reference used for actor messages to this process
 	mbox    *mailbox.Mailbox[message.AnyMessage] // deleteTopic closes it to stop the worker
 	// monitors lists the topics whose processes get this one's MonitorEvents.
 	monitors []string
@@ -264,9 +264,9 @@ func (w *topicWorker) end() {
 	w.ending.Do(func() { close(w.ended) })
 }
 
-// serverEvent wraps m as a server event for this worker.
-func (w *topicWorker) serverEvent(m actorsys.Message) message.AnyMessage {
-	return message.NewMessage(w.topic, w.joinRef, "", event.NewServerEvent(m))
+// actorMessage wraps m as an actor message for this worker.
+func (w *topicWorker) actorMessage(m actorsys.Message) message.AnyMessage {
+	return message.NewMessage(w.topic, w.joinRef, "", event.NewActorMessage(m))
 }
 
 // String returns the view's PID, for errors and the log.
@@ -285,14 +285,14 @@ func (w *topicWorker) Cast(_ context.Context, m actorsys.Message) error {
 	return nil
 }
 
-// Deliver queues a topic's message as a server event; only an ended view refuses it.
-func (w *topicWorker) Deliver(m actorsys.Message) bool { return w.mbox.Put(w.serverEvent(m)) }
+// Deliver queues a topic's message as an actor message; only an ended view refuses it.
+func (w *topicWorker) Deliver(m actorsys.Message) bool { return w.mbox.Put(w.actorMessage(m)) }
 
 // Call queues the message and returns the result of its handler.
 // It returns ErrNoProcess when the view ends before the result, and the error of ctx when ctx ends first.
 func (w *topicWorker) Call(ctx context.Context, m actorsys.Message) (any, error) {
 	call := m.ExpectReply()
-	if !w.mbox.Put(w.serverEvent(call)) {
+	if !w.mbox.Put(w.actorMessage(call)) {
 		return nil, actorsys.ErrNoProcess
 	}
 	select {

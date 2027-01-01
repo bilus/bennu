@@ -38,7 +38,7 @@ func (hello) HandleClientEvent(_ livectx.Ctx, state any, _ event.ClientEvent) (a
 	return state, nil
 }
 
-func (hello) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (hello) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	return state, nil
 }
 

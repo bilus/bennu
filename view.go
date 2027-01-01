@@ -65,15 +65,15 @@ func (v *view) HandleClientEvent(lv Ctx, state any, e event.ClientEvent) (any, e
 }
 
 // HandlerParams returns the parameter types of the state's method that a message names, after the context.
-// NOTE: HandleServerEvent runs that method, so both read it from the state's type.
+// NOTE: HandleActorMessage runs that method, so both read it from the state's type.
 func (v *view) HandlerParams(method string) ([]reflect.Type, bool) {
 	return actor.HandlerParams[Ctx](v.state, method)
 }
 
-// HandleServerEvent runs the state's method that a message names.
+// HandleActorMessage runs the state's method that a message names.
 // A sender that waits gets the method's result, also its error, and the view goes on.
 // It returns the state for rendering.
-func (v *view) HandleServerEvent(lv Ctx, state any, e event.ServerEvent) (any, error) {
+func (v *view) HandleActorMessage(lv Ctx, state any, e event.ActorMessage) (any, error) {
 	m := e.Message
 	reply, err := actor.Dispatch(lv, state, m)
 	if m.ExpectsReply() {

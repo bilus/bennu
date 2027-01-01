@@ -21,7 +21,7 @@ func (p *brokenPage) HandleClientEvent(_ livectx.Ctx, state any, _ event.ClientE
 	return state, nil
 }
 
-func (p *brokenPage) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (p *brokenPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	return state, nil
 }
 

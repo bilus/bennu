@@ -32,7 +32,7 @@ func (p *panicPage) HandleClientEvent(livectx.Ctx, any, event.ClientEvent) (any,
 	panic("boom")
 }
 
-func (p *panicPage) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (p *panicPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	return state, nil
 }
 
@@ -76,7 +76,7 @@ func (p *titlePage) HandleClientEvent(_ livectx.Ctx, state any, _ event.ClientEv
 	return state, nil
 }
 
-func (p *titlePage) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (p *titlePage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	return state, nil
 }
 
@@ -143,7 +143,7 @@ func (p *treelessPage) HandleClientEvent(_ livectx.Ctx, state any, _ event.Clien
 	return state, nil
 }
 
-func (p *treelessPage) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (p *treelessPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	return state, nil
 }
 
@@ -196,7 +196,7 @@ func (p *collidingPage) HandleClientEvent(_ livectx.Ctx, state any, _ event.Clie
 	return state, nil
 }
 
-func (p *collidingPage) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (p *collidingPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	return state, nil
 }
 
@@ -216,7 +216,7 @@ func TestTwoStatesUnderOneIDCrashTheRender(t *testing.T) {
 }
 
 // TestAFailureCrashesTheProcess requires a terminal crash with the failure's
-// phase, error text and mounted state, followed by no reply to a server event.
+// phase, error text and mounted state, followed by no reply to an actor message.
 func TestAFailureCrashesTheProcess(t *testing.T) {
 	s := interpreter.New(&panicPage{Left: 2})
 	s.Handle(event.Join{URL: "/p", ClientURL: "/p"})
@@ -229,7 +229,7 @@ func TestAFailureCrashesTheProcess(t *testing.T) {
 		!strings.Contains(c.Report.State, "Left:2") {
 		t.Fatalf("the failure replied %#v, want a client event crash with the state", effects[0])
 	}
-	if effects, ended := s.Handle(event.NewServerEvent(actorsys.Message{Name: "Tick", Args: nil})); effects != nil || !ended {
+	if effects, ended := s.Handle(event.NewActorMessage(actorsys.Message{Name: "Tick", Args: nil})); effects != nil || !ended {
 		t.Fatalf("the dead process replied %#v, %v", effects, ended)
 	}
 }
@@ -245,7 +245,7 @@ func (p *renderPanicPage) HandleClientEvent(_ livectx.Ctx, state any, _ event.Cl
 	return state, nil
 }
 
-func (p *renderPanicPage) HandleServerEvent(_ livectx.Ctx, state any, _ event.ServerEvent) (any, error) {
+func (p *renderPanicPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMessage) (any, error) {
 	return state, nil
 }
 

@@ -36,7 +36,7 @@ type page struct {
 	tree    *tree.Tree
 	wait    bool                  // wait for context cancellation in HandleClientEvent
 	entered chan struct{}         // signal entry to HandleClientEvent
-	infos   chan actorsys.Message // receive forwarded server events
+	infos   chan actorsys.Message // receive forwarded actor messages
 }
 
 func (p *page) Mount(lv livectx.Ctx) (any, error) {
@@ -82,7 +82,7 @@ func (p *page) HandleClientEvent(lv livectx.Ctx, state any, _ event.ClientEvent)
 	return state, nil
 }
 
-func (p *page) HandleServerEvent(_ livectx.Ctx, state any, e event.ServerEvent) (any, error) {
+func (p *page) HandleActorMessage(_ livectx.Ctx, state any, e event.ActorMessage) (any, error) {
 	if p.infos != nil {
 		p.infos <- e.Message
 	}

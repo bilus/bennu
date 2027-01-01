@@ -26,7 +26,7 @@ type eventMonitor struct {
 
 func (m *eventMonitor) Mount(livectx.Ctx) (any, error) { return m, nil }
 
-func (m *eventMonitor) HandleServerEvent(_ livectx.Ctx, state any, e event.ServerEvent) (any, error) {
+func (m *eventMonitor) HandleActorMessage(_ livectx.Ctx, state any, e event.ActorMessage) (any, error) {
 	if state == nil {
 		m.unprepared.Add(1)
 	}
