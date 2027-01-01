@@ -36,12 +36,17 @@ type Entry struct {
 	Err string //exhaustruct:optional
 }
 
-// Recorder takes a function that builds the entry of a handled event.
+// Recorder takes the error of a handled event, nil for a success, and a function that builds its entry.
 // It calls the function only when it needs the entry.
-type Recorder func(entry func() Loggable)
+type Recorder func(err error, entry func() Loggable)
 
 // Discard is a [Recorder] that ignores every event.
-func Discard(func() Loggable) {}
+func Discard(error, func() Loggable) {}
+
+// ShouldLog reports whether logger writes the entry of an event that ended with err.
+func ShouldLog(logger *slog.Logger, err error) bool {
+	return logger.Enabled(context.Background(), entryLevel(err != nil))
+}
 
 // Common returns the entry's common fields.
 func (e Entry) Common() Entry { return e }
@@ -50,15 +55,19 @@ func (Entry) isLoggable() {}
 
 // log writes the entry to logger with the message and the attributes of its type.
 func (e Entry) log(logger *slog.Logger, message string, attrs ...slog.Attr) {
-	level := slog.LevelDebug
-	if e.Err != "" {
-		level = slog.LevelError
-	}
+	level := entryLevel(e.Err != "")
 	ctx := context.Background()
 	if !logger.Enabled(ctx, level) {
 		return
 	}
 	logger.LogAttrs(ctx, level, message, e.withCommonAttrs(attrs)...)
+}
+
+func entryLevel(failed bool) slog.Level {
+	if failed {
+		return slog.LevelError
+	}
+	return slog.LevelDebug
 }
 
 // withCommonAttrs returns the common attributes, with typeAttrs after the name. It omits empty common fields.

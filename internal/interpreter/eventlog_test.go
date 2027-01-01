@@ -69,7 +69,7 @@ func joined(t *testing.T) (*interpreter.Interpreter, *[]eventlog.Loggable) {
 	t.Helper()
 	var entries []eventlog.Loggable
 	page := new(timedPage)
-	s := interpreter.New(page, interpreter.WithEventLog(func(entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
+	s := interpreter.New(page, interpreter.WithEventLog(func(_ error, entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
 	page.closing = s.Close
 	self := actorsys.PID{Node: "n", ID: 7}
 	if _, dead := s.Handle(event.Join{View: "/tasks", URL: "/tasks/4", ClientURL: "/tasks/4", Session: nil, Self: self}); dead {
@@ -164,7 +164,7 @@ func (p replyingPage) HandleActorMessage(_ livectx.Ctx, state any, e event.Actor
 func TestWithEventLog_callerChangesArgumentAfterReply(t *testing.T) {
 	var entries []eventlog.Loggable
 	page := replyingPage{timedPage: timedPage{closing: nil}, changed: make(chan struct{})}
-	s := interpreter.New(page, interpreter.WithEventLog(func(entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
+	s := interpreter.New(page, interpreter.WithEventLog(func(_ error, entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
 	s.Handle(event.Join{View: "/tasks", URL: "/tasks", ClientURL: "/tasks", Session: nil})
 	titles := []string{"Milk"}
 	call := actorsys.Message{Name: "AddTasks", Args: []any{titles}}.ExpectReply()
@@ -191,7 +191,7 @@ func TestWithEventLog_closedPageIsNoFailure(t *testing.T) {
 
 func TestWithEventLog_rejectedJoin(t *testing.T) {
 	var entries []eventlog.Loggable
-	s := interpreter.New(new(timedPage), interpreter.WithEventLog(func(entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
+	s := interpreter.New(new(timedPage), interpreter.WithEventLog(func(_ error, entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
 	if _, dead := s.Handle(event.Join{View: "/tasks", URL: "/tasks/4", ClientURL: "/other", Session: nil}); !dead {
 		t.Fatal("the join with another URL was accepted")
 	}

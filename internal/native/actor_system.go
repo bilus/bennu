@@ -553,7 +553,7 @@ func (s *ActorSystem) run(p *actorProcess) {
 			return err
 		})
 		handlerDuration := time.Since(handlerStart)
-		s.record(func() eventlog.Loggable { return newEventLogEntry(p, id, m, handlerStart, handlerDuration, value, err) })
+		s.record(err, func() eventlog.Loggable { return newEventLogEntry(p, id, m, handlerStart, handlerDuration, value, err) })
 		switch {
 		case m.ExpectsReply():
 			m.Reply(value, err)

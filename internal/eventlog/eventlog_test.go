@@ -89,7 +89,7 @@ func TestLoggable_Log_levelOfLoggerApplies(t *testing.T) {
 }
 
 func TestDiscard_buildsNoEntry(t *testing.T) {
-	eventlog.Discard(func() eventlog.Loggable {
+	eventlog.Discard(nil, func() eventlog.Loggable {
 		t.Error("Discard built the entry")
 		return rename()
 	})

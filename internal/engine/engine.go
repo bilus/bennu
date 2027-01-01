@@ -55,9 +55,13 @@ func (sinks EventSinks) recorder(actors func() *native.ActorSystem, page func(ev
 	if sinks.Log == nil && !debugs {
 		return nil
 	}
-	return func(build func() eventlog.Loggable) {
+	return func(err error, build func() eventlog.Loggable) {
+		logs := sinks.Log != nil && eventlog.ShouldLog(sinks.Log, err)
+		if !logs && !debugs {
+			return
+		}
 		entry := build()
-		if sinks.Log != nil {
+		if logs {
 			entry.Log(sinks.Log)
 		}
 		if debugs {

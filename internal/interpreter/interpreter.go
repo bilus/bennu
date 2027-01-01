@@ -373,12 +373,12 @@ type timing struct {
 	handler, render time.Duration
 }
 
-// recordEvent passes the recorder a function that builds the entry of m.
+// recordEvent passes the recorder err and a function that builds the entry of m.
 func (s *Interpreter) recordEvent(id bus.EventID, cause bus.Cause, m event.Event, callArgs string, took timing, err error) {
 	if s.record == nil || s.stoppedByClose(err) {
 		return
 	}
-	s.record(func() eventlog.Loggable { return s.newEventLogEntry(id, cause, m, callArgs, took, err) })
+	s.record(err, func() eventlog.Loggable { return s.newEventLogEntry(id, cause, m, callArgs, took, err) })
 }
 
 // timed runs f and sets d to its duration, also when f panics.
