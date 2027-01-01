@@ -73,7 +73,7 @@ func (d *devtools) shownEvents() []eventlog.Loggable {
 
 // eventRow describes one row of the event list.
 type eventRow struct {
-	ID, Time, Kind, Name, Duration string
+	ID, Time, Kind, PID, Name, Duration string
 	// Failed marks an event with an error.
 	Failed bool
 	// Called marks an actor's event whose cause and origin have rows too.
@@ -104,6 +104,7 @@ func (d *devtools) eventRows() []eventRow {
 			ID:       id,
 			Time:     entry.Start.Format(time.TimeOnly),
 			Kind:     kindText(e),
+			PID:      pidText(entry.ID.Process),
 			Name:     entry.Name,
 			Duration: millisecondsText(entry.Duration + entry.RenderDuration),
 			Failed:   entry.Err != "",
@@ -124,11 +125,14 @@ func eventDetails(e eventlog.Loggable) []bennu.Attr {
 		}
 	}
 	add("id", entry.ID.String())
+	add("pid", pidText(entry.ID.Process))
+	add("process", entry.Process)
+	add("name", entry.Name)
+	add("start", entry.Start.Format("15:04:05.000"))
 	if entry.Cause != (bus.Cause{}) {
 		add("cause", entry.Cause.Event.String())
 		add("origin", entry.Cause.Origin.String())
 	}
-	add("process", entry.Process)
 	switch e := e.(type) {
 	case eventlog.JoinEntry:
 	case eventlog.ClientEventEntry:
@@ -149,6 +153,9 @@ func eventDetails(e eventlog.Loggable) []bennu.Attr {
 	add("error", entry.Err)
 	return details
 }
+
+// pidText formats the PID as in the text of an event's ID, such as k3f9ab2c.7.
+func pidText(pid bus.PID) string { return fmt.Sprintf("%s.%d", pid.Node, pid.ID) }
 
 // kindText names the kind of the event in one word.
 func kindText(e eventlog.Loggable) string {

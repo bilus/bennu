@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The Events tab of devtools shows the PID of each event, and its full name and start time in the details.
+
 ### Changed
 
 - The Events tab of devtools keeps the last 1,000 events; it kept 100 before.

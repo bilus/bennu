@@ -24,10 +24,15 @@ templ devtoolsPage(lv bennu.Ctx, d *devtools) {
 			#bennu-devtools-filter { flex: 1; margin: 0; }
 			#bennu-devtools-filter input { box-sizing: border-box; width: 100%; padding: 2px 8px; border: 1px solid #d1d5db; border-radius: 4px; background: #fff; color: #111827; font: inherit; }
 			#bennu-devtools-events > div { border-top: 1px solid #e5e7eb; }
-			#bennu-devtools-events > div > button { display: grid; grid-template-columns: 64px 48px minmax(0, 1fr) 72px; gap: 8px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+			#bennu-devtools-events > div > button { display: grid; grid-template-columns: 64px 48px 17ch minmax(0, 1fr) 72px; gap: 8px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+			@media (max-width: 480px) {
+				#bennu-devtools-events > div > button { grid-template-columns: 64px 48px minmax(0, 1fr) 72px; }
+				#bennu-devtools-events .bennu-devtools-event-pid { display: none; }
+			}
 			#bennu-devtools-events dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 8px; margin: 0; padding: 4px 8px 8px; background: #f3f4f6; }
 			#bennu-devtools-events dt { color: #4b5563; }
 			#bennu-devtools-events dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+			#bennu-devtools-events .bennu-devtools-event-pid { overflow: hidden; text-overflow: ellipsis; }
 			#bennu-devtools-events .bennu-devtools-event-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 			#bennu-devtools-events .bennu-devtools-event-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 			#bennu-devtools-events .bennu-devtools-event-duration { text-align: right; }
@@ -65,6 +70,7 @@ templ devtoolsPage(lv bennu.Ctx, d *devtools) {
 								<button type="button" aria-expanded={ strconv.FormatBool(len(e.Details) > 0) } phx-click={ d.ToggleEvent(lv, e.ID) }>
 									<span>{ e.Time }</span>
 									<span>{ e.Kind }</span>
+									<span class="bennu-devtools-event-pid">{ e.PID }</span>
 									<span class="bennu-devtools-event-title">
 										<span class="bennu-devtools-event-name">{ e.Name }</span>
 										if e.Failed {

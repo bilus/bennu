@@ -150,6 +150,18 @@ test('devtools: the Events tab lists a click of the page and none of its own', a
   await expect(events(page)).toHaveCount(3);
 });
 
+test('devtools: each event shows the PID of its process', async ({ page }) => {
+  await page.goto('/tally/events');
+  await syncLV(page);
+  await openEvents(page);
+  await page.locator('#tally button.add').click();
+  const pid = (name) => events(page).filter({ hasText: name }).first().locator('.bennu-devtools-event-pid');
+  await expect(pid('client')).toHaveText(/^\w+\.\d+$/);
+  await expect(pid('join')).toHaveText(await pid('client').textContent());
+  await expect(pid('Announce')).toHaveText(/^\w+\.\d+$/);
+  await expect(pid('Announce')).not.toHaveText(await pid('client').textContent());
+});
+
 test('devtools: the Events tab marks a failed event', async ({ page }) => {
   await page.goto('/dev/probe');
   await syncLV(page);
@@ -230,7 +242,7 @@ test('devtools: a click on an event shows its details until the next click', asy
   await expect(details).toHaveCount(0);
   await added.locator('button').click();
   await expect(details).toHaveCount(1);
-  for (const key of ['id', 'cause', 'origin', 'process', 'args', 'handler', 'render']) {
+  for (const key of ['id', 'pid', 'process', 'name', 'start', 'cause', 'origin', 'args', 'handler', 'render']) {
     await expect(details.locator('dt').filter({ hasText: new RegExp(`^${key}$`) })).toHaveCount(1);
   }
   // Later events move the row down and keep it open.

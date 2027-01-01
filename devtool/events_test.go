@@ -53,24 +53,26 @@ func TestDevtools_eventRows_indentsUnderShownRowsAlone(t *testing.T) {
 }
 
 func TestEventDetails_fieldsOfEachType(t *testing.T) {
+	start := time.Date(2027, time.January, 1, 20, 41, 7, 250_000_000, time.UTC)
 	plain := entryOf("Save", 1, bus.Cause{})
+	plain.Start = start
 	failed := entryOf("Save", 1, bus.Cause{}.Next(bus.EventID{Process: bus.PID{Node: "n", ID: 2}, Number: 7}))
-	failed.Duration, failed.RenderDuration, failed.Err = 3*time.Millisecond, time.Millisecond, "no title"
+	failed.Start, failed.Duration, failed.RenderDuration, failed.Err = start, 3*time.Millisecond, time.Millisecond, "no title"
 	for name, tt := range map[string]struct {
 		entry eventlog.Loggable
 		want  string
 	}{
 		"client values": {
 			eventlog.ClientEventEntry{Entry: plain, ValueAttrs: []effect.Attr{effect.NewAttr("done", ""), effect.NewAttr("title", "Milk")}},
-			"id=n.1/1 process=p values.done= values.title=Milk handler=0.0 ms",
+			"id=n.1/1 pid=n.1 process=p name=Save start=20:41:07.250 values.done= values.title=Milk handler=0.0 ms",
 		},
 		"reply": {
 			eventlog.CallEntry{Entry: plain, Args: "[4]", Reply: "{ID:4}"},
-			"id=n.1/1 process=p args=[4] reply={ID:4} handler=0.0 ms",
+			"id=n.1/1 pid=n.1 process=p name=Save start=20:41:07.250 args=[4] reply={ID:4} handler=0.0 ms",
 		},
 		"cause and error": {
 			eventlog.CastEntry{Entry: failed, Args: ""},
-			"id=n.1/1 cause=n.2/7 origin=n.2/7 process=p handler=3.0 ms render=1.0 ms error=no title",
+			"id=n.1/1 pid=n.1 process=p name=Save start=20:41:07.250 cause=n.2/7 origin=n.2/7 handler=3.0 ms render=1.0 ms error=no title",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
