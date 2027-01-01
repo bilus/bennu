@@ -58,17 +58,17 @@ func (sinks EventSinks) recorder(actors func() *native.ActorSystem, page func(ev
 			entry.Log(sinks.Log)
 		}
 		if sinks.Devtools {
-			publish(actors(), page(entry.Common()), entry)
+			sendToDevtools(actors(), page(entry.Common()), entry)
 		}
 	}
 }
 
-// publish broadcasts the entry on the topic of the page, unless the PID is zero.
-func publish(actors *native.ActorSystem, page bus.PID, entry eventlog.Loggable) {
+// sendToDevtools sends the entry to the page's devtools, unless the PID is zero.
+func sendToDevtools(actors *native.ActorSystem, page bus.PID, entry eventlog.Loggable) {
 	if page.IsZero() {
 		return
 	}
-	if err := actors.Broadcast(eventlog.NewViewDebugTopic(page).Address(), eventlog.NewViewDebugMessage(entry)); err != nil {
+	if err := actors.PublishEntry(page, entry); err != nil {
 		log.Printf("engine: %v", err)
 	}
 }

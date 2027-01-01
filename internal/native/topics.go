@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/pkg/bus"
 )
 
@@ -43,6 +44,17 @@ func (s *ActorSystem) BroadcastLocalOnly(topic actorsys.TopicAddress, m actorsys
 	}
 	s.deliverLocal(topic, m)
 	return nil
+}
+
+// PublishEntry sends the entry on the [eventlog.ViewDebugEvents] topic of the view.
+// It uses the bus only when the view runs on another node.
+func (s *ActorSystem) PublishEntry(view actorsys.PID, entry eventlog.Loggable) error {
+	topic, m := eventlog.NewViewDebugTopic(view).Address(), eventlog.NewViewDebugMessage(entry)
+	if view.Node == s.node {
+		// NOTE: An entry can hold form values and arguments, so it must not leave the node of its view.
+		return s.BroadcastLocalOnly(topic, m)
+	}
+	return s.Broadcast(topic, m)
 }
 
 // deliverLocal gives the message to the topic's subscribers of this system.
