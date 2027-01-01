@@ -363,46 +363,46 @@ func crashReport(m actorsys.Message) *effect.CrashReport {
 	return crash
 }
 
-func TestConn_Spawn_monitorGetsCrashReport(t *testing.T) {
+func TestConn_Spawn_debugSubscriberGetsCrashReport(t *testing.T) {
 	c, _ := newConn(t)
 	defer c.Close()
 
-	monitor := &page{infos: make(chan actorsys.Message, 1)}
-	c.Spawn(interpreter.New(monitor), joinOf("m", "1", "1", event.Join{View: "m"}))
+	subscriber := &page{infos: make(chan actorsys.Message, 1)}
+	c.Spawn(interpreter.New(subscriber), joinOf("m", "1", "1", event.Join{View: "m"}))
 	c.Spawn(interpreter.New(&page{panics: true}), joinOf("t", "2", "2", event.Join{View: "p"}), "m")
 	select {
-	case m := <-monitor.infos:
+	case m := <-subscriber.infos:
 		if crash := crashReport(m); crash == nil || !strings.Contains(crash.Message, "scripted page panic") {
-			t.Fatalf("the monitor got %+v, want OnDown with t's crash report", m)
+			t.Fatalf("the subscriber got %+v, want OnDown with t's crash report", m)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("the monitor got no OnDown message")
+		t.Fatal("the subscriber got no OnDown message")
 	}
 }
 
-func TestConn_Spawn_monitorGetsWarnings(t *testing.T) {
+func TestConn_Spawn_debugSubscriberGetsWarnings(t *testing.T) {
 	c, _ := newConn(t)
 	defer c.Close()
 
-	monitor := &page{infos: make(chan actorsys.Message, 1)}
-	c.Spawn(interpreter.New(monitor), joinOf("m", "1", "1", event.Join{View: "m"}))
+	subscriber := &page{infos: make(chan actorsys.Message, 1)}
+	c.Spawn(interpreter.New(subscriber), joinOf("m", "1", "1", event.Join{View: "m"}))
 	c.Spawn(interpreter.New(&page{warns: true}), joinOf("t", "2", "2", event.Join{View: "p"}), "m")
 	select {
-	case m := <-monitor.infos:
+	case m := <-subscriber.infos:
 		if m.Name != "OnWarn" || len(m.Args) != 1 {
-			t.Fatalf("the monitor got %+v, want OnWarn", m)
+			t.Fatalf("the subscriber got %+v, want OnWarn", m)
 		}
 		if list, _ := m.Args[0].([]effect.Warning); len(list) != 1 || list[0].Message != "scripted page warning" {
-			t.Fatalf("the monitor got %+v, want t's warning", m)
+			t.Fatalf("the subscriber got %+v, want t's warning", m)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("the monitor got no warnings")
+		t.Fatal("the subscriber got no warnings")
 	}
 }
 
 // TestAPanicWhileEncodingCrashesTheProcess requires an encoder panic to
 // become the replying process's internal crash, replacing its reply in the
-// outbox and reporting the failure to its monitor.
+// outbox and reporting the failure to its subscriber.
 func TestAPanicWhileEncodingCrashesTheProcess(t *testing.T) {
 	c := native.NewConn(native.NewActorSystem(), func(r message.Reply) (message.Reply, error) {
 		if _, ok := r.Effects[0].(effect.Render); ok && r.Topic == "t" {
@@ -413,17 +413,17 @@ func TestAPanicWhileEncodingCrashesTheProcess(t *testing.T) {
 	in := collect(c)
 	defer c.Close()
 
-	monitor := &page{infos: make(chan actorsys.Message, 1)}
-	c.Spawn(interpreter.New(monitor), joinOf("m", "1", "1", event.Join{View: "m"}))
+	subscriber := &page{infos: make(chan actorsys.Message, 1)}
+	c.Spawn(interpreter.New(subscriber), joinOf("m", "1", "1", event.Join{View: "m"}))
 	c.Spawn(interpreter.New(&page{}), joinOf("t", "2", "2", event.Join{View: "p"}), "m")
 	select {
-	case m := <-monitor.infos:
+	case m := <-subscriber.infos:
 		if crash := crashReport(m); crash == nil || crash.Phase != interpreter.PhaseInternal ||
 			!strings.Contains(crash.Message, "encoder panic") {
-			t.Fatalf("the monitor got %+v, want t's internal crash", m)
+			t.Fatalf("the subscriber got %+v, want t's internal crash", m)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("the monitor got no OnDown message")
+		t.Fatal("the subscriber got no OnDown message")
 	}
 	test.AssertEventually(t, func() bool {
 		for _, r := range in.got() {

@@ -45,7 +45,7 @@ type ActorSystem struct {
 	// stop does the work of Stop once and returns its error each time.
 	stop   func() error //exhaustruct:optional set by newActorSystem
 	record eventlog.Recorder
-	// viewDebugEvents subscribes the monitors of a page to its topic at the bus too.
+	// viewDebugEvents subscribes the debug subscribers of a view to its topic at the bus too.
 	viewDebugEvents bool //exhaustruct:optional set by WithViewDebugEvents
 }
 
@@ -58,7 +58,7 @@ func WithEventLog(record eventlog.Recorder) Option {
 	return func(s *ActorSystem) { s.record = record }
 }
 
-// WithViewDebugEvents makes the monitors of a page also get the entries that other nodes publish.
+// WithViewDebugEvents makes the debug subscribers of a view also get the entries that other nodes publish.
 func WithViewDebugEvents() Option { return func(s *ActorSystem) { s.viewDebugEvents = true } }
 
 // NewActorSystem returns an actor system without processes.

@@ -16,17 +16,17 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// eventMonitor passes on the page events that it gets, and counts the ones from before its mount.
-type eventMonitor struct {
+// debugSubscriber passes on the page events that it gets, and counts the ones from before its mount.
+type debugSubscriber struct {
 	page
 
 	events     chan actorsys.Message
 	unprepared atomic.Int32
 }
 
-func (m *eventMonitor) Mount(livectx.Ctx) (any, error) { return m, nil }
+func (m *debugSubscriber) Mount(livectx.Ctx) (any, error) { return m, nil }
 
-func (m *eventMonitor) HandleActorMessage(_ livectx.Ctx, state any, e event.ActorMessage) (any, error) {
+func (m *debugSubscriber) HandleActorMessage(_ livectx.Ctx, state any, e event.ActorMessage) (any, error) {
 	if state == nil {
 		m.unprepared.Add(1)
 	}
@@ -39,15 +39,15 @@ func (m *eventMonitor) HandleActorMessage(_ livectx.Ctx, state any, e event.Acto
 	return state, nil
 }
 
-// monitoredConn is a connection with the spawns of a page and of its monitor.
-type monitoredConn struct {
+// debuggedConn is a connection with the spawns of a page and of its subscriber.
+type debuggedConn struct {
 	*native.Conn[message.Reply]
 
-	sys     *native.ActorSystem
-	monitor *eventMonitor
+	sys        *native.ActorSystem
+	subscriber *debugSubscriber
 }
 
-func newMonitoredConn(t *testing.T, opts ...native.Option) monitoredConn {
+func newDebuggedConn(t *testing.T, opts ...native.Option) debuggedConn {
 	t.Helper()
 	sys, err := native.NewActorSystemWith(bus.Local(), bus.LocalRegistry(), opts...)
 	if err != nil {
@@ -56,17 +56,17 @@ func newMonitoredConn(t *testing.T, opts ...native.Option) monitoredConn {
 	c := native.NewConn(sys, keepReply)
 	t.Cleanup(c.Close)
 	collect(c)
-	monitor := new(eventMonitor)
-	monitor.events = make(chan actorsys.Message, 1)
-	return monitoredConn{Conn: c, sys: sys, monitor: monitor}
+	subscriber := new(debugSubscriber)
+	subscriber.events = make(chan actorsys.Message, 1)
+	return debuggedConn{Conn: c, sys: sys, subscriber: subscriber}
 }
 
-func (c monitoredConn) spawnPage() {
-	c.Spawn(interpreter.New(new(page)), joinOf("page", "", "", joinOfView("page")), "monitor")
+func (c debuggedConn) spawnPage() {
+	c.Spawn(interpreter.New(new(page)), joinOf("page", "", "", joinOfView("page")), "subscriber")
 }
 
-func (c monitoredConn) spawnMonitor() {
-	c.Spawn(interpreter.New(c.monitor), joinOf("monitor", "", "", joinOfView("monitor")))
+func (c debuggedConn) spawnSubscriber() {
+	c.Spawn(interpreter.New(c.subscriber), joinOf("subscriber", "", "", joinOfView("subscriber")))
 }
 
 func joinOfView(name string) event.Join {
@@ -74,7 +74,7 @@ func joinOfView(name string) event.Join {
 }
 
 // broadcast sends a message on the topic of the page with the PID id of the connection's node.
-func (c monitoredConn) broadcast(t *testing.T, node string, id uint64) {
+func (c debuggedConn) broadcast(t *testing.T, node string, id uint64) {
 	t.Helper()
 	topic := eventlog.NewViewDebugTopic(actorsys.PID{Node: node, ID: id})
 	if err := c.sys.Broadcast(topic.Address(), actorsys.Message{Name: "OnJoin", Args: nil}); err != nil {
@@ -82,36 +82,36 @@ func (c monitoredConn) broadcast(t *testing.T, node string, id uint64) {
 	}
 }
 
-func TestConn_Spawn_subscribesMonitorToViewDebugEvents(t *testing.T) {
-	spawnPage, spawnMonitor := monitoredConn.spawnPage, monitoredConn.spawnMonitor
+func TestConn_Spawn_subscribesToViewDebugEvents(t *testing.T) {
+	spawnPage, spawnSubscriber := debuggedConn.spawnPage, debuggedConn.spawnSubscriber
 	for name, tt := range map[string]struct {
-		spawns []func(monitoredConn)
+		spawns []func(debuggedConn)
 		page   uint64 // the ID of the page that names the topic
 	}{
-		"monitor first":    {spawns: []func(monitoredConn){spawnMonitor, spawnPage}, page: 2},
-		"page first":       {spawns: []func(monitoredConn){spawnPage, spawnMonitor}, page: 1},
-		"the page rejoins": {spawns: []func(monitoredConn){spawnMonitor, spawnPage, spawnPage}, page: 3},
+		"subscriber first": {spawns: []func(debuggedConn){spawnSubscriber, spawnPage}, page: 2},
+		"page first":       {spawns: []func(debuggedConn){spawnPage, spawnSubscriber}, page: 1},
+		"the page rejoins": {spawns: []func(debuggedConn){spawnSubscriber, spawnPage, spawnPage}, page: 3},
 		// An actor can handle a message of a page after that page has joined again.
-		"late event of the replaced page": {spawns: []func(monitoredConn){spawnMonitor, spawnPage, spawnPage}, page: 2},
-		"the monitor rejoins":             {spawns: []func(monitoredConn){spawnMonitor, spawnPage, spawnMonitor}, page: 2},
+		"late event of the replaced page": {spawns: []func(debuggedConn){spawnSubscriber, spawnPage, spawnPage}, page: 2},
+		"the subscriber rejoins":          {spawns: []func(debuggedConn){spawnSubscriber, spawnPage, spawnSubscriber}, page: 2},
 	} {
 		t.Run(name, func(t *testing.T) {
-			c := newMonitoredConn(t, native.WithViewDebugEvents())
+			c := newDebuggedConn(t, native.WithViewDebugEvents())
 			for _, spawn := range tt.spawns {
 				spawn(c)
 			}
 			c.broadcast(t, c.sys.RegisterView(new(listener)).Node, tt.page)
 			select {
-			case <-c.monitor.events:
+			case <-c.subscriber.events:
 			case <-time.After(2 * time.Second):
-				t.Fatal("the monitor got no event of the page")
+				t.Fatal("the subscriber got no event of the page")
 			}
 		})
 	}
 }
 
-func TestConn_Spawn_monitorJoinsBeforeEvents(t *testing.T) {
-	c := newMonitoredConn(t, native.WithViewDebugEvents())
+func TestConn_Spawn_debugSubscriberJoinsBeforeEvents(t *testing.T) {
+	c := newDebuggedConn(t, native.WithViewDebugEvents())
 	node := c.sys.RegisterView(new(listener)).Node
 	c.spawnPage()
 	var broadcasts sync.WaitGroup
@@ -127,12 +127,12 @@ func TestConn_Spawn_monitorJoinsBeforeEvents(t *testing.T) {
 		}
 	})
 	for range 500 {
-		c.spawnMonitor()
+		c.spawnSubscriber()
 	}
 	close(stop)
 	broadcasts.Wait()
-	if n := c.monitor.unprepared.Load(); n != 0 {
-		t.Fatalf("the monitor got %d events before its mount; want 0", n)
+	if n := c.subscriber.unprepared.Load(); n != 0 {
+		t.Fatalf("the subscriber got %d events before its mount; want 0", n)
 	}
 }
 
@@ -149,8 +149,8 @@ func TestConn_Spawn_subscribesAtBusOnlyWithViewDebugEvents(t *testing.T) {
 			c := native.NewConn(sys, keepReply)
 			defer c.Close()
 			collect(c)
-			c.Spawn(interpreter.New(new(page)), joinOf("monitor", "", "", joinOfView("monitor")))
-			c.Spawn(interpreter.New(new(page)), joinOf("page", "", "", joinOfView("page")), "monitor")
+			c.Spawn(interpreter.New(new(page)), joinOf("subscriber", "", "", joinOfView("subscriber")))
+			c.Spawn(interpreter.New(new(page)), joinOf("page", "", "", joinOfView("page")), "subscriber")
 			if got := counting.subscribed.Load(); got != tt.want {
 				t.Fatalf("the bus got %d subscriptions; want %d", got, tt.want)
 			}

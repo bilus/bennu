@@ -158,5 +158,5 @@ func (t *translator) VisitCrash(c effect.Crash) {
 	}
 }
 
-// VisitWarn adds no frame, since the native engine sends the warnings to the monitors.
+// VisitWarn adds no frame, since the native engine sends the warnings as debug events.
 func (t *translator) VisitWarn(effect.Warn) {}

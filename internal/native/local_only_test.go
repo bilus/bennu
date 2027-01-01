@@ -55,43 +55,43 @@ func (b *countingBus) staysLocal(t *testing.T) {
 
 func TestConn_Spawn_crashReportStaysOnNode(t *testing.T) {
 	sys, counting := newCountingSystem(t)
-	checkMonitorGetsCrash(t, sys)
+	checkSubscriberGetsCrash(t, sys)
 	counting.staysLocal(t)
 }
 
 func TestConn_Spawn_crashReportStaysOnNodeWithViewDebugEvents(t *testing.T) {
 	sys, counting := newCountingSystem(t, native.WithViewDebugEvents())
-	checkMonitorGetsCrash(t, sys)
+	checkSubscriberGetsCrash(t, sys)
 	if got := counting.published.Load(); got != 0 {
 		t.Fatalf("the bus got %d messages; want none", got)
 	}
 }
 
-func TestConn_Spawn_monitorGetsCrashReportWithoutBus(t *testing.T) {
+func TestConn_Spawn_debugSubscriberGetsCrashReportWithoutBus(t *testing.T) {
 	sys, counting := newCountingSystem(t, native.WithViewDebugEvents())
 	counting.refuses = true
-	checkMonitorGetsCrash(t, sys)
+	checkSubscriberGetsCrash(t, sys)
 }
 
-// checkMonitorGetsCrash fails the test unless the monitor of a crashing page gets its report.
-func checkMonitorGetsCrash(t *testing.T, sys *native.ActorSystem) {
+// checkSubscriberGetsCrash fails the test unless the subscriber of a crashing page gets its report.
+func checkSubscriberGetsCrash(t *testing.T, sys *native.ActorSystem) {
 	t.Helper()
 	c := native.NewConn(sys, keepReply)
 	defer c.Close()
 	collect(c)
-	monitor := new(page)
-	monitor.infos = make(chan actorsys.Message, 1)
+	subscriber := new(page)
+	subscriber.infos = make(chan actorsys.Message, 1)
 	crashing := new(page)
 	crashing.panics = true
-	c.Spawn(interpreter.New(monitor), joinOf("m", "1", "1", joinOfView("m")))
+	c.Spawn(interpreter.New(subscriber), joinOf("m", "1", "1", joinOfView("m")))
 	c.Spawn(interpreter.New(crashing), joinOf("t", "2", "2", joinOfView("t")), "m")
 	select {
-	case m := <-monitor.infos:
+	case m := <-subscriber.infos:
 		if crashReport(m) == nil {
-			t.Fatalf("the monitor got %+v; want the crash report", m)
+			t.Fatalf("the subscriber got %+v; want the crash report", m)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("the monitor got no crash report")
+		t.Fatal("the subscriber got no crash report")
 	}
 }
 

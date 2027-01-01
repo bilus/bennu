@@ -137,9 +137,9 @@ func (e *Engine) handleFrame(procs *native.Conn[[][]byte], out io.Writer, f wire
 }
 
 // crashTopic sends f's process a Failure with phase and err, so its normal
-// crash path replies and notifies its monitors. For a join or a
+// crash path replies and notifies its debug subscribers. For a join or a
 // failed delivery, crashTopic closes the topic and writes the reply itself.
-// That direct reply produces no monitor report.
+// That direct reply produces no debug event.
 func (e *Engine) crashTopic(procs *native.Conn[[][]byte], out io.Writer, f wire.Frame, phase string, err error) error {
 	if f.Event != "phx_join" && procs.Deliver(message.NewMessage(f.Topic, f.JoinRef, f.Ref, event.NewFailure(phase, err))) {
 		return nil
@@ -237,7 +237,7 @@ func joinClaims(
 }
 
 // spawnJoin validates the topic against viewID of the verified view,
-// then boots and spawns its interpreter with the view's monitors.
+// then boots and spawns its interpreter with the view's debug subscribers.
 func (e *Engine) spawnJoin(procs *native.Conn[[][]byte], f wire.Frame, claims sessionToken, clientURL string) error {
 	join := message.NewEnvelope(f.Topic, f.JoinRef, f.Ref, event.Join{
 		View: claims.View, URL: claims.URL, ClientURL: clientURL, Session: claims.Session,
@@ -252,6 +252,6 @@ func (e *Engine) spawnJoin(procs *native.Conn[[][]byte], f wire.Frame, claims se
 		return err
 	}
 
-	procs.Spawn(v, join, e.viewMonitors(claims.View)...)
+	procs.Spawn(v, join, e.debugSubscribers(claims.View)...)
 	return nil
 }

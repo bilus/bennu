@@ -59,51 +59,51 @@ type Conn[T any] struct {
 func (c *Conn[T]) Replies() <-chan T { return c.replies }
 
 // Spawn starts an interpreter for the join's topic and delivers join as its
-// first message. With an actor system, the processes of the monitor topics get
-// its [eventlog.ViewDebugEvents].
+// first message. With an actor system, the processes of the topics in
+// debugSubscribers get its [eventlog.ViewDebugEvents].
 // After Close it starts nothing.
-func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessage, monitors ...string) {
+func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessage, debugSubscribers ...string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
 		return
 	}
-	w := c.startTopic(interp, join, monitors)
+	w := c.startTopic(interp, join, debugSubscribers)
 	join.Event.Self = w.self
 	// rejoin replaces the crashed or stale process
 	c.deleteTopic(join.Topic)
 	c.topics[join.Topic] = w
-	// NOTE: The monitors of w subscribe before w's join, so they get its first event too.
+	// NOTE: The debug subscribers of w subscribe before w's join, so they get its first event too.
 	for _, other := range c.topics {
-		if slices.Contains(w.monitors, other.topic) {
-			c.subscribeMonitor(other, w)
+		if slices.Contains(w.debugSubscribers, other.topic) {
+			c.subscribeToDebugEvents(other, w)
 		}
 	}
 	w.mbox.Put(join.Any())
-	// NOTE: w subscribes to the pages after its own join, since an event before it finds no state.
+	// NOTE: w subscribes to the views after its own join, since an event before it finds no state.
 	for _, other := range c.topics {
-		if slices.Contains(other.monitors, w.topic) {
-			c.subscribeMonitor(w, other)
+		if slices.Contains(other.debugSubscribers, w.topic) {
+			c.subscribeToDebugEvents(w, other)
 		}
 	}
 }
 
-// subscribeMonitor subscribes monitor to the topic of page, and logs any error.
-func (c *Conn[T]) subscribeMonitor(monitor, page *topicWorker) {
+// subscribeToDebugEvents subscribes subscriber to the debug topic of view, and logs any error.
+func (c *Conn[T]) subscribeToDebugEvents(subscriber, view *topicWorker) {
 	if c.actors == nil {
 		return
 	}
-	topic := eventlog.NewViewDebugTopic(page.self)
-	if err := c.actors.SubscribeLocalOnly(topic, monitor.self); err != nil {
-		log.Printf("native: %s does not monitor %s: %v", monitor.topic, page.topic, err)
+	topic := eventlog.NewViewDebugTopic(view.self)
+	if err := c.actors.SubscribeLocalOnly(topic, subscriber.self); err != nil {
+		log.Printf("native: %s gets no debug events of %s: %v", subscriber.topic, view.topic, err)
 	}
 	if !c.actors.viewDebugEvents {
 		return
 	}
-	// NOTE: A separate step, so the monitor gets the messages of this node when the bus fails.
+	// NOTE: A separate step, so the subscriber gets the messages of this node when the bus fails.
 	// The topic holds each subscriber once, so no message arrives twice.
-	if err := c.actors.Subscribe(topic, monitor.self); err != nil {
-		log.Printf("native: %s gets no events of %s from other nodes: %v", monitor.topic, page.topic, err)
+	if err := c.actors.Subscribe(topic, subscriber.self); err != nil {
+		log.Printf("native: %s gets no debug events of %s from other nodes: %v", subscriber.topic, view.topic, err)
 	}
 }
 
@@ -145,24 +145,24 @@ type topicWorker struct {
 	topic   string
 	joinRef string                               // join reference used for actor messages to this process
 	mbox    *mailbox.Mailbox[message.AnyMessage] // deleteTopic closes it to stop the worker
-	// monitors lists the topics whose processes get this one's ViewDebugEvents.
-	monitors []string
+	// debugSubscribers lists the topics whose processes get this one's ViewDebugEvents.
+	debugSubscribers []string
 	// self is the view's PID in the actor system; zero without one.
 	self actorsys.PID //exhaustruct:optional
-	// ended closes when the worker handles no further message, so a waiting call or monitor returns.
+	// ended closes when the worker handles no further message, so a waiting call returns.
 	ended  chan struct{}
 	ending sync.Once //exhaustruct:optional
 }
 
 // startTopic starts the join's worker through safe.Go.
-func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinMessage, monitors []string) *topicWorker {
+func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinMessage, debugSubscribers []string) *topicWorker {
 	w := &topicWorker{
-		interp:   interp,
-		topic:    join.Topic,
-		joinRef:  join.JoinRef,
-		mbox:     mailbox.New[message.AnyMessage](),
-		monitors: monitors,
-		ended:    make(chan struct{}),
+		interp:           interp,
+		topic:            join.Topic,
+		joinRef:          join.JoinRef,
+		mbox:             mailbox.New[message.AnyMessage](),
+		debugSubscribers: debugSubscribers,
+		ended:            make(chan struct{}),
 	}
 	if c.actors != nil {
 		w.self = c.actors.RegisterView(w)
@@ -172,7 +172,7 @@ func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinM
 	return w
 }
 
-// run closes the interpreter and notifies monitors when the worker ends.
+// run closes the interpreter and notifies the debug subscribers when the worker ends.
 // It turns loop panics, including encoder panics, and encoding errors into
 // internal crashes of this process so other processes can keep running.
 func (c *Conn[T]) run(w *topicWorker) error {

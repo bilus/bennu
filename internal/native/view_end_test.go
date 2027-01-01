@@ -24,17 +24,17 @@ func crash(t *testing.T, sys *native.ActorSystem, b *board) error {
 	return err //nolint:wrapcheck // the tests compare the system's own error
 }
 
-func TestActorSystem_Call_errNoProcessWhenViewCrashesWithBusyMonitor(t *testing.T) {
+func TestActorSystem_Call_errNoProcessWhenViewCrashesWithBusyDebugSubscriber(t *testing.T) {
 	a := newArena(t)
-	monitor, child := newBoard(), newBoard()
-	monitor.hold = make(chan struct{})
-	defer close(monitor.hold)
-	a.open(t, "lv:monitor", monitor)
+	subscriber, child := newBoard(), newBoard()
+	subscriber.hold = make(chan struct{})
+	defer close(subscriber.hold)
+	a.open(t, "lv:subscriber", subscriber)
 	withActors := interpreter.WithCtxHook(func(lv livectx.Ctx) livectx.Ctx { return livectx.WithActors(lv, a.sys) })
-	a.conn.Spawn(interpreter.New(child, withActors), joinOf("lv:child", "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}), "lv:monitor")
+	a.conn.Spawn(interpreter.New(child, withActors), joinOf("lv:child", "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}), "lv:subscriber")
 	test.AssertEventually(t, func() bool { return len(a.in.got()) == 2 }, "the child's join")
-	a.conn.Deliver(eventOf("lv:monitor"))
-	<-monitor.entered // the monitor reads no further message
+	a.conn.Deliver(eventOf("lv:subscriber"))
+	<-subscriber.entered // the subscriber reads no further message
 
 	if err := crash(t, a.sys, child); !errors.Is(err, actorsys.ErrNoProcess) {
 		t.Fatalf("the call to the crashed view returned %v; want ErrNoProcess", err)

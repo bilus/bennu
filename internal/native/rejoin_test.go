@@ -32,7 +32,7 @@ func (p *ctxPage) Render(lv livectx.Ctx, state any) (*tree.Tree, error) {
 }
 
 // checkRejoin joins topic t with first, lets rejoin replace it, and fails on
-// a crash in any reply, in the monitor's OnDown message from t or in the log.
+// a crash in any reply, in the subscriber's OnDown message from t or in the log.
 func checkRejoin(t *testing.T, first *ctxPage, rejoin func(*native.Conn[message.Reply])) {
 	t.Helper()
 	var logged bytes.Buffer
@@ -48,18 +48,18 @@ func checkRejoin(t *testing.T, first *ctxPage, rejoin func(*native.Conn[message.
 		}
 		close(drained)
 	}()
-	monitor := new(page)
-	monitor.infos = make(chan actorsys.Message, 4)
-	c.Spawn(interpreter.New(monitor), joinOf("m", "1", "1", hello))
+	subscriber := new(page)
+	subscriber.infos = make(chan actorsys.Message, 4)
+	c.Spawn(interpreter.New(subscriber), joinOf("m", "1", "1", hello))
 	c.Spawn(interpreter.New(first), joinOf("t", "2", "2", hello), "m")
 	rejoin(c)
 	var ended actorsys.Message
 	for deadline, found := time.After(2*time.Second), false; !found; {
 		select {
-		case ended = <-monitor.infos:
+		case ended = <-subscriber.infos:
 			found = ended.Name == "OnDown"
 		case <-deadline:
-			t.Fatal("the monitor got no OnDown message from t")
+			t.Fatal("the subscriber got no OnDown message from t")
 		}
 	}
 	c.Close() // ends the replies once every worker has stopped
@@ -72,7 +72,7 @@ func checkRejoin(t *testing.T, first *ctxPage, rejoin func(*native.Conn[message.
 		}
 	}
 	if crash := crashReport(ended); crash != nil {
-		t.Errorf("the monitor got the crash %q", crash.Message)
+		t.Errorf("the subscriber got the crash %q", crash.Message)
 	}
 	if strings.Contains(logged.String(), "crashed") {
 		t.Errorf("the log names a crash:\n%s", logged.String())

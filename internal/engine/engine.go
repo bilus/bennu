@@ -175,9 +175,9 @@ func (e *Engine) RegisterDevTools(name string, v interpreter.View) {
 	e.devtools = name
 }
 
-// viewMonitors names registered devtools as the view's monitor.
-// Devtools itself, or a view without devtools, gets no monitors.
-func (e *Engine) viewMonitors(name string) []string {
+// debugSubscribers names the topics of the processes that get the view's debug events: devtools, if registered.
+// Devtools itself has none.
+func (e *Engine) debugSubscribers(name string) []string {
 	devToolsTopic, devToolsEnabled := e.devtoolsTopic()
 	if !devToolsEnabled || topicOf(name) == devToolsTopic {
 		return nil

@@ -42,16 +42,16 @@ func castOf(view actorsys.PID) eventlog.CastEntry {
 
 func TestActorSystem_PublishEntry_staysOnNodeOfView(t *testing.T) {
 	on := &publishedBus{Bus: bus.Local()}
-	monitor := new(listener)
-	sys, pid := newPublishingSystem(t, on, monitor)
+	subscriber := new(listener)
+	sys, pid := newPublishingSystem(t, on, subscriber)
 	if err := sys.SubscribeLocalOnly(eventlog.NewViewDebugTopic(pid), pid); err != nil {
 		t.Fatal(err)
 	}
 	if err := sys.PublishEntry(pid, castOf(pid)); err != nil {
 		t.Fatal(err)
 	}
-	if len(monitor.calls) != 1 || !strings.HasPrefix(monitor.calls[0], "OnCast[") {
-		t.Errorf("the subscriber got %v; want one OnCast", monitor.calls)
+	if len(subscriber.calls) != 1 || !strings.HasPrefix(subscriber.calls[0], "OnCast[") {
+		t.Errorf("the subscriber got %v; want one OnCast", subscriber.calls)
 	}
 	if len(on.topics) != 0 {
 		t.Errorf("the bus got messages of the topics %v; want none", on.topics)
