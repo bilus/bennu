@@ -76,13 +76,13 @@ func joinOfView(name string) event.Join {
 // broadcast sends a message on the topic of the page with the PID id of the connection's node.
 func (c monitoredConn) broadcast(t *testing.T, node string, id uint64) {
 	t.Helper()
-	topic := eventlog.NewPageTopic(actorsys.PID{Node: node, ID: id})
+	topic := eventlog.NewViewDebugTopic(actorsys.PID{Node: node, ID: id})
 	if err := c.sys.Broadcast(topic.Address(), actorsys.Message{Name: "OnJoin", Args: nil}); err != nil {
 		t.Error(err)
 	}
 }
 
-func TestConn_Spawn_subscribesMonitorToPageEvents(t *testing.T) {
+func TestConn_Spawn_subscribesMonitorToViewDebugEvents(t *testing.T) {
 	spawnPage, spawnMonitor := monitoredConn.spawnPage, monitoredConn.spawnMonitor
 	for name, tt := range map[string]struct {
 		spawns []func(monitoredConn)
@@ -96,7 +96,7 @@ func TestConn_Spawn_subscribesMonitorToPageEvents(t *testing.T) {
 		"the monitor rejoins":             {spawns: []func(monitoredConn){spawnMonitor, spawnPage, spawnMonitor}, page: 2},
 	} {
 		t.Run(name, func(t *testing.T) {
-			c := newMonitoredConn(t, native.WithPageEvents())
+			c := newMonitoredConn(t, native.WithViewDebugEvents())
 			for _, spawn := range tt.spawns {
 				spawn(c)
 			}
@@ -111,7 +111,7 @@ func TestConn_Spawn_subscribesMonitorToPageEvents(t *testing.T) {
 }
 
 func TestConn_Spawn_monitorJoinsBeforeEvents(t *testing.T) {
-	c := newMonitoredConn(t, native.WithPageEvents())
+	c := newMonitoredConn(t, native.WithViewDebugEvents())
 	node := c.sys.RegisterView(new(listener)).Node
 	c.spawnPage()
 	var broadcasts sync.WaitGroup
@@ -136,7 +136,7 @@ func TestConn_Spawn_monitorJoinsBeforeEvents(t *testing.T) {
 	}
 }
 
-func TestConn_Spawn_subscribesNoneWithoutPageEvents(t *testing.T) {
+func TestConn_Spawn_subscribesNoneWithoutViewDebugEvents(t *testing.T) {
 	c := newMonitoredConn(t)
 	c.spawnMonitor()
 	c.spawnPage()

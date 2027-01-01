@@ -21,6 +21,6 @@ type Options struct {
 	PageHandlerTimeout time.Duration
 	EventLog           *slog.Logger //exhaustruct:optional nil without WithEventLog
 	// DevtoolsEvents sends the events of pages and actors to Devtools.
-	// Its state then needs the methods of eventlog.PageEvents.
+	// Its state then needs the methods of eventlog.ViewDebugEvents.
 	DevtoolsEvents bool //exhaustruct:optional
 }

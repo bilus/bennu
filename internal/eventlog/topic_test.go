@@ -7,16 +7,16 @@ import (
 	"github.com/bilus/bennu/internal/eventlog"
 )
 
-func TestNewPageMessage_namesMethodOfPageEvents(t *testing.T) {
+func TestNewViewDebugMessage_namesMethodOfViewDebugEvents(t *testing.T) {
 	entry := rename().Entry
-	topic := eventlog.NewPageTopic(entry.ID.Process)
+	topic := eventlog.NewViewDebugTopic(entry.ID.Process)
 	for _, e := range []eventlog.Loggable{
 		eventlog.JoinEntry{Entry: entry},
 		rename(),
 		eventlog.CallEntry{Entry: entry, Args: "[]"},
 		eventlog.CastEntry{Entry: entry, Args: "[]"},
 	} {
-		m := eventlog.NewPageMessage(e)
+		m := eventlog.NewViewDebugMessage(e)
 		params, ok := topic.Params(m.Name)
 		if want := []reflect.Type{reflect.TypeOf(e)}; !ok || !reflect.DeepEqual(params, want) {
 			t.Errorf("the topic's method %q takes %v; want %v", m.Name, params, want)

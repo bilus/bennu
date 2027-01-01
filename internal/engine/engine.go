@@ -68,7 +68,7 @@ func publish(actors *native.ActorSystem, page bus.PID, entry eventlog.Loggable) 
 	if page.IsZero() {
 		return
 	}
-	if err := actors.Broadcast(eventlog.NewPageTopic(page).Address(), eventlog.NewPageMessage(entry)); err != nil {
+	if err := actors.Broadcast(eventlog.NewViewDebugTopic(page).Address(), eventlog.NewViewDebugMessage(entry)); err != nil {
 		log.Printf("engine: %v", err)
 	}
 }
@@ -85,7 +85,7 @@ func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, ha
 	recordPage := events.recorder(system, func(e eventlog.Entry) bus.PID { return e.ID.Process })
 	opts := []native.Option{native.WithEventLog(recordActor)}
 	if events.Devtools {
-		opts = append(opts, native.WithPageEvents())
+		opts = append(opts, native.WithViewDebugEvents())
 	}
 	actors, err := native.NewActorSystemWith(on, names, opts...)
 	if err != nil {

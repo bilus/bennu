@@ -12,8 +12,8 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// NOTE: Conn.Spawn subscribes the view to the PageEvents topic of its page.
-var _ eventlog.PageEvents = (*devtools)(nil)
+// NOTE: Conn.Spawn subscribes the view to the ViewDebugEvents topic of its page.
+var _ eventlog.ViewDebugEvents = (*devtools)(nil)
 
 // OnJoin lists the join of the page.
 func (d *devtools) OnJoin(_ bennu.Ctx, e eventlog.JoinEntry) { d.list(e) }

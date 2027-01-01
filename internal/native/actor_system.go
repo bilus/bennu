@@ -45,8 +45,8 @@ type ActorSystem struct {
 	// stop does the work of Stop once and returns its error each time.
 	stop   func() error //exhaustruct:optional set by newActorSystem
 	record eventlog.Recorder
-	// pageEvents subscribes the monitors of a page to its events.
-	pageEvents bool //exhaustruct:optional set by WithPageEvents
+	// viewDebugEvents subscribes the monitors of a page to its events.
+	viewDebugEvents bool //exhaustruct:optional set by WithViewDebugEvents
 }
 
 // Option configures a new [ActorSystem].
@@ -58,8 +58,8 @@ func WithEventLog(record eventlog.Recorder) Option {
 	return func(s *ActorSystem) { s.record = record }
 }
 
-// WithPageEvents makes [Conn.Spawn] subscribe the monitors of a page to its [eventlog.PageEvents] topic.
-func WithPageEvents() Option { return func(s *ActorSystem) { s.pageEvents = true } }
+// WithViewDebugEvents makes [Conn.Spawn] subscribe the monitors of a page to its [eventlog.ViewDebugEvents] topic.
+func WithViewDebugEvents() Option { return func(s *ActorSystem) { s.viewDebugEvents = true } }
 
 // NewActorSystem returns an actor system without processes.
 func NewActorSystem() *ActorSystem {
