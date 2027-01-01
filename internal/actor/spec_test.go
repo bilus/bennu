@@ -192,6 +192,10 @@ type twoReplies struct{ shelf }
 
 func (*twoReplies) Pair(ctx) (int, int, error) { return 0, 0, nil }
 
+type formerStart struct{ shelf }
+
+func (*formerStart) Init(ctx) error { return nil }
+
 // specError returns the message of NewSpec's error for the actor type T.
 func specError[T actor.HasActor]() string {
 	_, err := actor.NewSpec[ctx](func() (*T, error) { return nil, nil })
@@ -210,6 +214,7 @@ func TestNewSpec_errorOnInvalidHandler(t *testing.T) {
 		{"variadic", specError[variadic](), "actor spec " + pkg + "variadic: method Sum: a handler has no variadic parameter"},
 		{"bareReply", specError[bareReply](), "actor spec " + pkg + "bareReply: method Size: a handler returns (R, error), error or nothing"},
 		{"twoReplies", specError[twoReplies](), "actor spec " + pkg + "twoReplies: method Pair: a handler returns (R, error), error or nothing"},
+		{"formerStart", specError[formerStart](), "actor spec " + pkg + "formerStart: method Init: rename it to OnInit, which runs at the actor's start"},
 		{"unnamed", specError[struct{ shelf }](), "is not a pointer to a named type"},
 	}
 	for _, c := range cases {
@@ -251,7 +256,7 @@ func TestSpec_New_dispatchAcceptsInterfaceArguments(t *testing.T) {
 	}
 }
 
-// clerk is an actor whose Init records what it knows at its start.
+// clerk is an actor whose OnInit records what it knows at its start.
 type clerk struct {
 	actor.Actor
 
@@ -259,7 +264,7 @@ type clerk struct {
 	started string
 }
 
-func (c *clerk) Init(lv ctx) error {
+func (c *clerk) OnInit(lv ctx) error {
 	if c.late {
 		return errNoShelf
 	}
@@ -278,20 +283,20 @@ func clerkSpec(t *testing.T, late bool) actor.Spec {
 	return s
 }
 
-func TestSpec_New_runsInitAfterFactory(t *testing.T) {
+func TestSpec_New_runsOnInitAfterFactory(t *testing.T) {
 	s := clerkSpec(t, false)
-	if s.DispatchMode("Init") != actor.DispatchNone {
-		t.Error("Init is a handler; want none, since the start runs it")
+	if s.DispatchMode("OnInit") != actor.DispatchNone {
+		t.Error("OnInit is a handler; want none, since the start runs it")
 	}
 	dispatch, err := s.New(ctx{user: "ann"}, at(7))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, err := dispatch(ctx{}, actorsys.Message{Name: "Started", Args: nil}); err != nil || got != "process <n.7> user ann" {
-		t.Errorf("Init recorded %v, %v; want the process <n.7> and the user ann", got, err)
+		t.Errorf("OnInit recorded %v, %v; want the process <n.7> and the user ann", got, err)
 	}
 	if _, err := clerkSpec(t, true).New(ctx{}, at(8)); !errors.Is(err, errNoShelf) {
-		t.Errorf("New with a failed Init = %v; want the error of Init", err)
+		t.Errorf("New with a failed OnInit = %v; want the error of OnInit", err)
 	}
 }
 

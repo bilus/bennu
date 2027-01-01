@@ -11,7 +11,7 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// bell is a spawned actor that subscribes in its Init and reports each ring.
+// bell is a spawned actor that subscribes in its OnInit and reports each ring.
 type bell struct {
 	actor.Actor
 
@@ -25,7 +25,7 @@ var (
 	errNoOre = errors.New("no ore for a bell")
 )
 
-func (b *bell) Init(lv livectx.Ctx) error {
+func (b *bell) OnInit(lv livectx.Ctx) error {
 	if err := livectx.Subscribe(lv, bus.NewTopic(chimes, nil), b.PID()); err != nil {
 		return err //nolint:wrapcheck // the test reads the error as it is
 	}
@@ -58,7 +58,7 @@ func TestActorSystem_Spawn_returnsAfterInit(t *testing.T) {
 	if err := sys.Broadcast(chimes, actorsys.Message{Name: "Ring", Args: nil}); err != nil {
 		t.Fatal(err)
 	}
-	// NOTE: The actor rings because Init has subscribed it before Spawn returned.
+	// NOTE: The actor rings because OnInit has subscribed it before Spawn returned.
 	if rang := <-rings; rang != first {
 		t.Fatalf("the actor %v rang; want %v, the PID that Spawn returned", rang, first)
 	}
@@ -79,11 +79,11 @@ func TestActorSystem_Spawn_noSubscriberAfterFailedInit(t *testing.T) {
 	sys := systemOn(t, metered)
 	factories := map[string]func() (*bell, error){
 		"a failed factory": func() (*bell, error) { return nil, errNoOre },
-		"a failed Init": func() (*bell, error) {
+		"a failed OnInit": func() (*bell, error) {
 			return &bell{Actor: actor.Actor{}, rings: nil, deaf: true}, nil
 		},
 	}
-	wants := map[string]error{"a failed factory": errNoOre, "a failed Init": errDeaf}
+	wants := map[string]error{"a failed factory": errNoOre, "a failed OnInit": errDeaf}
 	for name, factory := range factories {
 		pid, err := sys.Spawn(cast(t, factory))
 		if !errors.Is(err, wants[name]) || !pid.IsZero() {

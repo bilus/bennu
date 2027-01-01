@@ -43,7 +43,7 @@ type guest struct {
 	greeting string
 }
 
-func (g *guest) Init(bennu.Ctx) error {
+func (g *guest) OnInit(bennu.Ctx) error {
 	g.book.add("init")
 	return nil
 }
@@ -69,7 +69,7 @@ func renderGuest(_ bennu.Ctx, g *guest) (*tree.Tree, error) {
 	return tree.New([]string{"<p>greeting " + g.greeting + "</p>"}), nil
 }
 
-func TestHandler_onMountRunsAfterInit(t *testing.T) {
+func TestHandler_onMountRunsAfterOnInit(t *testing.T) {
 	book := new(guestbook)
 	app := newApp(t)
 	mux := http.NewServeMux()

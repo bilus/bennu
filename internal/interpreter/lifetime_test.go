@@ -80,7 +80,7 @@ func TestCrashCancelsTheCtx(t *testing.T) {
 	}
 }
 
-// badge is a state with an Actor, whose Init records the process it is bound to.
+// badge is a state with an Actor, whose OnInit records the process it is bound to.
 type badge struct {
 	actor.Actor
 
@@ -98,7 +98,7 @@ func (v *badgeView) Mount(livectx.Ctx) (any, error) {
 	return &badge{Actor: actor.Actor{}, seen: nil}, nil
 }
 
-func (b *badge) Init(livectx.Ctx) error {
+func (b *badge) OnInit(livectx.Ctx) error {
 	b.seen = append(b.seen, b.PID())
 	return nil
 }
@@ -120,6 +120,6 @@ func TestInterpreter_Handle_actorBoundAtJoinAlone(t *testing.T) {
 		t.Fatal("the join crashed")
 	}
 	if want := []actorsys.PID{{}, joined}; !slices.Equal(seen, want) {
-		t.Fatalf("Init saw the processes %v; want %v, none in the dead render and the join's own", seen, want)
+		t.Fatalf("OnInit saw the processes %v; want %v, none in the dead render and the join's own", seen, want)
 	}
 }

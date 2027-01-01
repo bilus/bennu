@@ -40,7 +40,7 @@ type bank struct {
 	most    atomic.Int32      //exhaustruct:optional the largest value of inside
 	waiting chan struct{}     // Wait and Park send here when they start
 	vault   chan struct{}     // Wait returns after its close
-	early   chan actorsys.PID // the Init of the account "slow" sends its PID here
+	early   chan actorsys.PID // the OnInit of the account "slow" sends its PID here
 }
 
 // open returns the factory of the account with that name.
@@ -125,8 +125,8 @@ func (a *account) Bump(livectx.Ctx) { a.balance++ }
 // rates is the topic that the account "listener" subscribes to.
 var rates = actorsys.TopicAddress{Type: "native_test.Rates", Name: "daily"}
 
-// Init subscribes the account "listener"; the account "slow" reports its PID and waits for the vault.
-func (a *account) Init(lv livectx.Ctx) error {
+// OnInit subscribes the account "listener"; the account "slow" reports its PID and waits for the vault.
+func (a *account) OnInit(lv livectx.Ctx) error {
 	switch a.name {
 	case "listener":
 		return livectx.Subscribe(lv, bus.NewTopic(rates, nil), a.PID()) //nolint:wrapcheck // the test reads the error as it is
@@ -444,19 +444,19 @@ func TestActorSystem_Call_timeoutDuringInit(t *testing.T) {
 		_, err := b.spawn(sys, "slow")
 		spawned <- err
 	}()
-	slow := <-b.early // the actor is inside its Init
+	slow := <-b.early // the actor is inside its OnInit
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 	_, err := sys.Call(ctx, slow, actorsys.Message{Name: "Deposit", Args: []any{1}})
 	if !errors.Is(err, context.DeadlineExceeded) || err.Error() != "native: call Deposit on "+accounts+" <n.1>: context deadline exceeded" {
 		t.Fatalf("err = %v", err)
 	}
-	close(b.vault) // Init returns
+	close(b.vault) // OnInit returns
 	if err := <-spawned; err != nil {
 		t.Fatal(err)
 	}
 	if got, err := sys.Call(t.Context(), slow, actorsys.Message{Name: "Deposit", Args: []any{1}}); got != 1 || err != nil {
-		t.Fatalf("Deposit after the end of Init = %v, %v; want 1", got, err)
+		t.Fatalf("Deposit after the end of OnInit = %v, %v; want 1", got, err)
 	}
 }
 
@@ -467,22 +467,22 @@ func TestActorSystem_Cast_queuesDuringInit(t *testing.T) {
 		_, err := b.spawn(sys, "slow")
 		spawned <- err
 	}()
-	slow := <-b.early // the actor is inside its Init
+	slow := <-b.early // the actor is inside its OnInit
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 	if err := sys.Cast(ctx, slow, actorsys.Message{Name: "Bump", Args: nil}); err != nil {
-		t.Fatalf("a cast to an actor inside its Init = %v; want nil, before Init ends", err)
+		t.Fatalf("a cast to an actor inside its OnInit = %v; want nil, before OnInit ends", err)
 	}
 	want := "native: cast Deposit to " + accounts + " <n.1>: the handler returns a result, so its caller must use Call"
 	if err := sys.Cast(ctx, slow, actorsys.Message{Name: "Deposit", Args: nil}); err == nil || err.Error() != want {
 		t.Fatalf("a cast of a handler with a result = %v; want %q", err, want)
 	}
-	close(b.vault) // Init returns
+	close(b.vault) // OnInit returns
 	if err := <-spawned; err != nil {
 		t.Fatal(err)
 	}
 	if got, err := sys.Call(t.Context(), slow, actorsys.Message{Name: "Deposit", Args: []any{0}}); got != 1 || err != nil {
-		t.Fatalf("the balance after Init = %v, %v; want 1, from the cast that waited", got, err)
+		t.Fatalf("the balance after OnInit = %v, %v; want 1, from the cast that waited", got, err)
 	}
 }
 

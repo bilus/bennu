@@ -8,9 +8,9 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 )
 
-// Spawn starts an actor with factory's result as its state and returns after its Init.
-// It returns the error of the factory or of Init, and then no process stays.
-// It does not compile for an actor whose Init or OnActorNameConflict has another signature than Actor's.
+// Spawn starts an actor with factory's result as its state and returns after its OnInit.
+// It returns the error returned by the factory function or by OnInit, and then no process stays.
+// It does not compile for an actor whose OnInit or OnActorNameConflict has another signature than Actor's.
 func Spawn[T HasActor, P CallbackWitness[T]](lv livectx.Ctx, factory func() (*T, error)) (actorsys.PID, error) {
 	sys, ok := livectx.System(lv).(spawner)
 	if !ok {
@@ -25,7 +25,7 @@ func Spawn[T HasActor, P CallbackWitness[T]](lv livectx.Ctx, factory func() (*T,
 
 // SpawnNamed starts an actor under the name, unless an actor of type T is registered under it, and returns that actor.
 // The factory runs for the caller that got the name alone, and that caller gets true.
-// It does not compile for an actor whose Init or OnActorNameConflict has another signature than Actor's.
+// It does not compile for an actor whose OnInit or OnActorNameConflict has another signature than Actor's.
 func SpawnNamed[T HasActor, P CallbackWitness[T]](lv livectx.Ctx, factory func() (*T, error), name string) (holder actorsys.PID, started bool, err error) {
 	sys, ok := livectx.System(lv).(spawner)
 	if !ok {

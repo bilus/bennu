@@ -21,10 +21,10 @@ type HasActor interface {
 	hasActor()
 }
 
-// CallbackWitness lets a call refuse, at compile time, an actor whose Init or OnActorNameConflict has another signature than Actor's.
+// CallbackWitness lets a call refuse, at compile time, an actor whose OnInit or OnActorNameConflict has another signature than Actor's.
 type CallbackWitness[T any] interface {
 	*T
-	Init(lv livectx.Ctx) error
+	OnInit(lv livectx.Ctx) error
 	OnActorNameConflict(lv livectx.Ctx, conflict bus.NameConflict)
 }
 
@@ -43,9 +43,9 @@ func Bind(state any, self actorsys.PID) {
 // PID returns the process that runs the struct, or the zero PID before it runs.
 func (a Actor) PID() actorsys.PID { return a.self }
 
-// Init does nothing at the actor's start.
+// OnInit does nothing at the actor's start.
 // A method of this name on the struct that embeds Actor replaces it.
-func (Actor) Init(livectx.Ctx) error { return nil }
+func (Actor) OnInit(livectx.Ctx) error { return nil }
 
 // OnActorNameConflict ends the actor, which lost its name to another process.
 // A method of this name on the struct that embeds Actor replaces it.

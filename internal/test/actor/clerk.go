@@ -21,8 +21,8 @@ func NewClerk(desk string, added func(total int, err error)) *Clerk {
 	return &Clerk{desk: desk, added: added} //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
-// Init subscribes to the openings at the clerk's desk.
-func (c *Clerk) Init(lv bennu.Ctx) error {
+// OnInit subscribes to the openings at the clerk's desk.
+func (c *Clerk) OnInit(lv bennu.Ctx) error {
 	return TallyOpeningsTopic{Name: c.desk}.Subscribe(lv, c)
 }
 

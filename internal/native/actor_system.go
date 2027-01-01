@@ -118,7 +118,7 @@ func newActorSystem(node string, on bus.Bus, names bus.Registry, opts ...Option)
 // returns an error, and a second Stop returns the first one's error.
 func (s *ActorSystem) Stop() error { return s.stop() }
 
-// Spawn starts an actor by the spec and returns its PID after the factory and Init.
+// Spawn starts an actor by the spec and returns its PID after the factory and OnInit.
 // A failed start returns its error and leaves no process and no subscription.
 func (s *ActorSystem) Spawn(spec actor.Spec) (actorsys.PID, error) {
 	p, err := s.registerActor(spec, "")
@@ -190,7 +190,7 @@ func (s *ActorSystem) callHere(ctx context.Context, to actorsys.PID, m actorsys.
 
 // Cast enqueues the message to the actor's handler. The handler method on the actor type
 // must have no return value (use Call for those). The method never waits for the recipient.
-// An actor inside its start takes the message and handles it after Init.
+// An actor inside its start takes the message and handles it after OnInit.
 // A cast to a process of another node returns once the bus took the message.
 func (s *ActorSystem) Cast(ctx context.Context, to actorsys.PID, m actorsys.Message) error {
 	if to.Node != s.node {
@@ -351,7 +351,7 @@ func (s *ActorSystem) registerActor(spec actor.Spec, name string) (*actorProcess
 	return p, nil
 }
 
-// start runs the registered actor and returns its PID after the factory and Init.
+// start runs the registered actor and returns its PID after the factory and OnInit.
 func (s *ActorSystem) start(p *actorProcess) (actorsys.PID, error) {
 	safe.Go(func() error {
 		s.run(p)
@@ -386,12 +386,12 @@ type actorProcess struct {
 	spec  actor.Spec
 	self  actorsys.PID
 	name  string        // the registered name; empty for an actor without one
-	ready chan struct{} // closed when the factory and Init have ended
+	ready chan struct{} // closed when the factory and OnInit have ended
 	err   error         //exhaustruct:optional the failure of the start; set before ready closes
 	ended chan struct{} // closed when the actor's goroutine has ended
 	inbox *mailbox.Mailbox[actorsys.Message]
 
-	// ctx is the context of the factory, Init and every handler; kill cancels it.
+	// ctx is the context of the factory, OnInit and every handler; kill cancels it.
 	ctx context.Context //nolint:containedctx // the context lives as long as the actor, not as long as one call
 	// kill makes the actor end after the handler that runs now; a second kill changes nothing.
 	kill func()
@@ -426,7 +426,7 @@ func (p *actorProcess) Call(ctx context.Context, m actorsys.Message) (any, error
 }
 
 // Cast queues the named handler without waiting for the actor's start.
-// NOTE: The handler runs after Init, and a failed start drops the message.
+// NOTE: The handler runs after OnInit, and a failed start drops the message.
 func (p *actorProcess) Cast(_ context.Context, m actorsys.Message) error {
 	mode, err := p.mode(m.Name)
 	if err != nil {

@@ -10,6 +10,9 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
+// errFormerInit refuses the former name of OnInit, which would silently become a handler.
+var errFormerInit = errors.New("rename it to OnInit, which runs at the actor's start")
+
 // Spec describes the configuration of an actor.
 type Spec struct {
 	name     string
@@ -34,14 +37,17 @@ const (
 // NewSpec returns the spec of the actors that factory creates.
 // The spec's name is the package path and the name of T.
 // A method of *T that takes a C first is a handler, except a callback:
-// the spec calls Init once at the actor's start, and OnActorNameConflict for the message of NameConflictMessage.
-// It returns an error for a handler with an unsupported signature.
+// the spec calls OnInit once at the actor's start, and OnActorNameConflict for the message of NameConflictMessage.
+// It returns an error for a handler with an unsupported signature, and for an Init with the signature of OnInit.
 func NewSpec[C any, T HasActor](factory func() (*T, error)) (Spec, error) {
 	actor := reflect.TypeFor[*T]()
 	if actor.Elem().Name() == "" {
 		return Spec{}, fmt.Errorf("actor spec: %v is not a pointer to a named type", actor)
 	}
 	name := nameOf(actor.Elem())
+	if _, ok := any((*T)(nil)).(interface{ Init(lv C) error }); ok {
+		return Spec{}, fmt.Errorf("actor spec %s: method Init: %w", name, errFormerInit)
+	}
 	handlers := map[string]handler{}
 	for i := range actor.NumMethod() {
 		m := actor.Method(i)
@@ -79,8 +85,8 @@ func NewSpec[C any, T HasActor](factory func() (*T, error)) (Spec, error) {
 			return nil, fmt.Errorf("actor spec %s: the factory returned a nil actor", name)
 		}
 		Bind(a, self)
-		if starter, ok := any(a).(interface{ Init(lv C) error }); ok {
-			if err := starter.Init(c); err != nil {
+		if starter, ok := any(a).(interface{ OnInit(lv C) error }); ok {
+			if err := starter.OnInit(c); err != nil {
 				return nil, fmt.Errorf("init: %w", err)
 			}
 		}
@@ -118,7 +124,7 @@ func (s Spec) Params(method string) ([]reflect.Type, bool) {
 	return h.params, ok
 }
 
-// New creates an actor as the process self: the factory, then the actor's Init, if it has one.
+// New creates an actor as the process self: the factory, then the actor's OnInit, if it has one.
 // It returns the factory's error unchanged.
 func (s Spec) New(lv any, self actorsys.PID) (DispatchFn, error) { return s.start(lv, self) }
 

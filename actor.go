@@ -9,7 +9,7 @@ import (
 
 // Actor marks the struct that embeds it as an actor.
 //
-// A handler or an Init that calls its own actor gets no reply: the call fails after its time limit.
+// A handler or an OnInit that calls its own actor gets no reply: the call fails after its time limit.
 //
 // Arguments and replies are not copied: treat a slice, a map or a pointer as
 // read-only once it has crossed to another actor or view.
@@ -40,10 +40,11 @@ type refShape interface {
 	}
 }
 
-// Spawn starts an actor with factory's result as its state and returns its Ref after its Init.
+// Spawn starts an actor with factory's result as its state and returns its Ref after its OnInit.
 //
-// It returns the error of the factory or of Init. An Init that calls the
-// actor that spawns it gets no reply: the call fails after its time limit.
+// It returns the error returned by the factory function or by OnInit. An
+// OnInit that calls the actor that spawns it gets no reply: the call fails
+// after its time limit.
 func Spawn[P interface {
 	actor.CallbackWitness[T]
 	Ref() R
@@ -55,7 +56,7 @@ func Spawn[P interface {
 	return R{PID: pid, Name: ""}, err //nolint:wrapcheck // the actor system names the spawn
 }
 
-// SpawnNamed starts an actor under the name and returns its Ref after its Init.
+// SpawnNamed starts an actor, registers it under the name, and returns its Ref after its OnInit.
 //
 // When an actor of the same type is registered under the name, SpawnNamed
 // returns that actor's Ref with started false, and the factory does not run.

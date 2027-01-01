@@ -30,7 +30,7 @@ type meter struct {
 
 var ticks = actorsys.TopicAddress{Type: "native_test.Ticks", Name: "stress"}
 
-func (m *meter) Init(lv livectx.Ctx) error {
+func (m *meter) OnInit(lv livectx.Ctx) error {
 	return livectx.Subscribe(lv, bus.NewTopic(ticks, map[string][]reflect.Type{"Tick": nil}), m.PID()) //nolint:wrapcheck // the test reads the error as it is
 }
 

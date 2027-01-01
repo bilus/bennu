@@ -10,7 +10,7 @@ type Wrong struct {
 	bennu.Actor
 }
 
-func (w *Wrong) Init(lv bennu.Ctx) {}
+func (w *Wrong) OnInit(lv bennu.Ctx) {}
 
 // WrongRef and Ref stand in for the generated proxy file.
 type WrongRef struct {

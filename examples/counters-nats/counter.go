@@ -29,8 +29,8 @@ type CounterPeers interface {
 	Joined(lv bennu.Ctx)
 }
 
-// Init subscribes the counter to both topics and asks the other replicas for the count.
-func (c *Counter) Init(lv bennu.Ctx) error {
+// OnInit subscribes the counter to both topics and asks the other replicas for the count.
+func (c *Counter) OnInit(lv bennu.Ctx) error {
 	if err := (CounterEventsTopic{Name: c.id}).Subscribe(lv, c); err != nil {
 		return err
 	}

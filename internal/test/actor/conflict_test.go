@@ -12,13 +12,13 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-func TestSpawn_refusesOtherSignatureOfInit(t *testing.T) {
-	dir := testgen.WriteModule(t, "init.test", testgen.LoadFixtureFiles(t, "testdata/wronginit"))
+func TestSpawn_refusesOtherSignatureOfOnInit(t *testing.T) {
+	dir := testgen.WriteModule(t, "init.test", testgen.LoadFixtureFiles(t, "testdata/wrongoninit"))
 	build := exec.Command("go", "build", "-mod=mod", ".")
 	build.Dir = dir
 	out, err := build.CombinedOutput()
 	// The compiler prints the constraint of Spawn between the two parts.
-	for _, want := range []string{"in call to bennu.Spawn, P (type *Wrong) does not satisfy", "(wrong type for method Init)"} {
+	for _, want := range []string{"in call to bennu.Spawn, P (type *Wrong) does not satisfy", "(wrong type for method OnInit)"} {
 		if err == nil || !strings.Contains(string(out), want) {
 			t.Fatalf("go build ended with %v and printed\n%s\nwant an error that holds\n%s", err, out, want)
 		}

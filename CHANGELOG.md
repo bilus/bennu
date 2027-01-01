@@ -8,8 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **Breaking:** a page's `Init(lv)` is now `OnMount(lv bennu.Ctx, p bennu.Params) error`, which also gets the request's data.
-- **Breaking:** `Init` runs at a page's start only if the page's state embeds `bennu.Actor`.
+- **Breaking:** Views get `OnMount(lv bennu.Ctx, p bennu.Params)` that replaces `Init`. An actor, including a view that embeds `bennu.Actor`, has `OnInit` instead of `Init`. Note: if a view is not an actor, its `OnInit` is never called.
 
 ## [0.2.0] - 2027-01-01
 

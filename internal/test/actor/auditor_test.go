@@ -43,7 +43,7 @@ func TestAuditor_Init_errorFailsSpawn(t *testing.T) {
 	f := startApp(t)
 	_, err := f.spawnAuditor("deaf")
 	if err == nil || !strings.HasSuffix(err.Error(), "the auditor hears nothing") {
-		t.Fatalf("Spawn of an auditor with a failed Init = %v; want the error of Init", err)
+		t.Fatalf("Spawn of an auditor with a failed OnInit = %v; want the error of OnInit", err)
 	}
 }
 
@@ -53,8 +53,8 @@ func TestAuditor_Init_isNoHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = livegen.Call[any](f.lv, livegen.NewActorAddress[testactor.Auditor](auditor.PID, ""), "Init")
-	if !errors.Is(err, bennu.ErrBadCall) || !strings.Contains(err.Error(), "has no handler Init") {
-		t.Fatalf("a call of Init = %v; want the error of a missing handler", err)
+	_, err = livegen.Call[any](f.lv, livegen.NewActorAddress[testactor.Auditor](auditor.PID, ""), "OnInit")
+	if !errors.Is(err, bennu.ErrBadCall) || !strings.Contains(err.Error(), "has no handler OnInit") {
+		t.Fatalf("a call of OnInit = %v; want the error of a missing handler", err)
 	}
 }

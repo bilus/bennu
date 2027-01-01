@@ -427,7 +427,7 @@ func (s *Interpreter) newCtx(j event.Join, u *url.URL) livectx.Ctx {
 }
 
 // start mounts the view's state and binds it to the process self.
-// It then runs the Init of a state with an Actor, and the OnMount of a state that has one.
+// It then runs the OnInit of a state with an Actor, and the OnMount of a state that has one.
 // An error of either returns the mounted state too, for the crash report.
 func start(v View, lv livectx.Ctx, self actorsys.PID) (any, error) {
 	state, err := v.Mount(lv)
@@ -437,9 +437,9 @@ func start(v View, lv livectx.Ctx, self actorsys.PID) (any, error) {
 	actor.Bind(state, self)
 	if a, ok := state.(interface {
 		actor.HasActor
-		Init(lv livectx.Ctx) error
+		OnInit(lv livectx.Ctx) error
 	}); ok {
-		if err := a.Init(lv); err != nil {
+		if err := a.OnInit(lv); err != nil {
 			return state, fmt.Errorf("init: %w", err)
 		}
 	}

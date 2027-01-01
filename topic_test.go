@@ -30,7 +30,9 @@ func mountNewsPage(bennu.Params) (*newsPage, error) {
 	return &newsPage{Actor: bennu.Actor{}, label: "old"}, nil
 }
 
-func (p *newsPage) OnMount(lv bennu.Ctx, _ bennu.Params) error { return livegen.Subscribe[deskNews](lv, "front", p) }
+func (p *newsPage) OnMount(lv bennu.Ctx, _ bennu.Params) error {
+	return livegen.Subscribe[deskNews](lv, "front", p)
+}
 
 func (p *newsPage) Renamed(_ bennu.Ctx, label string) { p.label = label }
 

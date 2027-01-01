@@ -15,8 +15,8 @@ func NewListener(tally string, heard chan<- int) *Listener {
 	return &Listener{tally: tally, heard: heard} //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
-// Init subscribes to the tally's events.
-func (l *Listener) Init(lv bennu.Ctx) error {
+// OnInit subscribes to the tally's events.
+func (l *Listener) OnInit(lv bennu.Ctx) error {
 	return TallyEventsTopic{Name: l.tally}.Subscribe(lv, l)
 }
 
