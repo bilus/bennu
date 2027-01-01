@@ -6,7 +6,7 @@ B = 127.0.0.1:4021
 
 # run starts two replicas and opens one counter in a page of each. Ctrl-C stops both.
 .PHONY: run
-run:
+run: generate
 	@trap 'kill 0' INT TERM EXIT; \
 	go run . -addr $(A) -cluster 127.0.0.1:4320 & \
 	go run . -addr $(B) -cluster 127.0.0.1:4321 -peers 127.0.0.1:4320 & \
@@ -14,3 +14,8 @@ run:
 	$(OPEN) http://$(A)/$(COUNTER); \
 	$(OPEN) http://$(B)/$(COUNTER); \
 	wait
+
+# generate writes the Go files of the templates, which git ignores.
+.PHONY: generate
+generate:
+	cd ../.. && go run ./cmd/bennu examples/counters-nats

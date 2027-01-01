@@ -7,8 +7,9 @@
 //
 // Each replica runs its own NATS server, and the three servers together store
 // which process has which name. Run "make run" to start all three and open one
-// counter in a page of each. By hand, start them in three terminals and open
-// http://127.0.0.1:4030/ and the same counter on the ports 4031 and 4032:
+// counter in a page of each. By hand, run "make generate" once, start them in
+// three terminals and open http://127.0.0.1:4030/ and the same counter on the
+// ports 4031 and 4032:
 //
 //	go run . -replica 0
 //	go run . -replica 1
