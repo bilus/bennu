@@ -292,8 +292,8 @@ func TestDevtoolsShowsAnInvalidEvent(t *testing.T) {
 	if f := readFrame(t, conn, topic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), `"status":"ok"`) {
 		t.Fatalf("the invalid event answered %s %s, want an ok reply", f.Event, f.Payload)
 	}
-	f := readFrame(t, conn, devTopic)
-	if p := string(f.Payload); f.Event != "diff" || !strings.Contains(p, "event form value") || !strings.Contains(p, "client event") {
+	f := readFrameContaining(t, conn, devTopic, "event form value")
+	if p := string(f.Payload); f.Event != "diff" || !strings.Contains(p, "client event") {
 		t.Fatalf("devtools got %s %s, want a diff with the decoding error", f.Event, f.Payload)
 	}
 }
