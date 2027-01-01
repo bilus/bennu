@@ -32,6 +32,11 @@ type devtools struct {
 	Open     bool
 	// Events holds the last eventLimit events, the latest arrival first.
 	Events []eventlog.Loggable
+	// Paused keeps new events out of Events. PausedEvents holds the last eventLimit of them,
+	// the latest arrival first, and PausedCount counts them all.
+	Paused       bool
+	PausedEvents []eventlog.Loggable
+	PausedCount  int
 	// ShowsEvents tells whether the panel shows the events or the warnings.
 	ShowsEvents bool
 	// Filter selects the listed events by name.

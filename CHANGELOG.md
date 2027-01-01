@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - The Events tab of devtools shows the PID of each event, and its full name and start time in the details.
+- Pause in the Events tab of devtools keeps the list as it is and counts the new events.
 
 ### Changed
 

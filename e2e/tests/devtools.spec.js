@@ -268,6 +268,44 @@ test('devtools: Clear empties the Events tab', async ({ page }) => {
   await expect(events(page)).toHaveCount(1);
 });
 
+test('devtools: Pause keeps the list and counts the new events', async ({ page }) => {
+  await page.goto('/dev/probe');
+  await syncLV(page);
+  await openEvents(page);
+  const paused = page.locator('#bennu-devtools-paused');
+  await expect(paused).toHaveCount(0);
+  await page.click('#bennu-devtools-pause');
+  await expect(paused).toHaveText('0 new events');
+  await page.click('#probe-take');
+  await expect(paused).toHaveText('1 new event');
+  await page.click('#probe-warn');
+  await expect(paused).toHaveText('2 new events');
+  await expect(events(page)).toHaveCount(1);
+  await page.click('#bennu-devtools-pause');
+  await expect(paused).toHaveCount(0);
+  await expect(events(page)).toHaveCount(3);
+  await expect(events(page).first()).toContainText('Warn');
+  await expect(events(page).last()).toContainText('join');
+});
+
+test('devtools: Clear during a pause drops the new events', async ({ page }) => {
+  await page.goto('/dev/probe');
+  await syncLV(page);
+  await openEvents(page);
+  const paused = page.locator('#bennu-devtools-paused');
+  await page.click('#bennu-devtools-pause');
+  await page.click('#probe-take');
+  await expect(paused).toHaveText('1 new event');
+  await page.click('#bennu-devtools-clear');
+  await expect(paused).toHaveText('0 new events');
+  await expect(events(page)).toHaveCount(0);
+  await page.click('#probe-warn');
+  await expect(paused).toHaveText('1 new event');
+  await page.click('#bennu-devtools-pause');
+  await expect(events(page)).toHaveCount(1);
+  await expect(events(page)).toContainText('Warn');
+});
+
 test('devtools: the panels fit into a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/dev/probe');

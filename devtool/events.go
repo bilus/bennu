@@ -27,10 +27,20 @@ func (d *devtools) OnCall(_ bennu.Ctx, e eventlog.CallEntry) { d.list(e) }
 // OnCast lists a cast to the page or to an actor.
 func (d *devtools) OnCast(_ bennu.Ctx, e eventlog.CastEntry) { d.list(e) }
 
-// list adds the entry and keeps the last eventLimit entries.
+// list adds the entry to Events, or to PausedEvents during a pause.
 func (d *devtools) list(e eventlog.Loggable) {
-	d.Events = slices.Insert(d.Events, 0, e)
-	d.Events = d.Events[:min(len(d.Events), eventLimit)]
+	if d.Paused {
+		d.PausedEvents = prependEvents(d.PausedEvents, e)
+		d.PausedCount++
+		return
+	}
+	d.Events = prependEvents(d.Events, e)
+}
+
+// prependEvents returns newer and then events, without the oldest entries beyond eventLimit.
+func prependEvents(events []eventlog.Loggable, newer ...eventlog.Loggable) []eventlog.Loggable {
+	all := slices.Concat(newer, events)
+	return all[:min(len(all), eventLimit)]
 }
 
 // eventFilter is the form above the event list.
@@ -55,8 +65,25 @@ func (d *devtools) ToggleEvent(_ bennu.Ctx, id string) {
 	d.Expanded = id
 }
 
-// ClearEvents removes every event from the list.
-func (d *devtools) ClearEvents(bennu.Ctx) { d.Events = nil }
+// TogglePause stops the list, or adds the events that arrived during the pause.
+func (d *devtools) TogglePause(bennu.Ctx) {
+	d.Paused = !d.Paused
+	d.Events = prependEvents(d.Events, d.PausedEvents...)
+	d.PausedEvents, d.PausedCount = nil, 0
+}
+
+// ClearEvents removes every event, also those that arrived during a pause.
+func (d *devtools) ClearEvents(bennu.Ctx) {
+	d.Events, d.PausedEvents, d.PausedCount = nil, nil, 0
+}
+
+// pausedText counts the events that arrived during the pause, such as "12 new events".
+func (d *devtools) pausedText() string {
+	if d.PausedCount == 1 {
+		return "1 new event"
+	}
+	return fmt.Sprintf("%d new events", d.PausedCount)
+}
 
 // shownEvents returns the events that match Filter and OnlyErrors.
 func (d *devtools) shownEvents() []eventlog.Loggable {

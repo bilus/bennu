@@ -24,11 +24,31 @@ func ListedNames(casts ...eventlog.CastEntry) []string {
 	for _, cast := range casts {
 		d.OnCast(lv, cast)
 	}
+	return rowNames(d)
+}
+
+func rowNames(d *devtools) []string {
 	var names []string
 	for _, row := range d.eventRows() {
 		names = append(names, row.Name)
 	}
 	return names
+}
+
+// ListedNamesAfterPause returns the names that devtools lists after a pause, the newest first.
+// The first casts arrive before the pause and the others during it.
+func ListedNamesAfterPause(before, during []eventlog.CastEntry) []string {
+	d := newDevtools("", nil)
+	var lv bennu.Ctx
+	for _, cast := range before {
+		d.OnCast(lv, cast)
+	}
+	d.TogglePause(lv)
+	for _, cast := range during {
+		d.OnCast(lv, cast)
+	}
+	d.TogglePause(lv)
+	return rowNames(d)
 }
 
 // DetailsText returns the details of the event's expanded row as key=value pairs.

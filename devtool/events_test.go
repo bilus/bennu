@@ -90,12 +90,36 @@ func entryOf(name string, process uint64, cause bus.Cause) eventlog.Entry {
 }
 
 func TestDevtools_OnCast_keepsLast1000Events(t *testing.T) {
-	var casts []eventlog.CastEntry
-	for n := range uint64(1001) {
-		casts = append(casts, eventlog.CastEntry{Entry: entryOf(fmt.Sprintf("Cast%d", n), n, bus.Cause{}), Args: ""})
-	}
-	names := devtool.ListedNames(casts...)
+	names := devtool.ListedNames(newCasts(0, 1001)...)
 	if len(names) != 1000 || names[0] != "Cast1000" || names[999] != "Cast1" {
 		t.Fatalf("devtools lists %d events, %s to %s; want Cast1000 to Cast1", len(names), names[0], names[len(names)-1])
 	}
+}
+
+func TestDevtools_TogglePause_keepsLast1000Events(t *testing.T) {
+	for name, tt := range map[string]struct {
+		during      uint64 // the number of casts during the pause, after 900 before it
+		first, last string
+	}{
+		"all fit":            {during: 100, first: "Cast999", last: "Cast0"},
+		"old events dropped": {during: 300, first: "Cast1199", last: "Cast200"},
+		"new events alone":   {during: 1500, first: "Cast2399", last: "Cast1400"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			names := devtool.ListedNamesAfterPause(newCasts(0, 900), newCasts(900, tt.during))
+			if len(names) != 1000 || names[0] != tt.first || names[len(names)-1] != tt.last {
+				t.Fatalf("devtools lists %d events, %s to %s; want 1000, %s to %s",
+					len(names), names[0], names[len(names)-1], tt.first, tt.last)
+			}
+		})
+	}
+}
+
+// newCasts returns count casts with the names CastN, where N starts at first.
+func newCasts(first, count uint64) []eventlog.CastEntry {
+	casts := make([]eventlog.CastEntry, 0, count)
+	for n := first; n < first+count; n++ {
+		casts = append(casts, eventlog.CastEntry{Entry: entryOf(fmt.Sprintf("Cast%d", n), n, bus.Cause{}), Args: ""})
+	}
+	return casts
 }

@@ -23,6 +23,7 @@ templ devtoolsPage(lv bennu.Ctx, d *devtools) {
 			#bennu-devtools-events-tools { display: flex; gap: 8px; margin-bottom: 8px; }
 			#bennu-devtools-filter { flex: 1; margin: 0; }
 			#bennu-devtools-filter input { box-sizing: border-box; width: 100%; padding: 2px 8px; border: 1px solid #d1d5db; border-radius: 4px; background: #fff; color: #111827; font: inherit; }
+			#bennu-devtools-paused { padding: 4px 0; border-top: 1px solid #e5e7eb; color: #4b5563; }
 			#bennu-devtools-events > div { border-top: 1px solid #e5e7eb; }
 			#bennu-devtools-events > div > button { display: grid; grid-template-columns: 64px 48px 17ch minmax(0, 1fr) 72px; gap: 8px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 			@media (max-width: 480px) {
@@ -61,8 +62,12 @@ templ devtoolsPage(lv bennu.Ctx, d *devtools) {
 						<input name="name" value={ d.Filter.Name } placeholder="Filter by name" aria-label="Filter by name" autocomplete="off"/>
 					</form>
 					<button id="bennu-devtools-errors-only" type="button" aria-pressed={ strconv.FormatBool(d.OnlyErrors) } phx-click={ d.ToggleErrors }>Errors only</button>
+					<button id="bennu-devtools-pause" type="button" aria-pressed={ strconv.FormatBool(d.Paused) } phx-click={ d.TogglePause }>Pause</button>
 					<button id="bennu-devtools-clear" type="button" phx-click={ d.ClearEvents }>Clear</button>
 				</div>
+				if d.Paused && d.ShowsEvents {
+					<div id="bennu-devtools-paused">{ d.pausedText() }</div>
+				}
 				<div id="bennu-devtools-events" class={ templ.KV("bennu-devtools-unlisted", !d.ShowsEvents) }>
 					if d.Open && d.ShowsEvents {
 						for _, e := range d.eventRows() {
