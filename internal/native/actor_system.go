@@ -35,8 +35,8 @@ type ActorSystem struct {
 	topics map[actorsys.TopicAddress]map[actorsys.PID]struct{}
 	// bus reaches the topics' subscribers in other processes.
 	bus bus.Bus
-	// busSubscriptions holds, per topic with subscribers, the function that ends the system's subscription at the bus.
-	// NOTE: Subscribe and unregister keep its keys equal to those of topics.
+	// busSubscriptions holds the function that ends the system's subscription of a topic at the bus.
+	// NOTE: An entry lasts until the topic loses its last subscriber. SubscribeLocalOnly adds none.
 	busSubscriptions map[actorsys.TopicAddress]func()
 	// names registers each actor that SpawnNamed started under its name.
 	names bus.Registry

@@ -30,9 +30,9 @@ func (m *eventMonitor) HandleServerEvent(_ livectx.Ctx, state any, e event.Serve
 	if state == nil {
 		m.unprepared.Add(1)
 	}
-	if got, ok := e.Payload.(actorsys.Message); ok { // a Down comes from a page that rejoins
+	if e.Message.Name == "OnJoin" { // skips the OnDown of a replaced page
 		select {
-		case m.events <- got:
+		case m.events <- e.Message:
 		default:
 		}
 	}
@@ -102,10 +102,7 @@ func TestConn_Spawn_subscribesMonitorToPageEvents(t *testing.T) {
 			}
 			c.broadcast(t, c.sys.RegisterView(new(listener)).Node, tt.page)
 			select {
-			case m := <-c.monitor.events:
-				if m.Name != "OnJoin" {
-					t.Fatalf("the monitor got %+v; want the page's event", m)
-				}
+			case <-c.monitor.events:
 			case <-time.After(2 * time.Second):
 				t.Fatal("the monitor got no event of the page")
 			}

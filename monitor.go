@@ -4,14 +4,11 @@ package bennu
 
 import (
 	"github.com/bilus/bennu/internal/effect"
-	"github.com/bilus/bennu/internal/event"
+	"github.com/bilus/bennu/internal/native"
 )
 
-// Down is the payload a monitor receives when a process it watches ends.
-type Down = event.Down
-
-// Warnings is the payload a monitor receives with a process's warnings.
-type Warnings = event.Warnings
+// MonitorEvents holds the devtools handlers of a page's warnings and of its end.
+type MonitorEvents = native.MonitorEvents
 
 // Warning is one warning, as lv.Warn recorded it.
 type Warning = effect.Warning
@@ -19,7 +16,7 @@ type Warning = effect.Warning
 // Attr is one attribute of a Warning.
 type Attr = effect.Attr
 
-// CrashReport is the report of a process's crash, which a Down may carry.
+// CrashReport is the report of a process's crash.
 type CrashReport = effect.CrashReport
 
 // StackFrame is one frame of a crash report's stack.

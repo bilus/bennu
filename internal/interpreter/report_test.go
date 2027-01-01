@@ -10,6 +10,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/interpreter"
@@ -228,7 +229,7 @@ func TestAFailureCrashesTheProcess(t *testing.T) {
 		!strings.Contains(c.Report.State, "Left:2") {
 		t.Fatalf("the failure replied %#v, want a client event crash with the state", effects[0])
 	}
-	if effects, ended := s.Handle(event.NewServerEvent("x", nil)); effects != nil || !ended {
+	if effects, ended := s.Handle(event.NewServerEvent(actorsys.Message{Name: "Tick", Args: nil})); effects != nil || !ended {
 		t.Fatalf("the dead process replied %#v, %v", effects, ended)
 	}
 }

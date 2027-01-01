@@ -246,10 +246,7 @@ func handlerName(m event.Event) string {
 	case event.ClientEvent:
 		return m.Method.String()
 	case event.ServerEvent:
-		if sent, ok := m.Payload.(actorsys.Message); ok {
-			return sent.Name
-		}
-		return fmt.Sprintf("the handler of %T", m.Payload)
+		return m.Message.Name
 	default:
 		return fmt.Sprintf("the handler of %T", m)
 	}
@@ -320,9 +317,7 @@ func (s *Interpreter) nextEvent(m event.Event) (bus.EventID, bus.Cause) {
 	s.events++
 	id := bus.EventID{Process: s.self, Number: s.events}
 	if e, ok := m.(event.ServerEvent); ok {
-		if sent, ok := e.Payload.(actorsys.Message); ok {
-			return id, sent.Cause
-		}
+		return id, e.Message.Cause
 	}
 	return id, bus.Cause{}
 }
@@ -340,28 +335,24 @@ func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.
 		Err:            eventlog.FormatError(err),
 	}
 	switch m := m.(type) {
-	case event.Join:
-		if u, err := url.Parse(m.URL); err == nil {
-			entry.Name = u.Path
-		}
-		return eventlog.JoinEntry{Entry: entry}
 	case event.ClientEvent:
 		entry.Name = m.Method.String()
 		return eventlog.ClientEventEntry{Entry: entry, ValueAttrs: eventlog.ClientValues(m)}
 	case event.ServerEvent:
-		sent, ok := m.Payload.(actorsys.Message)
-		if !ok {
-			entry.Name = fmt.Sprintf("%T", m.Payload)
-			break
-		}
-		entry.Name = sent.Name
-		args := eventlog.FormatArgs(sent.Args)
-		if sent.ExpectsReply() {
+		entry.Name = m.Message.Name
+		args := eventlog.FormatArgs(m.Message.Args)
+		if m.Message.ExpectsReply() {
 			return eventlog.CallEntry{Entry: entry, Args: args}
 		}
 		return eventlog.CastEntry{Entry: entry, Args: args}
 	}
-	return eventlog.ServerEventEntry{Entry: entry}
+	// NOTE: Only the join is left, since a Failure gets no entry.
+	if join, ok := m.(event.Join); ok {
+		if u, err := url.Parse(join.URL); err == nil {
+			entry.Name = u.Path
+		}
+	}
+	return eventlog.JoinEntry{Entry: entry}
 }
 
 // timing holds the start of an event and the durations of its handler and render.

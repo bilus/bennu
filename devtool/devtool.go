@@ -88,19 +88,20 @@ func (d *devtools) Init(lv bennu.Ctx) error {
 	return nil
 }
 
-// HandleServerEvent counts and streams warnings from a view, or replaces
-// the crash report when a Down payload includes one.
-func (d *devtools) HandleServerEvent(lv bennu.Ctx, e bennu.ServerEvent) {
-	switch p := e.Payload.(type) {
-	case bennu.Warnings:
-		for _, w := range p.List {
-			d.Seen++
-			d.Warnings.Insert(warning{n: d.Seen, Warning: w}, stream.Limit(-warningLimit))
-		}
-	case bennu.Down:
-		if p.Crash != nil {
-			d.Crash = p.Crash
-		}
+var _ bennu.MonitorEvents = (*devtools)(nil)
+
+// OnWarn counts and streams the warnings of the page.
+func (d *devtools) OnWarn(_ bennu.Ctx, warnings []bennu.Warning) {
+	for _, w := range warnings {
+		d.Seen++
+		d.Warnings.Insert(warning{n: d.Seen, Warning: w}, stream.Limit(-warningLimit))
+	}
+}
+
+// OnDown shows the crash report of the page, if it has one.
+func (d *devtools) OnDown(_ bennu.Ctx, crash *bennu.CrashReport) {
+	if crash != nil {
+		d.Crash = crash
 	}
 }
 

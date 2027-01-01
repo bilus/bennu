@@ -15,7 +15,6 @@ func TestNewPageMessage_namesMethodOfPageEvents(t *testing.T) {
 		rename(),
 		eventlog.CallEntry{Entry: entry, Args: "[]"},
 		eventlog.CastEntry{Entry: entry, Args: "[]"},
-		eventlog.ServerEventEntry{Entry: entry},
 	} {
 		m := eventlog.NewPageMessage(e)
 		params, ok := topic.Params(m.Name)

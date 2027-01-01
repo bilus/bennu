@@ -85,9 +85,8 @@ func TestWithEventLog_entryPerEvent(t *testing.T) {
 	message := actorsys.Message{Name: "TaskRenamed", Args: []any{4, "Milk"}, Cause: cause}
 	for _, e := range []event.Event{
 		clientEvent(t, "Rename", map[string][]string{"id": {"4"}}),
-		event.NewServerEvent("", message),
-		event.NewServerEvent("", message.ExpectReply()),
-		event.NewServerEvent("lv:other", 5),
+		event.NewServerEvent(message),
+		event.NewServerEvent(message.ExpectReply()),
 	} {
 		if _, dead := s.Handle(e); dead {
 			t.Fatalf("%T ended the process", e)
@@ -104,7 +103,6 @@ func TestWithEventLog_entryPerEvent(t *testing.T) {
 		}},
 		{"TaskRenamed", cause, func(e eventlog.Entry) eventlog.Loggable { return eventlog.CastEntry{Entry: e, Args: "[4 Milk]"} }},
 		{"TaskRenamed", cause, func(e eventlog.Entry) eventlog.Loggable { return eventlog.CallEntry{Entry: e, Args: "[4 Milk]"} }},
-		{"int", bus.Cause{}, func(e eventlog.Entry) eventlog.Loggable { return eventlog.ServerEventEntry{Entry: e} }},
 	}
 	if len(*entries) != len(want) {
 		t.Fatalf("the log holds %+v; want %d entries", *entries, len(want))

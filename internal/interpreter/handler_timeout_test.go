@@ -6,6 +6,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/livectx"
@@ -50,7 +51,7 @@ func TestWithHandlerTimeout_endsProcess(t *testing.T) {
 				effects, ended := s.Handle(event.Join{View: "/slow", URL: "", ClientURL: "", Session: nil})
 				if c.handler != nil {
 					p.script = c.handler
-					effects, ended = s.Handle(event.NewServerEvent("", nil))
+					effects, ended = s.Handle(event.NewServerEvent(actorsys.Message{Name: "Tick", Args: nil}))
 				}
 				if !ended || !crashed(effects) {
 					t.Fatalf("the late handler gave %v, ended %v; want the crash that makes the browser join again", effects, ended)
@@ -68,7 +69,7 @@ func TestWithHandlerTimeout_countsEachHandlerAlone(t *testing.T) {
 		s.Handle(event.Join{View: "/slow", URL: "", ClientURL: "", Session: nil})
 		p.script = func(livectx.Ctx) error { time.Sleep(900 * time.Millisecond); return nil }
 		for n := range 3 {
-			if effects, ended := s.Handle(event.NewServerEvent("", nil)); ended {
+			if effects, ended := s.Handle(event.NewServerEvent(actorsys.Message{Name: "Tick", Args: nil})); ended {
 				t.Fatalf("handler %d within the limit ended the process: %v", n+1, effects)
 			}
 		}

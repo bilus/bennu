@@ -17,7 +17,6 @@ type Visitor interface {
 	VisitRender(r Render)
 	VisitMorph(m Morph)
 	VisitCrash(c Crash)
-	VisitCast(c Cast)
 	VisitWarn(w Warn)
 }
 
@@ -29,12 +28,6 @@ type Morph struct{ Change tree.Change }
 
 // Crash ends a process and reports the failure.
 type Crash struct{ Report CrashReport }
-
-// Cast sends a payload to another topic on the same connection.
-type Cast struct {
-	To      string
-	Payload any
-}
 
 // Warn sends the warnings recorded while handling a message.
 type Warn struct{ List []Warning }
@@ -58,8 +51,6 @@ func NewCrashOf(phase string, err error) Crash {
 	return NewCrash(NewCrashReport(phase, "", nil, err, ""))
 }
 
-func NewCast(to string, payload any) Cast { return Cast{To: to, Payload: payload} }
-
 // NewWarn creates the effect from list.
 func NewWarn(list []Warning) Warn { return Warn{List: list} }
 
@@ -71,11 +62,9 @@ func NewWarning(message string, attrs []Attr, component, source string) Warning 
 func (r Render) Accept(v Visitor) { v.VisitRender(r) }
 func (m Morph) Accept(v Visitor)  { v.VisitMorph(m) }
 func (c Crash) Accept(v Visitor)  { v.VisitCrash(c) }
-func (c Cast) Accept(v Visitor)   { v.VisitCast(c) }
 func (w Warn) Accept(v Visitor)   { v.VisitWarn(w) }
 
 func (Render) isEffect() {}
 func (Morph) isEffect()  {}
 func (Crash) isEffect()  {}
-func (Cast) isEffect()   {}
 func (Warn) isEffect()   {}

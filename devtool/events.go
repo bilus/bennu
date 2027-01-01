@@ -25,9 +25,6 @@ func (d *devtools) OnCall(_ bennu.Ctx, e eventlog.CallEntry) { d.list(e) }
 // OnCast lists a cast to the page or to an actor.
 func (d *devtools) OnCast(_ bennu.Ctx, e eventlog.CastEntry) { d.list(e) }
 
-// OnServerEvent lists a server event other than a call or a cast.
-func (d *devtools) OnServerEvent(_ bennu.Ctx, e eventlog.ServerEventEntry) { d.list(e) }
-
 // list adds the entry and keeps the last KeepEvents entries.
 func (d *devtools) list(e eventlog.Loggable) {
 	d.Events = slices.Insert(d.Events, 0, e)
@@ -79,8 +76,6 @@ func kindText(e eventlog.Loggable) string {
 		return "call"
 	case eventlog.CastEntry:
 		return "cast"
-	case eventlog.ServerEventEntry:
-		return "server"
 	}
 	return ""
 }

@@ -69,7 +69,6 @@ func TestLoggable_Log(t *testing.T) {
 		"join":              {eventlog.JoinEntry{Entry: brief}, `level=DEBUG msg=join id=k3f9.7/1 process=/tasks name=/tasks/4 handler=1ms`},
 		"call with a reply": {eventlog.CallEntry{Entry: brief, Args: "[4]", Reply: "{ID:4}"}, `level=DEBUG msg=call id=k3f9.7/1 process=/tasks name=/tasks/4 args=[4] reply={ID:4} handler=1ms`},
 		"cast with a cause": {eventlog.CastEntry{Entry: caused, Args: "[4 Milk]"}, `level=DEBUG msg=cast id=k3f9.7/1 cause=k3f9.3/88 origin=k3f9.7/12 process=/tasks name=/tasks/4 args="[4 Milk]" handler=1ms`},
-		"server event":      {eventlog.ServerEventEntry{Entry: brief}, `level=DEBUG msg="server event" id=k3f9.7/1 process=/tasks name=/tasks/4 handler=1ms`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			logger, out := textLogger(slog.LevelDebug)

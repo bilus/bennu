@@ -77,8 +77,7 @@ func TestInterpreter_Handle_messagesCarryCause(t *testing.T) {
 	for _, e := range []event.Event{
 		event.Join{View: "", URL: "/", ClientURL: "/", Session: nil, Self: self},
 		event.NewClientEvent(save, nil),
-		event.NewServerEvent("", actorsys.Message{Name: "Added", Args: nil, Cause: actors}),
-		event.NewServerEvent("lv:other", "any payload"),
+		event.NewServerEvent(actorsys.Message{Name: "Added", Args: nil, Cause: actors}),
 	} {
 		if _, dead := s.Handle(e); dead {
 			t.Fatalf("%T ended the process", e)
@@ -88,7 +87,6 @@ func TestInterpreter_Handle_messagesCarryCause(t *testing.T) {
 		{Event: own(1), Origin: own(1)},
 		{Event: own(2), Origin: own(2)},
 		{Event: own(3), Origin: actors.Origin},
-		{Event: own(4), Origin: own(4)},
 	}
 	if !slices.Equal(sent.causes, want) {
 		t.Fatalf("the casts carry the causes\n%+v; want\n%+v", sent.causes, want)

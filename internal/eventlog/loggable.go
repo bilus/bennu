@@ -46,9 +46,6 @@ type CastEntry struct {
 	Args string
 }
 
-// ServerEventEntry describes any other value sent to a page.
-type ServerEventEntry struct{ Entry }
-
 // Log writes the join to logger.
 func (e JoinEntry) Log(logger *slog.Logger) { e.log(logger, "join") }
 
@@ -71,6 +68,3 @@ func (e CallEntry) Log(logger *slog.Logger) {
 func (e CastEntry) Log(logger *slog.Logger) {
 	e.log(logger, "cast", textAttrs("args", e.Args)...)
 }
-
-// Log writes the event to logger.
-func (e ServerEventEntry) Log(logger *slog.Logger) { e.log(logger, "server event") }

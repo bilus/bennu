@@ -13,7 +13,6 @@ type PageEvents interface {
 	OnClientEvent(lv livectx.Ctx, e ClientEventEntry)
 	OnCall(lv livectx.Ctx, e CallEntry)
 	OnCast(lv livectx.Ctx, e CastEntry)
-	OnServerEvent(lv livectx.Ctx, e ServerEventEntry)
 }
 
 // NewPageTopic returns the PageEvents topic of the page.
@@ -35,8 +34,6 @@ func pageMethod(entry Loggable) string {
 		return "OnCall"
 	case CastEntry:
 		return "OnCast"
-	case ServerEventEntry:
-		return "OnServerEvent"
 	}
 	return ""
 }

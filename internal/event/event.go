@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/bilus/bennu/internal/actorsys"
-	"github.com/bilus/bennu/internal/effect"
 )
 
 // Event is an interpreter input. Its implementations define the process
@@ -72,30 +71,11 @@ func (e ClientEvent) Values() map[string]string {
 	return last
 }
 
-// ServerEvent delivers a payload from another process on the same
-// connection and identifies the sender by topic.
-type ServerEvent struct {
-	From    string
-	Payload any
-}
+// ServerEvent is a call, a cast or a topic's message for a view.
+type ServerEvent struct{ Message actorsys.Message }
 
-// NewServerEvent pairs a payload with its sender's topic.
-func NewServerEvent(from string, payload any) ServerEvent {
-	return ServerEvent{From: from, Payload: payload}
-}
-
-// Down notifies a monitor that a process has ended. Crash contains the
-// report if the process crashed; otherwise it is nil.
-type Down struct{ Crash *effect.CrashReport }
-
-// NewDown creates a process termination notice with an optional crash report.
-func NewDown(crash *effect.CrashReport) Down { return Down{Crash: crash} }
-
-// Warnings is the payload a monitor receives with a process's warnings.
-type Warnings struct{ List []effect.Warning }
-
-// NewWarnings creates the payload from list.
-func NewWarnings(list []effect.Warning) Warnings { return Warnings{List: list} }
+// NewServerEvent wraps the message as an event.
+func NewServerEvent(m actorsys.Message) ServerEvent { return ServerEvent{Message: m} }
 
 // Failure asks a process to crash for an engine failure outside the view:
 // an undecodable event payload or a panic during frame handling.

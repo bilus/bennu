@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/interpreter"
@@ -31,7 +32,7 @@ func (p *ctxPage) Render(lv livectx.Ctx, state any) (*tree.Tree, error) {
 }
 
 // checkRejoin joins topic t with first, lets rejoin replace it, and fails on
-// a crash in any reply, in the monitor's Down message from t or in the log.
+// a crash in any reply, in the monitor's OnDown message from t or in the log.
 func checkRejoin(t *testing.T, first *ctxPage, rejoin func(*native.Conn[message.Reply])) {
 	t.Helper()
 	var logged bytes.Buffer
@@ -48,18 +49,17 @@ func checkRejoin(t *testing.T, first *ctxPage, rejoin func(*native.Conn[message.
 		close(drained)
 	}()
 	monitor := new(page)
-	monitor.infos = make(chan event.ServerEvent, 4)
+	monitor.infos = make(chan actorsys.Message, 4)
 	c.Spawn(interpreter.New(monitor), joinOf("m", "1", "1", hello))
 	c.Spawn(interpreter.New(first), joinOf("t", "2", "2", hello), "m")
 	rejoin(c)
-	var down event.Down
+	var ended actorsys.Message
 	for deadline, found := time.After(2*time.Second), false; !found; {
 		select {
-		case e := <-monitor.infos:
-			down, found = e.Payload.(event.Down)
-			found = found && e.From == "t"
+		case ended = <-monitor.infos:
+			found = ended.Name == "OnDown"
 		case <-deadline:
-			t.Fatal("the monitor got no down message from t")
+			t.Fatal("the monitor got no OnDown message from t")
 		}
 	}
 	c.Close() // ends the replies once every worker has stopped
@@ -71,8 +71,8 @@ func checkRejoin(t *testing.T, first *ctxPage, rejoin func(*native.Conn[message.
 			}
 		}
 	}
-	if down.Crash != nil {
-		t.Errorf("the monitor got the crash %q", down.Crash.Message)
+	if crash := crashReport(ended); crash != nil {
+		t.Errorf("the monitor got the crash %q", crash.Message)
 	}
 	if strings.Contains(logged.String(), "crashed") {
 		t.Errorf("the log names a crash:\n%s", logged.String())

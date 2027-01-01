@@ -59,8 +59,8 @@ type Conn[T any] struct {
 func (c *Conn[T]) Replies() <-chan T { return c.replies }
 
 // Spawn starts an interpreter for the join's topic and delivers join as its
-// first message. The monitor topics receive a Down event when the process ends.
-// With [WithPageEvents], a monitor also gets the events of the process.
+// first message. With an actor system, the processes of the monitor topics get
+// its [MonitorEvents], and with [WithPageEvents] also its events.
 // After Close it starts nothing.
 func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessage, monitors ...string) {
 	c.mu.Lock()
@@ -88,9 +88,15 @@ func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessag
 	}
 }
 
-// subscribeMonitor subscribes monitor to the events of page, and logs an error of the bus.
+// subscribeMonitor subscribes monitor to the topics of page, and logs any error.
 func (c *Conn[T]) subscribeMonitor(monitor, page *topicWorker) {
-	if c.actors == nil || !c.actors.pageEvents {
+	if c.actors == nil {
+		return
+	}
+	if err := c.actors.SubscribeLocalOnly(newMonitorTopic(page.self), monitor.self); err != nil {
+		log.Printf("native: %s does not monitor %s: %v", monitor.topic, page.topic, err)
+	}
+	if !c.actors.pageEvents {
 		return
 	}
 	if err := c.actors.Subscribe(eventlog.NewPageTopic(page.self), monitor.self); err != nil {
@@ -136,7 +142,7 @@ type topicWorker struct {
 	topic   string
 	joinRef string                               // join reference used for server events to this process
 	mbox    *mailbox.Mailbox[message.AnyMessage] // deleteTopic closes it to stop the worker
-	// monitors lists the topics to notify when this process ends.
+	// monitors lists the topics whose processes get this one's MonitorEvents.
 	monitors []string
 	// self is the view's PID in the actor system; zero without one.
 	self actorsys.PID //exhaustruct:optional
@@ -176,14 +182,14 @@ func (c *Conn[T]) run(w *topicWorker) error {
 		return err
 	})
 	w.end()
-	// NOTE: The actor system drops the view before crashed and down, which can wait for other processes.
+	// NOTE: Before crashed, whose reply can wait for room in the outbox.
 	if c.actors != nil {
 		c.actors.UnregisterView(w.self)
 	}
 	if err != nil {
 		crash = c.crashed(w, err)
 	}
-	c.down(w, crash)
+	c.notifyMonitors(w, downMessage(crash))
 	return err
 }
 
@@ -201,14 +207,16 @@ func (c *Conn[T]) loop(w *topicWorker) (*effect.CrashReport, error) {
 			// NOTE: Before the reply, which can wait for room in the outbox.
 			w.end()
 		}
-		effects, casts := splitCasts(effects, w.monitors)
+		effects, warnings := splitWarnings(effects)
 		if len(effects) > 0 {
 			queued, err := c.reply(m.Reply(effects))
 			if err != nil || !queued {
 				return nil, err
 			}
 		}
-		c.route(w.topic, casts)
+		if len(warnings) > 0 {
+			c.notifyMonitors(w, warnMessage(warnings))
+		}
 		if ended {
 			return crashOf(effects), nil
 		}
@@ -216,8 +224,8 @@ func (c *Conn[T]) loop(w *topicWorker) (*effect.CrashReport, error) {
 }
 
 // crashed logs a worker panic or encoding failure and replies with an
-// internal crash on the worker's topic. It also returns the report for
-// down to deliver to monitors, so they can inspect the failure.
+// internal crash on the worker's topic. It also returns the report,
+// which run puts into the OnDown message.
 func (c *Conn[T]) crashed(w *topicWorker, err error) *effect.CrashReport {
 	log.Printf("native: %s crashed: %v", w.topic, err)
 	crash := interpreter.NewInternalCrash(err)
@@ -228,41 +236,16 @@ func (c *Conn[T]) crashed(w *topicWorker, err error) *effect.CrashReport {
 	return &crash.Report
 }
 
-// splitCasts takes the Casts out of effects, with a Cast of a Warnings
-// payload to each monitor for a Warn effect, and returns the reply's effects.
-func splitCasts(effects []effect.Effect, monitors []string) (rest []effect.Effect, casts []effect.Cast) {
+// splitWarnings takes the warnings out of effects and returns them after the reply's effects.
+func splitWarnings(effects []effect.Effect) (rest []effect.Effect, warnings []effect.Warning) {
 	for _, e := range effects {
-		switch e := e.(type) {
-		case effect.Cast:
-			casts = append(casts, e)
-		case effect.Warn:
-			for _, to := range monitors {
-				casts = append(casts, effect.NewCast(to, event.NewWarnings(e.List)))
-			}
-		default:
-			rest = append(rest, e)
+		if warn, ok := e.(effect.Warn); ok {
+			warnings = append(warnings, warn.List...)
+			continue
 		}
+		rest = append(rest, e)
 	}
-	return rest, casts
-}
-
-// route sends each Cast as a server event identifying its source topic.
-// It discards Casts whose destination has no registered worker.
-func (c *Conn[T]) route(from string, casts []effect.Cast) {
-	for _, cast := range casts {
-		if w, ok := c.worker(cast.To); ok {
-			w.mbox.Put(w.serverEvent(from, cast.Payload))
-		}
-	}
-}
-
-// down sends termination notices and an optional crash report to monitors.
-func (c *Conn[T]) down(w *topicWorker, crash *effect.CrashReport) {
-	for _, topic := range w.monitors {
-		if mon, ok := c.worker(topic); ok {
-			mon.mbox.Put(mon.serverEvent(w.topic, event.NewDown(crash)))
-		}
-	}
+	return rest, warnings
 }
 
 // crashOf returns the first Crash report in effects, or nil if none exists.
@@ -281,9 +264,9 @@ func (w *topicWorker) end() {
 	w.ending.Do(func() { close(w.ended) })
 }
 
-// serverEvent wraps a payload for this worker with the sender's topic.
-func (w *topicWorker) serverEvent(from string, payload any) message.AnyMessage {
-	return message.NewMessage(w.topic, w.joinRef, "", event.NewServerEvent(from, payload))
+// serverEvent wraps m as a server event for this worker.
+func (w *topicWorker) serverEvent(m actorsys.Message) message.AnyMessage {
+	return message.NewMessage(w.topic, w.joinRef, "", event.NewServerEvent(m))
 }
 
 // String returns the view's PID, for errors and the log.
@@ -303,13 +286,13 @@ func (w *topicWorker) Cast(_ context.Context, m actorsys.Message) error {
 }
 
 // Deliver queues a topic's message as a server event; only an ended view refuses it.
-func (w *topicWorker) Deliver(m actorsys.Message) bool { return w.mbox.Put(w.serverEvent("", m)) }
+func (w *topicWorker) Deliver(m actorsys.Message) bool { return w.mbox.Put(w.serverEvent(m)) }
 
 // Call queues the message and returns the result of its handler.
 // It returns ErrNoProcess when the view ends before the result, and the error of ctx when ctx ends first.
 func (w *topicWorker) Call(ctx context.Context, m actorsys.Message) (any, error) {
 	call := m.ExpectReply()
-	if !w.mbox.Put(w.serverEvent("", call)) {
+	if !w.mbox.Put(w.serverEvent(call)) {
 		return nil, actorsys.ErrNoProcess
 	}
 	select {

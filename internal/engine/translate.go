@@ -158,8 +158,5 @@ func (t *translator) VisitCrash(c effect.Crash) {
 	}
 }
 
-// VisitCast leaves frame delivery to the native engine's process routing.
-func (t *translator) VisitCast(effect.Cast) {}
-
-// VisitWarn leaves the warnings to the process's monitors, as VisitCast does.
+// VisitWarn adds no frame, since the native engine sends the warnings to the monitors.
 func (t *translator) VisitWarn(effect.Warn) {}

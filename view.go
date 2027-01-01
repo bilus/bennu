@@ -10,7 +10,6 @@ import (
 	"github.com/a-h/templ"
 
 	"github.com/bilus/bennu/internal/actor"
-	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/tree"
@@ -65,15 +64,6 @@ func (v *view) HandleClientEvent(lv Ctx, state any, e event.ClientEvent) (any, e
 	return state, event.DispatchClientEvent(lv, state, e)
 }
 
-// ServerEvent is a message from another view process on this connection.
-type ServerEvent = event.ServerEvent
-
-// serverEventHandler lets a view's state receive messages from other
-// processes through HandleServerEvent.
-type serverEventHandler interface {
-	HandleServerEvent(lv Ctx, e ServerEvent)
-}
-
 // HandlerParams returns the parameter types of the state's method that a message names, after the context.
 // NOTE: HandleServerEvent runs that method, so both read it from the state's type.
 func (v *view) HandlerParams(method string) ([]reflect.Type, bool) {
@@ -82,19 +72,13 @@ func (v *view) HandlerParams(method string) ([]reflect.Type, bool) {
 
 // HandleServerEvent runs the state's method that a message names.
 // A sender that waits gets the method's result, also its error, and the view goes on.
-// For any other payload it invokes the state's server event handler, if present.
 // It returns the state for rendering.
-func (v *view) HandleServerEvent(lv Ctx, state any, e ServerEvent) (any, error) {
-	if m, ok := e.Payload.(actorsys.Message); ok {
-		v, err := actor.Dispatch(lv, state, m)
-		if m.ExpectsReply() {
-			m.Reply(v, err)
-			return state, nil
-		}
-		return state, err //nolint:wrapcheck // Dispatch names the state and the handler
+func (v *view) HandleServerEvent(lv Ctx, state any, e event.ServerEvent) (any, error) {
+	m := e.Message
+	reply, err := actor.Dispatch(lv, state, m)
+	if m.ExpectsReply() {
+		m.Reply(reply, err)
+		return state, nil
 	}
-	if h, ok := state.(serverEventHandler); ok {
-		h.HandleServerEvent(lv, e)
-	}
-	return state, nil
+	return state, err //nolint:wrapcheck // Dispatch names the state and the handler
 }

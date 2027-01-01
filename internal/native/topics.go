@@ -27,13 +27,21 @@ func (s *ActorSystem) UnregisterView(view actorsys.PID) {
 // A subscriber that joins during the call may miss it.
 // An error of the bus comes back after the subscribers here took the message.
 func (s *ActorSystem) Broadcast(topic actorsys.TopicAddress, m actorsys.Message) error {
+	if err := s.BroadcastLocalOnly(topic, m); err != nil {
+		return err
+	}
+	if err := s.bus.Publish(topic, bus.Message{Name: m.Name, Args: m.Args, Cause: m.Cause}); err != nil {
+		return fmt.Errorf("native: broadcast %s to other processes: %w", m.Name, err)
+	}
+	return nil
+}
+
+// BroadcastLocalOnly delivers the message to the topic's subscribers on this node and sends nothing to the bus.
+func (s *ActorSystem) BroadcastLocalOnly(topic actorsys.TopicAddress, m actorsys.Message) error {
 	if topic.Type == "" {
 		return fmt.Errorf("native: broadcast %s: the topic has no type", m.Name)
 	}
 	s.deliverLocal(topic, m)
-	if err := s.bus.Publish(topic, bus.Message{Name: m.Name, Args: m.Args, Cause: m.Cause}); err != nil {
-		return fmt.Errorf("native: broadcast %s to other processes: %w", m.Name, err)
-	}
 	return nil
 }
 
@@ -70,6 +78,16 @@ func (s *ActorSystem) subscribeToBus(topic bus.Topic) error {
 // Subscribe makes the process sub a subscriber of the topic; a second call for the same pair changes nothing.
 // It refuses a PID without a process, such as a view that has ended.
 func (s *ActorSystem) Subscribe(topic bus.Topic, sub actorsys.PID) error {
+	return s.subscribe(topic, sub, s.subscribeToBus)
+}
+
+// SubscribeLocalOnly adds the subscriber without a subscription at the bus, for local broadcasts alone.
+func (s *ActorSystem) SubscribeLocalOnly(topic bus.Topic, sub actorsys.PID) error {
+	return s.subscribe(topic, sub, func(bus.Topic) error { return nil })
+}
+
+// subscribe runs reachBus under s.mu and then adds the process sub to the topic.
+func (s *ActorSystem) subscribe(topic bus.Topic, sub actorsys.PID, reachBus func(bus.Topic) error) error {
 	address := topic.Address()
 	if address.Type == "" {
 		return fmt.Errorf("native: subscribe: the topic has no type")
@@ -79,7 +97,7 @@ func (s *ActorSystem) Subscribe(topic bus.Topic, sub actorsys.PID) error {
 	if _, ok := s.processes[sub]; !ok {
 		return fmt.Errorf("native: subscribe: no process %v", sub)
 	}
-	if err := s.subscribeToBus(topic); err != nil {
+	if err := reachBus(topic); err != nil {
 		return err
 	}
 	if s.topics[address] == nil {
@@ -97,9 +115,10 @@ func (s *ActorSystem) unregister(self actorsys.PID) {
 		delete(subscribers, self)
 		if len(subscribers) == 0 {
 			delete(s.topics, topic)
-			unsubscribe := s.busSubscriptions[topic]
-			unsubscribe()
-			delete(s.busSubscriptions, topic)
+			if unsubscribe, ok := s.busSubscriptions[topic]; ok {
+				unsubscribe()
+				delete(s.busSubscriptions, topic)
+			}
 		}
 	}
 }

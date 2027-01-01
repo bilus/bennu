@@ -10,14 +10,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/message"
 	"github.com/bilus/bennu/internal/native"
-	"github.com/bilus/bennu/test"
 	"github.com/bilus/bennu/internal/tree"
+	"github.com/bilus/bennu/test"
 )
 
 // page is a configurable test view that records mounts and their context.
@@ -33,9 +34,9 @@ type page struct {
 	warns   bool // Mount warns once
 	err     error
 	tree    *tree.Tree
-	wait    bool                         // wait for context cancellation in HandleClientEvent
-	entered chan struct{}                // signal entry to HandleClientEvent
-	infos   chan event.ServerEvent // receive forwarded server events
+	wait    bool                  // wait for context cancellation in HandleClientEvent
+	entered chan struct{}         // signal entry to HandleClientEvent
+	infos   chan actorsys.Message // receive forwarded server events
 }
 
 func (p *page) Mount(lv livectx.Ctx) (any, error) {
@@ -83,7 +84,7 @@ func (p *page) HandleClientEvent(lv livectx.Ctx, state any, _ event.ClientEvent)
 
 func (p *page) HandleServerEvent(_ livectx.Ctx, state any, e event.ServerEvent) (any, error) {
 	if p.infos != nil {
-		p.infos <- e
+		p.infos <- e.Message
 	}
 	return state, nil
 }
@@ -353,40 +354,46 @@ func TestDeliverToUnknownTopicDrops(t *testing.T) {
 	}
 }
 
-// TestMonitorGetsTheCrashReport checks that a monitor receives a Down
-// payload containing the crashed process's report and source topic.
-func TestMonitorGetsTheCrashReport(t *testing.T) {
+// crashReport returns the crash report of an OnDown message, or nil.
+func crashReport(m actorsys.Message) *effect.CrashReport {
+	if m.Name != "OnDown" || len(m.Args) != 1 {
+		return nil
+	}
+	crash, _ := m.Args[0].(*effect.CrashReport)
+	return crash
+}
+
+func TestConn_Spawn_monitorGetsCrashReport(t *testing.T) {
 	c, _ := newConn(t)
 	defer c.Close()
 
-	monitor := &page{infos: make(chan event.ServerEvent, 1)}
+	monitor := &page{infos: make(chan actorsys.Message, 1)}
 	c.Spawn(interpreter.New(monitor), joinOf("m", "1", "1", event.Join{View: "m"}))
 	c.Spawn(interpreter.New(&page{panics: true}), joinOf("t", "2", "2", event.Join{View: "p"}), "m")
 	select {
-	case e := <-monitor.infos:
-		d, ok := e.Payload.(event.Down)
-		if !ok || e.From != "t" || d.Crash == nil || !strings.Contains(d.Crash.Message, "scripted page panic") {
-			t.Fatalf("the monitor got %+v, want a down message with t's crash report", e)
+	case m := <-monitor.infos:
+		if crash := crashReport(m); crash == nil || !strings.Contains(crash.Message, "scripted page panic") {
+			t.Fatalf("the monitor got %+v, want OnDown with t's crash report", m)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("the monitor got no down message")
+		t.Fatal("the monitor got no OnDown message")
 	}
 }
 
-// TestMonitorGetsTheWarnings checks that a monitor receives a process's
-// warnings as a Warnings payload from the process's topic.
-func TestMonitorGetsTheWarnings(t *testing.T) {
+func TestConn_Spawn_monitorGetsWarnings(t *testing.T) {
 	c, _ := newConn(t)
 	defer c.Close()
 
-	monitor := &page{infos: make(chan event.ServerEvent, 1)}
+	monitor := &page{infos: make(chan actorsys.Message, 1)}
 	c.Spawn(interpreter.New(monitor), joinOf("m", "1", "1", event.Join{View: "m"}))
 	c.Spawn(interpreter.New(&page{warns: true}), joinOf("t", "2", "2", event.Join{View: "p"}), "m")
 	select {
-	case e := <-monitor.infos:
-		w, ok := e.Payload.(event.Warnings)
-		if !ok || e.From != "t" || len(w.List) != 1 || w.List[0].Message != "scripted page warning" {
-			t.Fatalf("the monitor got %+v, want t's warning", e)
+	case m := <-monitor.infos:
+		if m.Name != "OnWarn" || len(m.Args) != 1 {
+			t.Fatalf("the monitor got %+v, want OnWarn", m)
+		}
+		if list, _ := m.Args[0].([]effect.Warning); len(list) != 1 || list[0].Message != "scripted page warning" {
+			t.Fatalf("the monitor got %+v, want t's warning", m)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("the monitor got no warnings")
@@ -406,18 +413,17 @@ func TestAPanicWhileEncodingCrashesTheProcess(t *testing.T) {
 	in := collect(c)
 	defer c.Close()
 
-	monitor := &page{infos: make(chan event.ServerEvent, 1)}
+	monitor := &page{infos: make(chan actorsys.Message, 1)}
 	c.Spawn(interpreter.New(monitor), joinOf("m", "1", "1", event.Join{View: "m"}))
 	c.Spawn(interpreter.New(&page{}), joinOf("t", "2", "2", event.Join{View: "p"}), "m")
 	select {
-	case e := <-monitor.infos:
-		d, ok := e.Payload.(event.Down)
-		if !ok || e.From != "t" || d.Crash == nil || d.Crash.Phase != interpreter.PhaseInternal ||
-			!strings.Contains(d.Crash.Message, "encoder panic") {
-			t.Fatalf("the monitor got %+v, want t's internal crash", e)
+	case m := <-monitor.infos:
+		if crash := crashReport(m); crash == nil || crash.Phase != interpreter.PhaseInternal ||
+			!strings.Contains(crash.Message, "encoder panic") {
+			t.Fatalf("the monitor got %+v, want t's internal crash", m)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("the monitor got no down message")
+		t.Fatal("the monitor got no OnDown message")
 	}
 	test.AssertEventually(t, func() bool {
 		for _, r := range in.got() {
