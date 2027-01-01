@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log"
 	"log/slog"
 	"net/url"
 	"sync"
@@ -41,12 +42,12 @@ type Engine struct {
 type EventSinks struct {
 	// Log writes each event; nil writes none.
 	Log *slog.Logger
-	// Devtools sends a page's events, and those of its actor calls, to the page's devtools.
+	// Devtools sends a page's events, and those of the actors in its chain, to the page's devtools.
 	Devtools bool
 }
 
 // recorder returns a recorder that sends each event to the selected destinations.
-// The function page returns the PID of the page whose devtools list the event.
+// The function page selects the PID that names the topic of the event.
 func (sinks EventSinks) recorder(actors func() *native.ActorSystem, page func(eventlog.Entry) bus.PID) eventlog.Recorder {
 	if sinks.Log == nil && !sinks.Devtools {
 		return eventlog.Discard
@@ -57,8 +58,18 @@ func (sinks EventSinks) recorder(actors func() *native.ActorSystem, page func(ev
 			entry.Log(sinks.Log)
 		}
 		if sinks.Devtools {
-			actors().NotifyMonitors(page(entry.Common()), entry)
+			publish(actors(), page(entry.Common()), entry)
 		}
+	}
+}
+
+// publish broadcasts the entry on the topic of the page, unless the PID is zero.
+func publish(actors *native.ActorSystem, page bus.PID, entry eventlog.Loggable) {
+	if page.IsZero() {
+		return
+	}
+	if err := actors.Broadcast(eventlog.NewPageTopic(page).Address(), eventlog.NewPageMessage(entry)); err != nil {
+		log.Printf("engine: %v", err)
 	}
 }
 
@@ -69,10 +80,14 @@ func (sinks EventSinks) recorder(actors func() *native.ActorSystem, page func(ev
 func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, handlerTimeout time.Duration, events EventSinks) (*Engine, error) {
 	var actors *native.ActorSystem
 	system := func() *native.ActorSystem { return actors }
-	// An actor's event goes to the page of its origin, the first event of the chain.
+	// An actor's event goes to the topic of the process that handled its origin.
 	recordActor := events.recorder(system, func(e eventlog.Entry) bus.PID { return e.Cause.Origin.Process })
 	recordPage := events.recorder(system, func(e eventlog.Entry) bus.PID { return e.ID.Process })
-	actors, err := native.NewActorSystemWith(on, names, native.WithEventLog(recordActor))
+	opts := []native.Option{native.WithEventLog(recordActor)}
+	if events.Devtools {
+		opts = append(opts, native.WithPageEvents())
+	}
+	actors, err := native.NewActorSystemWith(on, names, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("engine: %w", err)
 	}

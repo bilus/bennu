@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/bilus/bennu"
+	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/stream"
 )
 
@@ -20,8 +21,9 @@ type options struct {
 	events int // maximum number of listed events; zero lists none
 }
 
-// KeepEvents lists the last n events of the page and of its actor calls in an Events tab.
-// It lists no event of an actor on another node. For n below one, devtools has no such tab.
+// KeepEvents lists the last n events of the page and its actors in an Events tab.
+// The event of an actor on another node appears when that node has KeepEvents too.
+// For n below one, devtools has no such tab.
 func KeepEvents(n int) Option {
 	return func(o *options) { o.events = max(n, 0) }
 }
@@ -49,7 +51,7 @@ type devtools struct {
 	// KeepEvents limits the length of Events; zero hides the Events tab.
 	KeepEvents int
 	// Events holds the last events, the latest arrival first.
-	Events []bennu.Event
+	Events []eventlog.Loggable
 	// ShowsEvents tells whether the panel shows the events or the warnings.
 	ShowsEvents bool
 	// Crash holds the latest report, or nil.
@@ -86,8 +88,8 @@ func (d *devtools) Init(lv bennu.Ctx) error {
 	return nil
 }
 
-// HandleServerEvent counts and streams warnings from a view, lists an event, or
-// replaces the crash report when a Down payload includes one.
+// HandleServerEvent counts and streams warnings from a view, or replaces
+// the crash report when a Down payload includes one.
 func (d *devtools) HandleServerEvent(lv bennu.Ctx, e bennu.ServerEvent) {
 	switch p := e.Payload.(type) {
 	case bennu.Warnings:
@@ -95,9 +97,6 @@ func (d *devtools) HandleServerEvent(lv bennu.Ctx, e bennu.ServerEvent) {
 			d.Seen++
 			d.Warnings.Insert(warning{n: d.Seen, Warning: w}, stream.Limit(-warningLimit))
 		}
-	case bennu.Event:
-		d.Events = slices.Insert(d.Events, 0, p)
-		d.Events = d.Events[:min(len(d.Events), d.KeepEvents)]
 	case bennu.Down:
 		if p.Crash != nil {
 			d.Crash = p.Crash

@@ -13,6 +13,9 @@ import (
 // Topic marks an interface as a topic, whose methods reach every subscriber.
 type Topic any
 
+// NewTopic returns the topic with the methods of the interface T and the name.
+func NewTopic[T any](name string) bus.Topic { return bus.NewTopic(topicOf[T](name), paramsOf[T]()) }
+
 // Broadcast queues the named method for each subscriber of the topic of type T at name.
 func Broadcast[T any](lv livectx.Ctx, name, method string, args []any) error {
 	return livectx.Broadcast(lv, topicOf[T](name), actorsys.Message{Name: method, Args: args}) //nolint:wrapcheck // the actor system names the call
@@ -31,7 +34,7 @@ func Subscribe[T any](lv livectx.Ctx, name string, state HasActor) error {
 		}
 		return nil
 	}
-	return livectx.Subscribe(lv, bus.NewTopic(topicOf[T](name), paramsOf[T]()), self) //nolint:wrapcheck // the actor system names the call
+	return livectx.Subscribe(lv, NewTopic[T](name), self) //nolint:wrapcheck // the actor system names the call
 }
 
 // Dispatch runs the method of receiver that the message names, with lv as its first argument, and returns its reply.

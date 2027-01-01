@@ -104,7 +104,8 @@ const devtoolsName = "devtools"
 
 // WithDevTools installs a development view alongside every page.
 // Page processes forward their warnings to this view. With events, it also
-// receives each [Event] of the page and of the page's actor calls.
+// receives the events of its page and of the actors in the page's chain of
+// messages, and *T needs the methods of eventlog.PageEvents.
 func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Params) (*T, error), events bool) AppOption {
 	return func(o *appOptions) {
 		o.devtoolsEvents = events

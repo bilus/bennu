@@ -19,9 +19,12 @@ import (
 
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/devtool"
+	testactor "github.com/bilus/bennu/internal/test/actor"
 	testfixtures "github.com/bilus/bennu/internal/test/fixtures"
 	"github.com/bilus/bennu/internal/tree"
 	"github.com/bilus/bennu/internal/wire"
+	"github.com/bilus/bennu/pkg/bus"
+	"github.com/bilus/bennu/test"
 )
 
 // devServer serves /probe with an optional warning at Init and application options.
@@ -345,5 +348,39 @@ func TestEnable_withoutKeepEventsListsNone(t *testing.T) {
 				t.Fatalf("devtools got %s; want the click's warning first", p)
 			}
 		})
+	}
+}
+
+// totalPage is a page whose Init calls a tally.
+type totalPage struct {
+	tally testactor.TallyRef
+	total int
+}
+
+func (p *totalPage) Init(lv bennu.Ctx) (err error) {
+	p.total, err = p.tally.Total(lv)
+	return err
+}
+
+func TestKeepEvents_listsActorOfAnotherApp(t *testing.T) {
+	transport := test.NewTransport()
+	here := newApp(t, bennu.WithBus(bus.Network(transport)), devtool.Enable(devtool.KeepEvents(10)))
+	there := newApp(t, bennu.WithBus(bus.Network(transport.Peer())), devtool.Enable(devtool.KeepEvents(10)))
+	far := tallyIn(t, there)
+	mux := http.NewServeMux()
+	mux.Handle(here.Handler("/probe", func(_ bennu.Ctx, p *totalPage) (*tree.Tree, error) {
+		return tree.New([]string{fmt.Sprintf("<p>%d</p>", p.total)}), nil
+	}, func(bennu.Params) (*totalPage, error) {
+		return &totalPage{tally: far, total: 0}, nil
+	}))
+	mux.Handle(here.Socket())
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	conn := dial(t, srv)
+	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
+	next(t, conn, devTopic)
+	joinProbe(t, srv, conn)
+	if p := string(next(t, conn, devTopic).Payload); !strings.Contains(p, `"call"`) || !strings.Contains(p, "Total") {
+		t.Fatalf("devtools got %s; want a diff with the call of the tally in the other app", p)
 	}
 }

@@ -8,11 +8,13 @@ import (
 	"context"
 	"log"
 	"reflect"
+	"slices"
 	"sync"
 
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
+	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/mailbox"
 	"github.com/bilus/bennu/internal/message"
@@ -58,6 +60,7 @@ func (c *Conn[T]) Replies() <-chan T { return c.replies }
 
 // Spawn starts an interpreter for the join's topic and delivers join as its
 // first message. The monitor topics receive a Down event when the process ends.
+// With [WithPageEvents], a monitor also gets the events of the process.
 // After Close it starts nothing.
 func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessage, monitors ...string) {
 	c.mu.Lock()
@@ -70,7 +73,29 @@ func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessag
 	// rejoin replaces the crashed or stale process
 	c.deleteTopic(join.Topic)
 	c.topics[join.Topic] = w
+	// NOTE: The monitors of w subscribe before w's join, so they get its first event too.
+	for _, other := range c.topics {
+		if slices.Contains(w.monitors, other.topic) {
+			c.subscribeMonitor(other, w)
+		}
+	}
 	w.mbox.Put(join.Any())
+	// NOTE: w subscribes to the pages after its own join, since an event before it finds no state.
+	for _, other := range c.topics {
+		if slices.Contains(other.monitors, w.topic) {
+			c.subscribeMonitor(w, other)
+		}
+	}
+}
+
+// subscribeMonitor subscribes monitor to the events of page, and logs an error of the bus.
+func (c *Conn[T]) subscribeMonitor(monitor, page *topicWorker) {
+	if c.actors == nil || !c.actors.pageEvents {
+		return
+	}
+	if err := c.actors.Subscribe(eventlog.NewPageTopic(page.self), monitor.self); err != nil {
+		log.Printf("native: %s gets no events of %s: %v", monitor.topic, page.topic, err)
+	}
 }
 
 // Deliver queues m for its topic's process without waiting.
@@ -113,8 +138,6 @@ type topicWorker struct {
 	mbox    *mailbox.Mailbox[message.AnyMessage] // deleteTopic closes it to stop the worker
 	// monitors lists the topics to notify when this process ends.
 	monitors []string
-	// notifyMonitors sends a payload to the monitors of this process.
-	notifyMonitors func(payload any) //exhaustruct:optional // set by startTopic
 	// self is the view's PID in the actor system; zero without one.
 	self actorsys.PID //exhaustruct:optional
 	// ended closes when the worker handles no further message, so a waiting call or monitor returns.
@@ -132,7 +155,6 @@ func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinM
 		monitors: monitors,
 		ended:    make(chan struct{}),
 	}
-	w.notifyMonitors = func(payload any) { c.notifyMonitors(w, payload) }
 	if c.actors != nil {
 		w.self = c.actors.RegisterView(w)
 	}
@@ -154,14 +176,14 @@ func (c *Conn[T]) run(w *topicWorker) error {
 		return err
 	})
 	w.end()
-	// NOTE: The actor system unregisters the view before crashed, which can wait for room in the outbox.
+	// NOTE: The actor system drops the view before crashed and down, which can wait for other processes.
 	if c.actors != nil {
 		c.actors.UnregisterView(w.self)
 	}
 	if err != nil {
 		crash = c.crashed(w, err)
 	}
-	c.notifyMonitors(w, event.NewDown(crash))
+	c.down(w, crash)
 	return err
 }
 
@@ -195,7 +217,7 @@ func (c *Conn[T]) loop(w *topicWorker) (*effect.CrashReport, error) {
 
 // crashed logs a worker panic or encoding failure and replies with an
 // internal crash on the worker's topic. It also returns the report for
-// the Down notice to monitors, so they can inspect the failure.
+// down to deliver to monitors, so they can inspect the failure.
 func (c *Conn[T]) crashed(w *topicWorker, err error) *effect.CrashReport {
 	log.Printf("native: %s crashed: %v", w.topic, err)
 	crash := interpreter.NewInternalCrash(err)
@@ -234,11 +256,11 @@ func (c *Conn[T]) route(from string, casts []effect.Cast) {
 	}
 }
 
-// notifyMonitors sends the payload to each running monitor of w.
-func (c *Conn[T]) notifyMonitors(w *topicWorker, payload any) {
+// down sends termination notices and an optional crash report to monitors.
+func (c *Conn[T]) down(w *topicWorker, crash *effect.CrashReport) {
 	for _, topic := range w.monitors {
 		if mon, ok := c.worker(topic); ok {
-			mon.mbox.Put(mon.serverEvent(w.topic, payload))
+			mon.mbox.Put(mon.serverEvent(w.topic, event.NewDown(crash)))
 		}
 	}
 }
