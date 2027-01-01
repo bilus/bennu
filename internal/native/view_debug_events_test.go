@@ -136,6 +136,21 @@ func TestConn_Spawn_debugSubscriberJoinsBeforeEvents(t *testing.T) {
 	}
 }
 
+func TestConn_Spawn_endsDebugSubscriptionsOfOldPages(t *testing.T) {
+	sys, counting := newCountingSystem(t, native.WithGlobalViewDebugEvents())
+	c := native.NewConn(sys, keepReply)
+	defer c.Close()
+	collect(c)
+	c.Spawn(interpreter.New(new(page)), joinOf("subscriber", "", "", joinOfView("subscriber")))
+	for range 100 {
+		c.Spawn(interpreter.New(new(page)), joinOf("page", "", "", joinOfView("page")), "subscriber")
+	}
+	subscribed, unsubscribed := counting.subscribed.Load(), counting.unsubscribed.Load()
+	if subscribed != 100 || subscribed-unsubscribed != 2 {
+		t.Fatalf("100 joins of a page left %d of %d subscriptions; want those of the present page and the one before", subscribed-unsubscribed, subscribed)
+	}
+}
+
 func TestConn_Spawn_subscribesAtBusOnlyWithGlobalViewDebugEvents(t *testing.T) {
 	for name, tt := range map[string]struct {
 		opts []native.Option

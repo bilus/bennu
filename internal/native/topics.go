@@ -98,6 +98,13 @@ func (s *ActorSystem) SubscribeLocalOnly(topic bus.Topic, sub actorsys.PID) erro
 	return s.subscribe(topic, sub, func(bus.Topic) error { return nil })
 }
 
+// Unsubscribe ends the process's subscription of the topic, and changes nothing without one.
+func (s *ActorSystem) Unsubscribe(topic actorsys.TopicAddress, sub actorsys.PID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.unsubscribe(topic, sub)
+}
+
 // subscribe runs reachBus under s.mu and then adds the process sub to the topic.
 func (s *ActorSystem) subscribe(topic bus.Topic, sub actorsys.PID, reachBus func(bus.Topic) error) error {
 	address := topic.Address()
@@ -120,17 +127,23 @@ func (s *ActorSystem) subscribe(topic bus.Topic, sub actorsys.PID, reachBus func
 }
 
 // unregister removes the process with its subscriptions; the caller holds s.mu.
-// A topic that loses its last subscriber no longer receives the messages of other processes.
 func (s *ActorSystem) unregister(self actorsys.PID) {
 	delete(s.processes, self)
-	for topic, subscribers := range s.topics {
-		delete(subscribers, self)
-		if len(subscribers) == 0 {
-			delete(s.topics, topic)
-			if unsubscribe, ok := s.busSubscriptions[topic]; ok {
-				unsubscribe()
-				delete(s.busSubscriptions, topic)
-			}
-		}
+	for topic := range s.topics {
+		s.unsubscribe(topic, self)
+	}
+}
+
+// unsubscribe removes the process from the topic's subscribers; the caller holds s.mu.
+// A topic that loses its last subscriber no longer receives the messages of other processes.
+func (s *ActorSystem) unsubscribe(topic actorsys.TopicAddress, sub actorsys.PID) {
+	delete(s.topics[topic], sub)
+	if len(s.topics[topic]) > 0 {
+		return
+	}
+	delete(s.topics, topic)
+	if unsubscribeFromBus, ok := s.busSubscriptions[topic]; ok {
+		unsubscribeFromBus()
+		delete(s.busSubscriptions, topic)
 	}
 }

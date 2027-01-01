@@ -20,8 +20,8 @@ import (
 type countingBus struct {
 	bus.Bus
 
-	published, subscribed atomic.Int32
-	refuses               bool // makes Subscribe fail
+	published, subscribed, unsubscribed atomic.Int32
+	refuses                             bool // makes Subscribe fail
 }
 
 func (b *countingBus) Publish(bus.TopicAddress, bus.Message) error {
@@ -34,7 +34,7 @@ func (b *countingBus) Subscribe(bus.Topic, func(bus.Message)) (func(), error) {
 		return nil, errors.New("no connection")
 	}
 	b.subscribed.Add(1)
-	return func() {}, nil
+	return func() { b.unsubscribed.Add(1) }, nil
 }
 
 func newCountingSystem(t *testing.T, opts ...native.Option) (*native.ActorSystem, *countingBus) {
@@ -151,6 +151,27 @@ func TestActorSystem_BroadcastLocalOnly_reachesSubscribersOfThisNode(t *testing.
 		t.Fatalf("the subscriber got %+v; want one message before its end", got)
 	}
 	counting.staysLocal(t)
+}
+
+func TestActorSystem_Unsubscribe_keepsOtherSubscriber(t *testing.T) {
+	sys, counting := newCountingSystem(t)
+	topic := bus.NewTopic(scores, nil)
+	first, second := new(listener), new(listener)
+	firstPID, secondPID := sys.RegisterView(first), sys.RegisterView(second)
+	if err := errors.Join(sys.Subscribe(topic, firstPID), sys.Subscribe(topic, secondPID)); err != nil {
+		t.Fatal(err)
+	}
+	sys.Unsubscribe(scores, firstPID)
+	if err := sys.BroadcastLocalOnly(scores, actorsys.Message{Name: "Added", Args: []any{5}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(first.calls) != 0 || len(second.calls) != 1 || counting.unsubscribed.Load() != 0 {
+		t.Fatalf("the subscribers got %v and %v; want one message for the second", first.calls, second.calls)
+	}
+	sys.Unsubscribe(scores, secondPID)
+	if got := counting.unsubscribed.Load(); got != 1 {
+		t.Fatalf("the last Unsubscribe ended %d subscriptions of the bus; want 1", got)
+	}
 }
 
 func TestActorSystem_Subscribe_reachesBusAfterSubscribeLocalOnly(t *testing.T) {

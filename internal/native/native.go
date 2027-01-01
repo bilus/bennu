@@ -53,6 +53,8 @@ type Conn[T any] struct {
 	mu     sync.Mutex
 	topics map[string]*topicWorker
 	closed bool //exhaustruct:optional // set by Close; Spawn then starts nothing
+	// lastEndedView is the newest ended view with debug subscribers, who still get its events.
+	lastEndedView actorsys.PID //exhaustruct:optional
 }
 
 // Replies returns the shared channel of process replies after encoding.
@@ -105,6 +107,19 @@ func (c *Conn[T]) subscribeToDebugEvents(subscriber, view *topicWorker) {
 	if err := c.actors.Subscribe(topic, subscriber.self); err != nil {
 		log.Printf("native: %s gets no debug events of %s from other nodes: %v", subscriber.topic, view.topic, err)
 	}
+}
+
+// keepDebugEvents keeps the debug subscriptions of an ended view, and ends those of the one that ended before it.
+// An actor can handle a message of a view after the view has ended. The caller must hold c.mu.
+func (c *Conn[T]) keepDebugEvents(view *topicWorker) {
+	if c.actors == nil || len(view.debugSubscribers) == 0 {
+		return
+	}
+	before := eventlog.NewViewDebugTopic(c.lastEndedView).Address()
+	for _, w := range c.topics {
+		c.actors.Unsubscribe(before, w.self)
+	}
+	c.lastEndedView = view.self
 }
 
 // Deliver queues m for its topic's process without waiting.
@@ -348,5 +363,6 @@ func (c *Conn[T]) deleteTopic(topic string) {
 		w.interp.Close()
 		w.mbox.Close()
 		delete(c.topics, topic)
+		c.keepDebugEvents(w)
 	}
 }
