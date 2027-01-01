@@ -6,8 +6,8 @@ replace github.com/bilus/bennu => ../..
 
 require (
 	github.com/a-h/templ v0.3.1070
-	github.com/bilus/bennu v0.0.3-0.20261231175945-79b34ace0804
-	github.com/bilus/bennu-nats v0.1.1-0.20270101013027-69c96cd7b299
+	github.com/bilus/bennu v0.2.0
+	github.com/bilus/bennu-nats v0.2.1
 )
 
 require (
