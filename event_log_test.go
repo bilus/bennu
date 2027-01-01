@@ -45,15 +45,15 @@ func TestWithEventLog(t *testing.T) {
 	srv := devServer(t, false, devtool.Enable(), bennu.WithEventLog(logger))
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
-	next(t, conn, devTopic)
+	readFrame(t, conn, devTopic)
 	click(t, conn, devTopic, "Toggle")
-	next(t, conn, devTopic)
+	readFrame(t, conn, devTopic)
 	topic := joinProbe(t, srv, conn)
-	next(t, conn, topic)
+	readFrame(t, conn, topic)
 	send(t, conn, fmt.Sprintf(`["2","3",%q,"event",{"type":"click","event":"Warn","value":{"left":2,"password":"hunter2"}}]`, topic))
-	next(t, conn, topic)
+	readFrame(t, conn, topic)
 	click(t, conn, topic, "Boom")
-	next(t, conn, topic)
+	readFrame(t, conn, topic)
 	want := []string{
 		`level=DEBUG msg=join /1 process=/probe name=/probe`,
 		`level=DEBUG msg="client event" /2 process=/probe name=Warn values.left=2 values.password=[redacted]`,

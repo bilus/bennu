@@ -80,8 +80,8 @@ func send(t *testing.T, conn *websocket.Conn, frame string) {
 	}
 }
 
-// next waits up to two seconds for a frame on topic, skipping other topics.
-func next(t *testing.T, conn *websocket.Conn, topic string) wire.Frame {
+// readFrame waits up to two seconds for a frame on topic, skipping other topics.
+func readFrame(t *testing.T, conn *websocket.Conn, topic string) wire.Frame {
 	t.Helper()
 	if err := conn.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
 		t.Fatal(err)
@@ -125,11 +125,11 @@ func joinDevtools(t *testing.T, srv *httptest.Server, conn *websocket.Conn, body
 	return "lv:" + id
 }
 
-// nextWith reads the topic's frames up to the first one with text in its payload.
-func nextWith(t *testing.T, conn *websocket.Conn, topic, text string) wire.Frame {
+// readFrameContaining reads the topic's frames up to the first one with text in its payload.
+func readFrameContaining(t *testing.T, conn *websocket.Conn, topic, text string) wire.Frame {
 	t.Helper()
 	for {
-		if f := next(t, conn, topic); strings.Contains(string(f.Payload), text) {
+		if f := readFrame(t, conn, topic); strings.Contains(string(f.Payload), text) {
 			return f
 		}
 	}
@@ -146,15 +146,15 @@ func TestDevelopmentModeSmoke(t *testing.T) {
 	}
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, body)
-	if f := next(t, conn, devTopic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), `"status":"ok"`) ||
+	if f := readFrame(t, conn, devTopic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), `"status":"ok"`) ||
 		!strings.Contains(string(f.Payload), "bennu-devtools") {
 		t.Fatalf("the devtools join answered %s %s", f.Event, f.Payload)
 	}
 	topic := joinProbe(t, srv, conn)
-	if f := next(t, conn, topic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), `"status":"ok"`) {
+	if f := readFrame(t, conn, topic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), `"status":"ok"`) {
 		t.Fatalf("the page join answered %s %s", f.Event, f.Payload)
 	}
-	if f := nextWith(t, conn, devTopic, "mounted"); f.Event != "diff" {
+	if f := readFrameContaining(t, conn, devTopic, "mounted"); f.Event != "diff" {
 		t.Fatalf("devtools got %s %s, want a diff with the mount's warning", f.Event, f.Payload)
 	}
 }
@@ -174,14 +174,14 @@ func TestDevtoolsShowsACrash(t *testing.T) {
 	srv := devServer(t, false, devtool.Enable())
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
-	next(t, conn, devTopic)
+	readFrame(t, conn, devTopic)
 	topic := joinProbe(t, srv, conn)
-	next(t, conn, topic)
+	readFrame(t, conn, topic)
 	click(t, conn, topic, "Boom")
-	if f := next(t, conn, topic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), `"status":"ok"`) {
+	if f := readFrame(t, conn, topic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), `"status":"ok"`) {
 		t.Fatalf("the crash answered %s %s, want an ok reply", f.Event, f.Payload)
 	}
-	f := nextWith(t, conn, devTopic, "bennu-devtools-crash")
+	f := readFrameContaining(t, conn, devTopic, "bennu-devtools-crash")
 	if p := string(f.Payload); f.Event != "diff" || !strings.Contains(p, "panic: boom") ||
 		!strings.Contains(p, "Boom") || !strings.Contains(p, "fixtures.go") {
 		t.Fatalf("devtools got %s %s, want a diff with the crash report", f.Event, f.Payload)
@@ -199,7 +199,7 @@ func TestDevtoolsJoinKeepsADeadRenderCrash(t *testing.T) {
 	_, body := get(t, srv.URL+"/probe")
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, body)
-	if f := next(t, conn, devTopic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), "panic: boom") {
+	if f := readFrame(t, conn, devTopic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), "panic: boom") {
 		t.Fatalf("the devtools join answered %s %s, want the dead render's crash", f.Event, f.Payload)
 	}
 }
@@ -219,7 +219,7 @@ func TestJoinCrashRepliesJoinCrashed(t *testing.T) {
 	defer srv.Close()
 	conn := dial(t, srv)
 	topic := joinProbe(t, srv, conn)
-	f := next(t, conn, topic)
+	f := readFrame(t, conn, topic)
 	if want := `{"status":"error","response":{"reason":"join crashed"}}`; f.Event != "phx_reply" || string(f.Payload) != want {
 		t.Fatalf("a crashed join answered %s %s, want phx_reply %s", f.Event, f.Payload, want)
 	}
@@ -241,13 +241,13 @@ func TestDevtoolsShowsAJoinCrash(t *testing.T) {
 	t.Cleanup(srv.Close)
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
-	next(t, conn, devTopic)
+	readFrame(t, conn, devTopic)
 	topic := joinProbe(t, srv, conn)
-	f := next(t, conn, topic)
+	f := readFrame(t, conn, topic)
 	if want := `{"status":"ok","response":{"rendered":{"s":[""]},"liveview_version":"1.2.8"}}`; f.Event != "phx_reply" || string(f.Payload) != want {
 		t.Fatalf("the crashed join answered %s %s, want phx_reply %s", f.Event, f.Payload, want)
 	}
-	if f := nextWith(t, conn, devTopic, "bennu-devtools-crash"); f.Event != "diff" || !strings.Contains(string(f.Payload), "mount: no database") {
+	if f := readFrameContaining(t, conn, devTopic, "bennu-devtools-crash"); f.Event != "diff" || !strings.Contains(string(f.Payload), "mount: no database") {
 		t.Fatalf("devtools got %s %s, want a diff with the join's crash", f.Event, f.Payload)
 	}
 }
@@ -271,9 +271,9 @@ func TestDevtoolsShowsThePlaceOfAValuesError(t *testing.T) {
 	t.Cleanup(srv.Close)
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
-	next(t, conn, devTopic)
+	readFrame(t, conn, devTopic)
 	joinProbe(t, srv, conn)
-	f := nextWith(t, conn, devTopic, "bennu-devtools-crash")
+	f := readFrameContaining(t, conn, devTopic, "bennu-devtools-crash")
 	if p := string(f.Payload); f.Event != "diff" || !strings.Contains(p, "no title") || !strings.Contains(p, "page.templ:6:29") {
 		t.Fatalf("devtools got %s %s, want a diff with the error and page.templ:6:29", f.Event, f.Payload)
 	}
@@ -285,14 +285,14 @@ func TestDevtoolsShowsAnInvalidEvent(t *testing.T) {
 	srv := devServer(t, false, devtool.Enable())
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
-	next(t, conn, devTopic)
+	readFrame(t, conn, devTopic)
 	topic := joinProbe(t, srv, conn)
-	next(t, conn, topic)
+	readFrame(t, conn, topic)
 	send(t, conn, fmt.Sprintf(`["2","3",%q,"event",{"type":"form","event":"Warn","value":"%%zz"}]`, topic))
-	if f := next(t, conn, topic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), `"status":"ok"`) {
+	if f := readFrame(t, conn, topic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), `"status":"ok"`) {
 		t.Fatalf("the invalid event answered %s %s, want an ok reply", f.Event, f.Payload)
 	}
-	f := next(t, conn, devTopic)
+	f := readFrame(t, conn, devTopic)
 	if p := string(f.Payload); f.Event != "diff" || !strings.Contains(p, "event form value") || !strings.Contains(p, "client event") {
 		t.Fatalf("devtools got %s %s, want a diff with the decoding error", f.Event, f.Payload)
 	}
@@ -316,7 +316,7 @@ func TestDevtoolsJoinCrashStaysAnError(t *testing.T) {
 	t.Cleanup(srv.Close)
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
-	f := next(t, conn, devTopic)
+	f := readFrame(t, conn, devTopic)
 	if want := `{"status":"error","response":{"reason":"join crashed"}}`; f.Event != "phx_reply" || string(f.Payload) != want {
 		t.Fatalf("devtools' crashed join answered %s %s, want phx_reply %s", f.Event, f.Payload, want)
 	}
@@ -326,13 +326,13 @@ func TestEnable_listsEventsOfThePage(t *testing.T) {
 	srv := devServer(t, false, devtool.Enable())
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
-	next(t, conn, devTopic)
+	readFrame(t, conn, devTopic)
 	topic := joinProbe(t, srv, conn)
-	if p := string(next(t, conn, devTopic).Payload); !strings.Contains(p, `"join"`) || !strings.Contains(p, "/probe") {
+	if p := string(readFrame(t, conn, devTopic).Payload); !strings.Contains(p, `"join"`) || !strings.Contains(p, "/probe") {
 		t.Fatalf("devtools got %s; want a diff with the page's join", p)
 	}
 	click(t, conn, topic, "Warn")
-	if p := string(next(t, conn, devTopic).Payload); !strings.Contains(p, `"client"`) || !strings.Contains(p, "Warn") {
+	if p := string(readFrame(t, conn, devTopic).Payload); !strings.Contains(p, `"client"`) || !strings.Contains(p, "Warn") {
 		t.Fatalf("devtools got %s; want a diff with the page's click", p)
 	}
 }
@@ -350,9 +350,9 @@ func TestWithDevTools_ignoresEventsWithoutMethod(t *testing.T) {
 	}, func(bennu.Params) (*warningList, error) { return &warningList{last: ""}, nil }))
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
-	next(t, conn, devTopic)
+	readFrame(t, conn, devTopic)
 	click(t, conn, joinProbe(t, srv, conn), "Warn")
-	nextWith(t, conn, devTopic, "low stock")
+	readFrameContaining(t, conn, devTopic, "low stock")
 }
 
 // totalPage is a page whose Init calls a tally.
@@ -390,9 +390,9 @@ func TestWithGlobalViewDebugEvents_listsActorOfAnotherApp(t *testing.T) {
 			t.Cleanup(srv.Close)
 			conn := dial(t, srv)
 			devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
-			next(t, conn, devTopic)
+			readFrame(t, conn, devTopic)
 			joinProbe(t, srv, conn)
-			if p := string(next(t, conn, devTopic).Payload); !strings.Contains(p, tt.want) {
+			if p := string(readFrame(t, conn, devTopic).Payload); !strings.Contains(p, tt.want) {
 				t.Fatalf("devtools got %s; want a diff with the kind %s", p, tt.want)
 			}
 		})
