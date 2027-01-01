@@ -94,7 +94,7 @@ func (d *devtools) Init(lv bennu.Ctx) error {
 	return nil
 }
 
-var _ bennu.MonitorEvents = (*devtools)(nil)
+var _ bennu.ViewEvents = (*devtools)(nil)
 
 // OnWarn counts and streams the warnings of the page.
 func (d *devtools) OnWarn(_ bennu.Ctx, warnings []bennu.Warning) {

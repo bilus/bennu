@@ -10,27 +10,27 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// MonitorEvents is the topic of a process's warnings and of its end.
-type MonitorEvents interface {
+// ViewEvents is the topic of a view's warnings and of its end.
+type ViewEvents interface {
 	// OnWarn reports the warnings of one event.
 	OnWarn(lv livectx.Ctx, warnings []effect.Warning)
-	// OnDown reports the end of the process; crash is nil without a crash.
+	// OnDown reports the end of the view; crash is nil without a crash.
 	OnDown(lv livectx.Ctx, crash *effect.CrashReport)
 }
 
-// newMonitorTopic returns the MonitorEvents topic of the process.
-func newMonitorTopic(process actorsys.PID) bus.Topic {
-	return actor.NewTopic[MonitorEvents](process.String())
+// newViewTopic returns the ViewEvents topic of the view.
+func newViewTopic(view actorsys.PID) bus.Topic {
+	return actor.NewTopic[ViewEvents](view.String())
 }
 
-// notifyMonitors sends the message on the MonitorEvents topic of w.
+// notifyMonitors sends the message on the ViewEvents topic of w.
 func (c *Conn[T]) notifyMonitors(w *topicWorker, m actorsys.Message) {
 	if c.actors == nil {
 		return
 	}
 	// NOTE: A crash report can hold raw form values and the state, so it must not reach the bus.
 	// The monitors share this connection, so no other node needs it.
-	if err := c.actors.BroadcastLocalOnly(newMonitorTopic(w.self).Address(), m); err != nil {
+	if err := c.actors.BroadcastLocalOnly(newViewTopic(w.self).Address(), m); err != nil {
 		log.Printf("native: the monitors of %s get no %s: %v", w.topic, m.Name, err)
 	}
 }

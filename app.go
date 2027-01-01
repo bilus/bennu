@@ -103,7 +103,7 @@ type AppOption func(*appOptions)
 const devtoolsName = "devtools"
 
 // WithDevTools installs a development view alongside every page.
-// *T needs the methods of [MonitorEvents]. With events, *T also needs those of
+// *T needs the methods of [ViewEvents]. With events, *T also needs those of
 // eventlog.PageEvents, for the events of its page and of the page's actors.
 func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Params) (*T, error), events bool) AppOption {
 	return func(o *appOptions) {

@@ -77,7 +77,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - An argument or an actor's reply that implements `slog.LogValuer` appears in the event log as its log value.
 - `devtool.Enable(devtool.KeepEvents(n))` adds an Events tab with the last n events of the page and its actors.
 - The Events tab filters by name, shows errors only, expands an event to its details and clears the list.
-- `bennu.MonitorEvents` holds the methods `OnWarn` and `OnDown`, which bring a page's warnings and its end to a devtools view.
+- `bennu.ViewEvents` holds the methods `OnWarn` and `OnDown`, which bring a page's warnings and its end to a devtools view.
 
 ### Changed
 
@@ -87,7 +87,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** a mount only builds the state; load data, call actors, subscribe and warn in `Init`.
 - **Breaking:** `bennu.WithDevTools` takes a mount with the new signature.
 - **Breaking:** `bennu.WithDevTools` takes a third parameter, `events`; pass `false` for a devtools view of your own.
-- **Breaking:** the state of a devtools view of your own needs the methods `OnWarn` and `OnDown` of `bennu.MonitorEvents`.
+- **Breaking:** the state of a devtools view of your own needs the methods `OnWarn` and `OnDown` of `bennu.ViewEvents`.
 - The crash report of devtools appears above its open panel; it covered the panel before.
 - **Breaking:** `<Interface>Topic{Name: name}.Method(lv, args)` returns `error` alone; it returned a subscriber count before.
 - A page whose handler runs over the limit ends; its `lv` is canceled and its browser joins again.
