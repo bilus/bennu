@@ -97,7 +97,7 @@ func (c *Conn[T]) subscribeToDebugEvents(subscriber, view *topicWorker) {
 	if err := c.actors.SubscribeLocalOnly(topic, subscriber.self); err != nil {
 		log.Printf("native: %s gets no debug events of %s: %v", subscriber.topic, view.topic, err)
 	}
-	if !c.actors.viewDebugEvents {
+	if !c.actors.globalViewDebugEvents {
 		return
 	}
 	// NOTE: A separate step, so the subscriber gets the messages of this node when the bus fails.

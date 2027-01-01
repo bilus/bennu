@@ -16,7 +16,7 @@ type ViewDebugEvents interface {
 	OnDown(lv livectx.Ctx, crash *effect.CrashReport)
 
 	// The other methods report the events of the view and of the actors in its chain.
-	// Their messages are sent only with devtool.KeepEvents.
+	// Devtools ignores a message when its state has no method for it.
 
 	OnJoin(lv livectx.Ctx, e JoinEntry)
 	OnClientEvent(lv livectx.Ctx, e ClientEventEntry)

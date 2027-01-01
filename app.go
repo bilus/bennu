@@ -35,8 +35,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bilus/bennu/internal/appoptions"
 	"github.com/bilus/bennu/internal/engine"
+	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/tree"
 	"github.com/bilus/bennu/pkg/bus"
 )
@@ -52,28 +52,28 @@ type App struct {
 //
 // It returns the error of a bus that refuses to serve the application.
 func NewApp(opts ...AppOption) (App, error) {
-	o := appoptions.Options{AssetsPath: "/assets", SocketPath: "/live", Bus: bus.Local(), Registry: bus.LocalRegistry(), PageHandlerTimeout: time.Minute}
+	o := appOptions{assetsPath: "/assets", socketPath: "/live", bus: bus.Local(), registry: bus.LocalRegistry(), pageHandlerTimeout: time.Minute}
 	for _, opt := range opts {
 		opt(&o)
 	}
-	if o.Secret == nil {
+	if o.secret == nil {
 		// Without WithSessionSecret the tokens last as long as this App.
-		o.Secret = make([]byte, minSecretLen)
+		o.secret = make([]byte, minSecretLen)
 		// crypto/rand.Read is documented never to fail.
-		_, _ = rand.Read(o.Secret)
+		_, _ = rand.Read(o.secret)
 	}
-	e, err := engine.New(o.Secret, sessionMaxAge, o.Bus, o.Registry, o.PageHandlerTimeout,
-		engine.EventSinks{Log: o.EventLog, Devtools: o.DevtoolsEvents})
+	e, err := engine.New(o.secret, sessionMaxAge, o.bus, o.registry, o.pageHandlerTimeout,
+		engine.EventSinks{Log: o.eventLog, Devtools: o.devtools != nil, GlobalViewDebugEvents: o.globalViewDebugEvents})
 	if err != nil {
 		return App{}, fmt.Errorf("bennu: %w", err)
 	}
 	app := App{
 		engine:     e,
-		assetsPath: o.AssetsPath,
-		socketPath: o.SocketPath,
+		assetsPath: o.assetsPath,
+		socketPath: o.socketPath,
 	}
-	if o.Devtools != nil {
-		app.engine.RegisterDevTools(devtoolsName, o.Devtools)
+	if o.devtools != nil {
+		app.engine.RegisterDevTools(devtoolsName, o.devtools)
 	}
 	return app, nil
 }
@@ -81,8 +81,22 @@ func NewApp(opts ...AppOption) (App, error) {
 // minSecretLen is the output size of HMAC-SHA256, which signs the tokens.
 const minSecretLen = 32
 
+// appOptions collects the settings before NewApp constructs the application.
+type appOptions struct {
+	devtools   interpreter.View //exhaustruct:optional nil without WithDevTools
+	secret     []byte           //exhaustruct:optional nil without WithSessionSecret
+	bus        bus.Bus          // bus.Local() without WithBus
+	registry   bus.Registry     // bus.LocalRegistry() without WithRegistry
+	assetsPath string
+	socketPath string
+
+	pageHandlerTimeout    time.Duration
+	eventLog              *slog.Logger //exhaustruct:optional nil without WithEventLog
+	globalViewDebugEvents bool         //exhaustruct:optional set by WithGlobalViewDebugEvents
+}
+
 // AppOption applies an application setting.
-type AppOption func(*appoptions.Options)
+type AppOption func(*appOptions)
 
 // devtoolsName identifies the devtools view in signed tokens.
 const devtoolsName = "devtools"
@@ -91,12 +105,20 @@ const devtoolsName = "devtools"
 // *T needs the methods OnWarn(Ctx, []Warning) and OnDown(Ctx, *CrashReport).
 // The report is nil when the page ends without a crash.
 func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Params) (*T, error)) AppOption {
-	return func(o *appoptions.Options) {
-		o.DevtoolsEvents = false // an earlier option can have set it for another view
-		o.Devtools = newView(devtoolsName, reflect.TypeFor[*T](),
+	return func(o *appOptions) {
+		o.devtools = devtoolsView{newView(devtoolsName, reflect.TypeFor[*T](),
 			func(lv Ctx, state any) (*tree.Tree, error) { return render(lv, state.(*T)) },
-			func(p Params) (any, error) { return mount(p) })
+			func(p Params) (any, error) { return mount(p) })}
 	}
+}
+
+// WithGlobalViewDebugEvents sends warnings, crash reports and events for devtools to all nodes. Use it only in development.
+//
+// Without it they stay on their node. Set it on every node, and devtools also
+// shows the events of actors on other nodes. The bus then carries form values,
+// arguments and the state of a crashed page.
+func WithGlobalViewDebugEvents() AppOption {
+	return func(o *appOptions) { o.globalViewDebugEvents = true }
 }
 
 // WithSessionSecret sets the secret that signs session tokens. It panics under 32 bytes.
@@ -105,7 +127,7 @@ func WithSessionSecret(secret []byte) AppOption {
 		panic(fmt.Sprintf("bennu: session secret has %d bytes, need at least %d", len(secret), minSecretLen))
 	}
 	secret = bytes.Clone(secret)
-	return func(o *appoptions.Options) { o.Secret = secret }
+	return func(o *appOptions) { o.secret = secret }
 }
 
 // WithPageHandlerTimeout limits the run of a page's handler: 60 seconds by default, 0 for none.
@@ -113,7 +135,7 @@ func WithSessionSecret(secret []byte) AppOption {
 // After d, Bennu cancels the page's lv. Once the handler returns, the page
 // ends and the browser joins again with a new state. Actors have no such limit.
 func WithPageHandlerTimeout(d time.Duration) AppOption {
-	return func(o *appoptions.Options) { o.PageHandlerTimeout = d }
+	return func(o *appOptions) { o.pageHandlerTimeout = d }
 }
 
 // WithEventLog logs the events of pages and the messages of actors to logger, at DEBUG, or at ERROR for a failure.
@@ -123,19 +145,19 @@ func WithPageHandlerTimeout(d time.Duration) AppOption {
 // of a key event such as phx-keyup, or in an argument or a reply of a
 // message. Implement [slog.LogValuer] on that type to hide it.
 func WithEventLog(logger *slog.Logger) AppOption {
-	return func(o *appoptions.Options) { o.EventLog = logger }
+	return func(o *appOptions) { o.eventLog = logger }
 }
 
 // WithAssetsPath sets the path of the client bundles. It panics for a malformed path.
 func WithAssetsPath(path string) AppOption {
 	mustBeMountPath("assets", path)
-	return func(o *appoptions.Options) { o.AssetsPath = path }
+	return func(o *appOptions) { o.assetsPath = path }
 }
 
 // WithSocketPath sets the path of the pages' socket. It panics for a malformed path.
 func WithSocketPath(path string) AppOption {
 	mustBeMountPath("socket", path)
-	return func(o *appoptions.Options) { o.SocketPath = path }
+	return func(o *appOptions) { o.socketPath = path }
 }
 
 // Stop ends the app's actors and the connections of its pages; call it before the program exits.

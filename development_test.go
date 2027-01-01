@@ -125,6 +125,16 @@ func joinDevtools(t *testing.T, srv *httptest.Server, conn *websocket.Conn, body
 	return "lv:" + id
 }
 
+// nextWith reads the topic's frames up to the first one with text in its payload.
+func nextWith(t *testing.T, conn *websocket.Conn, topic, text string) wire.Frame {
+	t.Helper()
+	for {
+		if f := next(t, conn, topic); strings.Contains(string(f.Payload), text) {
+			return f
+		}
+	}
+}
+
 // TestDevelopmentModeSmoke checks devtools placement, independent joins
 // and delivery of a mount warning as a diff.
 func TestDevelopmentModeSmoke(t *testing.T) {
@@ -144,7 +154,7 @@ func TestDevelopmentModeSmoke(t *testing.T) {
 	if f := next(t, conn, topic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), `"status":"ok"`) {
 		t.Fatalf("the page join answered %s %s", f.Event, f.Payload)
 	}
-	if f := next(t, conn, devTopic); f.Event != "diff" || !strings.Contains(string(f.Payload), "mounted") {
+	if f := nextWith(t, conn, devTopic, "mounted"); f.Event != "diff" {
 		t.Fatalf("devtools got %s %s, want a diff with the mount's warning", f.Event, f.Payload)
 	}
 }
@@ -171,7 +181,7 @@ func TestDevtoolsShowsACrash(t *testing.T) {
 	if f := next(t, conn, topic); f.Event != "phx_reply" || !strings.Contains(string(f.Payload), `"status":"ok"`) {
 		t.Fatalf("the crash answered %s %s, want an ok reply", f.Event, f.Payload)
 	}
-	f := next(t, conn, devTopic)
+	f := nextWith(t, conn, devTopic, "bennu-devtools-crash")
 	if p := string(f.Payload); f.Event != "diff" || !strings.Contains(p, "panic: boom") ||
 		!strings.Contains(p, "Boom") || !strings.Contains(p, "fixtures.go") {
 		t.Fatalf("devtools got %s %s, want a diff with the crash report", f.Event, f.Payload)
@@ -237,7 +247,7 @@ func TestDevtoolsShowsAJoinCrash(t *testing.T) {
 	if want := `{"status":"ok","response":{"rendered":{"s":[""]},"liveview_version":"1.2.8"}}`; f.Event != "phx_reply" || string(f.Payload) != want {
 		t.Fatalf("the crashed join answered %s %s, want phx_reply %s", f.Event, f.Payload, want)
 	}
-	if f := next(t, conn, devTopic); f.Event != "diff" || !strings.Contains(string(f.Payload), "mount: no database") {
+	if f := nextWith(t, conn, devTopic, "bennu-devtools-crash"); f.Event != "diff" || !strings.Contains(string(f.Payload), "mount: no database") {
 		t.Fatalf("devtools got %s %s, want a diff with the join's crash", f.Event, f.Payload)
 	}
 }
@@ -263,7 +273,7 @@ func TestDevtoolsShowsThePlaceOfAValuesError(t *testing.T) {
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
 	next(t, conn, devTopic)
 	joinProbe(t, srv, conn)
-	f := next(t, conn, devTopic)
+	f := nextWith(t, conn, devTopic, "bennu-devtools-crash")
 	if p := string(f.Payload); f.Event != "diff" || !strings.Contains(p, "no title") || !strings.Contains(p, "page.templ:6:29") {
 		t.Fatalf("devtools got %s %s, want a diff with the error and page.templ:6:29", f.Event, f.Payload)
 	}
@@ -312,8 +322,8 @@ func TestDevtoolsJoinCrashStaysAnError(t *testing.T) {
 	}
 }
 
-func TestKeepEvents_listsEventsOfThePage(t *testing.T) {
-	srv := devServer(t, false, devtool.Enable(devtool.KeepEvents(10)))
+func TestEnable_listsEventsOfThePage(t *testing.T) {
+	srv := devServer(t, false, devtool.Enable())
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
 	next(t, conn, devTopic)
@@ -327,28 +337,22 @@ func TestKeepEvents_listsEventsOfThePage(t *testing.T) {
 	}
 }
 
-func TestEnable_withoutKeepEventsListsNone(t *testing.T) {
-	for name, enable := range map[string]bennu.AppOption{
-		"no option": devtool.Enable(),
-		"zero":      devtool.Enable(devtool.KeepEvents(0)),
-		"negative":  devtool.Enable(devtool.KeepEvents(-1)),
-	} {
-		t.Run(name, func(t *testing.T) {
-			srv := devServer(t, false, enable)
-			body := fetch(t, srv.URL+"/probe")
-			if strings.Contains(body, "bennu-devtools-events-tab") {
-				t.Fatalf("devtools without events has an Events tab: %s", body)
-			}
-			conn := dial(t, srv)
-			devTopic := joinDevtools(t, srv, conn, body)
-			next(t, conn, devTopic)
-			// NOTE: The page's join would reach devtools before the warning of the click.
-			click(t, conn, joinProbe(t, srv, conn), "Warn")
-			if p := string(next(t, conn, devTopic).Payload); !strings.Contains(p, "low stock") {
-				t.Fatalf("devtools got %s; want the click's warning first", p)
-			}
-		})
-	}
+// warningList is the state of a devtools view with OnWarn and OnDown alone.
+type warningList struct{ last string }
+
+func (l *warningList) OnWarn(_ bennu.Ctx, warnings []bennu.Warning) { l.last = warnings[0].Message }
+
+func (l *warningList) OnDown(bennu.Ctx, *bennu.CrashReport) {}
+
+func TestWithDevTools_ignoresEventsWithoutMethod(t *testing.T) {
+	srv := devServer(t, false, bennu.WithDevTools(func(_ bennu.Ctx, l *warningList) (*tree.Tree, error) {
+		return tree.New([]string{"<p>" + l.last + "</p>"}), nil
+	}, func(bennu.Params) (*warningList, error) { return &warningList{last: ""}, nil }))
+	conn := dial(t, srv)
+	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
+	next(t, conn, devTopic)
+	click(t, conn, joinProbe(t, srv, conn), "Warn")
+	nextWith(t, conn, devTopic, "low stock")
 }
 
 // totalPage is a page whose Init calls a tally.
@@ -362,25 +366,35 @@ func (p *totalPage) Init(lv bennu.Ctx) (err error) {
 	return err
 }
 
-func TestKeepEvents_listsActorOfAnotherApp(t *testing.T) {
-	transport := test.NewTransport()
-	here := newApp(t, bennu.WithBus(bus.Network(transport)), devtool.Enable(devtool.KeepEvents(10)))
-	there := newApp(t, bennu.WithBus(bus.Network(transport.Peer())), devtool.Enable(devtool.KeepEvents(10)))
-	far := tallyIn(t, there)
-	mux := http.NewServeMux()
-	mux.Handle(here.Handler("/probe", func(_ bennu.Ctx, p *totalPage) (*tree.Tree, error) {
-		return tree.New([]string{fmt.Sprintf("<p>%d</p>", p.total)}), nil
-	}, func(bennu.Params) (*totalPage, error) {
-		return &totalPage{tally: far, total: 0}, nil
-	}))
-	mux.Handle(here.Socket())
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	conn := dial(t, srv)
-	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
-	next(t, conn, devTopic)
-	joinProbe(t, srv, conn)
-	if p := string(next(t, conn, devTopic).Payload); !strings.Contains(p, `"call"`) || !strings.Contains(p, "Total") {
-		t.Fatalf("devtools got %s; want a diff with the call of the tally in the other app", p)
+func TestWithGlobalViewDebugEvents_listsActorOfAnotherApp(t *testing.T) {
+	for name, tt := range map[string]struct {
+		there bennu.AppOption // the option of the app with the tally
+		want  string          // the kind of the first event in devtools; the tally's call ends before the page's join
+	}{
+		"with":    {there: bennu.WithGlobalViewDebugEvents(), want: `"call"`},
+		"without": {there: devtool.Enable(), want: `"join"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			transport := test.NewTransport()
+			here := newApp(t, bennu.WithBus(bus.Network(transport)), devtool.Enable(), bennu.WithGlobalViewDebugEvents())
+			there := newApp(t, bennu.WithBus(bus.Network(transport.Peer())), tt.there)
+			far := tallyIn(t, there)
+			mux := http.NewServeMux()
+			mux.Handle(here.Handler("/probe", func(_ bennu.Ctx, p *totalPage) (*tree.Tree, error) {
+				return tree.New([]string{fmt.Sprintf("<p>%d</p>", p.total)}), nil
+			}, func(bennu.Params) (*totalPage, error) {
+				return &totalPage{tally: far, total: 0}, nil
+			}))
+			mux.Handle(here.Socket())
+			srv := httptest.NewServer(mux)
+			t.Cleanup(srv.Close)
+			conn := dial(t, srv)
+			devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
+			next(t, conn, devTopic)
+			joinProbe(t, srv, conn)
+			if p := string(next(t, conn, devTopic).Payload); !strings.Contains(p, tt.want) {
+				t.Fatalf("devtools got %s; want a diff with the kind %s", p, tt.want)
+			}
+		})
 	}
 }

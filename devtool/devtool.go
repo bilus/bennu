@@ -10,38 +10,15 @@ import (
 	"strings"
 
 	"github.com/bilus/bennu"
-	"github.com/bilus/bennu/internal/appoptions"
 	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/stream"
 )
 
-// Option changes the devtools view.
-type Option func(*options)
-
-type options struct {
-	events int // maximum number of listed events; zero lists none
-}
-
-// KeepEvents lists the last n events of the page and its actors in an Events tab.
-// The event of an actor on another node appears when that node has KeepEvents too.
-// For n below one, devtools has no such tab.
-func KeepEvents(n int) Option {
-	return func(o *options) { o.events = max(n, 0) }
-}
-
 // Enable adds the devtools view to each page.
-func Enable(opts ...Option) bennu.AppOption {
-	var o options
-	for _, opt := range opts {
-		opt(&o)
-	}
-	withView := bennu.WithDevTools(devtoolsPageTree, func(p bennu.Params) (*devtools, error) {
-		return newDevtools(p.URL.String(), nil, o.events), nil
+func Enable() bennu.AppOption {
+	return bennu.WithDevTools(devtoolsPageTree, func(p bennu.Params) (*devtools, error) {
+		return newDevtools(p.URL.String(), nil), nil
 	})
-	return func(app *appoptions.Options) {
-		withView(app)
-		app.DevtoolsEvents = o.events > 0
-	}
 }
 
 // devtools holds the warnings and crash report displayed for a page.
@@ -53,9 +30,7 @@ type devtools struct {
 	Warnings *stream.Stream[warning]
 	Seen     int
 	Open     bool
-	// KeepEvents limits the length of Events; zero hides the Events tab.
-	KeepEvents int
-	// Events holds the last events, the latest arrival first.
+	// Events holds the last eventLimit events, the latest arrival first.
 	Events []eventlog.Loggable
 	// ShowsEvents tells whether the panel shows the events or the warnings.
 	ShowsEvents bool
@@ -73,6 +48,9 @@ type devtools struct {
 // warningLimit caps the panel's row count.
 const warningLimit = 100
 
+// eventLimit caps the number of events in the list.
+const eventLimit = 100
+
 // warning pairs an bennu.Warning with its number among all warnings received.
 type warning struct {
 	n int
@@ -82,9 +60,9 @@ type warning struct {
 // warningKey returns the warning's number as its stream key.
 func warningKey(w warning) any { return w.n }
 
-// newDevtools creates the state for url with an event limit; crash may be nil.
-func newDevtools(url string, crash *bennu.CrashReport, events int) *devtools {
-	return &devtools{Warnings: stream.New("warnings", warningKey), URL: url, Crash: crash, KeepEvents: events}
+// newDevtools creates the state for url; crash may be nil.
+func newDevtools(url string, crash *bennu.CrashReport) *devtools {
+	return &devtools{Warnings: stream.New("warnings", warningKey), URL: url, Crash: crash}
 }
 
 // Init reads the session's crash report, if present.

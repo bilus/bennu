@@ -44,12 +44,15 @@ type EventSinks struct {
 	Log *slog.Logger
 	// Devtools sends a page's events, and those of the actors in its chain, to the page's devtools.
 	Devtools bool
+	// GlobalViewDebugEvents sends the debug events of views over the bus too, also without Devtools.
+	GlobalViewDebugEvents bool
 }
 
 // recorder returns a recorder that sends each event to the selected destinations.
 // The function page selects the PID that names the topic of the event.
 func (sinks EventSinks) recorder(actors func() *native.ActorSystem, page func(eventlog.Entry) bus.PID) eventlog.Recorder {
-	if sinks.Log == nil && !sinks.Devtools {
+	debugs := sinks.Devtools || sinks.GlobalViewDebugEvents
+	if sinks.Log == nil && !debugs {
 		return eventlog.Discard
 	}
 	return func(build func() eventlog.Loggable) {
@@ -57,7 +60,7 @@ func (sinks EventSinks) recorder(actors func() *native.ActorSystem, page func(ev
 		if sinks.Log != nil {
 			entry.Log(sinks.Log)
 		}
-		if sinks.Devtools {
+		if debugs {
 			sendToDevtools(actors(), page(entry.Common()), entry)
 		}
 	}
@@ -68,7 +71,7 @@ func sendToDevtools(actors *native.ActorSystem, page bus.PID, entry eventlog.Log
 	if page.IsZero() {
 		return
 	}
-	if err := actors.PublishEntry(page, entry); err != nil {
+	if err := actors.BroadcastViewDebugEvent(page, eventlog.NewViewDebugMessage(entry)); err != nil {
 		log.Printf("engine: %v", err)
 	}
 }
@@ -84,8 +87,8 @@ func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, ha
 	recordActor := events.recorder(system, func(e eventlog.Entry) bus.PID { return e.Cause.Origin.Process })
 	recordPage := events.recorder(system, func(e eventlog.Entry) bus.PID { return e.ID.Process })
 	opts := []native.Option{native.WithEventLog(recordActor)}
-	if events.Devtools {
-		opts = append(opts, native.WithViewDebugEvents())
+	if events.GlobalViewDebugEvents {
+		opts = append(opts, native.WithGlobalViewDebugEvents())
 	}
 	actors, err := native.NewActorSystemWith(on, names, opts...)
 	if err != nil {

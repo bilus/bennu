@@ -96,7 +96,7 @@ func TestConn_Spawn_subscribesToViewDebugEvents(t *testing.T) {
 		"the subscriber rejoins":          {spawns: []func(debuggedConn){spawnSubscriber, spawnPage, spawnSubscriber}, page: 2},
 	} {
 		t.Run(name, func(t *testing.T) {
-			c := newDebuggedConn(t, native.WithViewDebugEvents())
+			c := newDebuggedConn(t, native.WithGlobalViewDebugEvents())
 			for _, spawn := range tt.spawns {
 				spawn(c)
 			}
@@ -111,7 +111,7 @@ func TestConn_Spawn_subscribesToViewDebugEvents(t *testing.T) {
 }
 
 func TestConn_Spawn_debugSubscriberJoinsBeforeEvents(t *testing.T) {
-	c := newDebuggedConn(t, native.WithViewDebugEvents())
+	c := newDebuggedConn(t, native.WithGlobalViewDebugEvents())
 	node := c.sys.RegisterView(new(listener)).Node
 	c.spawnPage()
 	var broadcasts sync.WaitGroup
@@ -136,13 +136,13 @@ func TestConn_Spawn_debugSubscriberJoinsBeforeEvents(t *testing.T) {
 	}
 }
 
-func TestConn_Spawn_subscribesAtBusOnlyWithViewDebugEvents(t *testing.T) {
+func TestConn_Spawn_subscribesAtBusOnlyWithGlobalViewDebugEvents(t *testing.T) {
 	for name, tt := range map[string]struct {
 		opts []native.Option
 		want int32
 	}{
 		"without": {opts: nil, want: 0},
-		"with":    {opts: []native.Option{native.WithViewDebugEvents()}, want: 1},
+		"with":    {opts: []native.Option{native.WithGlobalViewDebugEvents()}, want: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			sys, counting := newCountingSystem(t, tt.opts...)

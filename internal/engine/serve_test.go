@@ -44,7 +44,7 @@ func (hello) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMessage) 
 
 // newEngine registers hello with a signer for the tests.
 func newEngine() *engine.Engine {
-	e, err := engine.New([]byte("test secret"), time.Hour, bus.Local(), bus.LocalRegistry(), 0, engine.EventSinks{Log: nil, Devtools: false})
+	e, err := engine.New([]byte("test secret"), time.Hour, bus.Local(), bus.LocalRegistry(), 0, engine.EventSinks{Log: nil, Devtools: false, GlobalViewDebugEvents: false})
 	if err != nil {
 		panic(err)
 	}

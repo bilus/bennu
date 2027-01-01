@@ -3,14 +3,17 @@ package native_test
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/bilus/bennu/internal/actorsys"
+	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/native"
 	"github.com/bilus/bennu/pkg/bus"
+	"github.com/bilus/bennu/test"
 )
 
 // countingBus counts the topic messages and the topic subscriptions that it gets.
@@ -59,16 +62,50 @@ func TestConn_Spawn_crashReportStaysOnNode(t *testing.T) {
 	counting.staysLocal(t)
 }
 
-func TestConn_Spawn_crashReportStaysOnNodeWithViewDebugEvents(t *testing.T) {
-	sys, counting := newCountingSystem(t, native.WithViewDebugEvents())
-	checkSubscriberGetsCrash(t, sys)
-	if got := counting.published.Load(); got != 0 {
-		t.Fatalf("the bus got %d messages; want none", got)
+// channelListener sends its messages to a channel.
+type channelListener struct {
+	listener
+
+	messages chan actorsys.Message
+}
+
+func (l *channelListener) Deliver(m actorsys.Message) bool {
+	l.messages <- m
+	return true
+}
+
+func TestConn_Spawn_globalCrashReportReachesOtherNode(t *testing.T) {
+	transport := test.NewTransport()
+	here, err := native.NewActorSystemWith(bus.Network(transport), bus.LocalRegistry(), native.WithGlobalViewDebugEvents())
+	if err != nil {
+		t.Fatal(err)
+	}
+	there := systemOn(t, bus.Network(transport.Peer()))
+	remote := new(channelListener)
+	remote.messages = make(chan actorsys.Message, 1)
+	crashing := here.RegisterView(new(listener))
+	crashing.ID++ // the next view of the node
+	if err := there.Subscribe(eventlog.NewViewDebugTopic(crashing), there.RegisterView(remote)); err != nil {
+		t.Fatal(err)
+	}
+	c := native.NewConn(here, keepReply)
+	defer c.Close()
+	collect(c)
+	view := new(page)
+	view.panics = true
+	c.Spawn(interpreter.New(view), joinOf("t", "1", "1", joinOfView("t")))
+	select {
+	case m := <-remote.messages:
+		if crash := crashReport(m); crash == nil || !strings.Contains(crash.Message, "scripted page panic") {
+			t.Fatalf("the other node got %+v; want the crash report", m)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the other node got no crash report")
 	}
 }
 
 func TestConn_Spawn_debugSubscriberGetsCrashReportWithoutBus(t *testing.T) {
-	sys, counting := newCountingSystem(t, native.WithViewDebugEvents())
+	sys, counting := newCountingSystem(t, native.WithGlobalViewDebugEvents())
 	counting.refuses = true
 	checkSubscriberGetsCrash(t, sys)
 }

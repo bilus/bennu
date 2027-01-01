@@ -122,7 +122,6 @@ test('devtools: without development mode the page has no devtools', async ({ pag
   await expect(page.locator('#bennu-devtools')).toHaveCount(0);
 });
 
-// The server on port 4005 keeps the last 5 events.
 const events = (page) => page.locator('#bennu-devtools-events > div');
 
 const openEvents = async (page) => {
@@ -147,21 +146,6 @@ test('devtools: the Events tab lists a click of the page and none of its own', a
   await expect(page.locator('#bennu-devtools-events')).toBeHidden();
   await expect(page.locator('#bennu-devtools-warnings')).toBeVisible();
   await expect(events(page)).toHaveCount(2);
-});
-
-test('devtools: the Events tab keeps the last 5 events', async ({ page }) => {
-  await page.goto('/dev/probe');
-  await syncLV(page);
-  await openEvents(page);
-  for (let i = 0; i < 4; i++) {
-    await page.click('#probe-take');
-  }
-  await expect(events(page)).toHaveCount(5);
-  await expect(events(page).last()).toContainText('join');
-  await page.click('#probe-warn');
-  await expect(events(page).first()).toContainText('Warn');
-  await expect(events(page)).toHaveCount(5);
-  await expect(events(page).last()).toContainText('Take');
 });
 
 test('devtools: the Events tab marks a failed event', async ({ page }) => {

@@ -45,8 +45,8 @@ type ActorSystem struct {
 	// stop does the work of Stop once and returns its error each time.
 	stop   func() error //exhaustruct:optional set by newActorSystem
 	record eventlog.Recorder
-	// viewDebugEvents subscribes the debug subscribers of a view to its topic at the bus too.
-	viewDebugEvents bool //exhaustruct:optional set by WithViewDebugEvents
+	// globalViewDebugEvents makes the ViewDebugEvents topics use the bus too.
+	globalViewDebugEvents bool //exhaustruct:optional set by WithGlobalViewDebugEvents
 }
 
 // Option configures a new [ActorSystem].
@@ -58,8 +58,10 @@ func WithEventLog(record eventlog.Recorder) Option {
 	return func(s *ActorSystem) { s.record = record }
 }
 
-// WithViewDebugEvents makes the debug subscribers of a view also get the entries that other nodes publish.
-func WithViewDebugEvents() Option { return func(s *ActorSystem) { s.viewDebugEvents = true } }
+// WithGlobalViewDebugEvents sends and receives the debug events of views over the bus too.
+func WithGlobalViewDebugEvents() Option {
+	return func(s *ActorSystem) { s.globalViewDebugEvents = true }
+}
 
 // NewActorSystem returns an actor system without processes.
 func NewActorSystem() *ActorSystem {

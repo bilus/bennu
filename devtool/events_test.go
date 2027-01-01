@@ -1,7 +1,9 @@
 package devtool_test
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -84,4 +86,15 @@ func TestEventDetails_fieldsOfEachType(t *testing.T) {
 func entryOf(name string, process uint64, cause bus.Cause) eventlog.Entry {
 	id := bus.EventID{Process: bus.PID{Node: "n", ID: process}, Number: 1}
 	return eventlog.Entry{ID: id, Cause: cause, Start: time.Now(), Process: "p", Name: name}
+}
+
+func TestDevtools_OnCast_keepsLast100Events(t *testing.T) {
+	var casts []eventlog.CastEntry
+	for n := range uint64(101) {
+		casts = append(casts, eventlog.CastEntry{Entry: entryOf(fmt.Sprintf("Cast%d", n), n, bus.Cause{}), Args: ""})
+	}
+	names := devtool.ListedNames(casts...)
+	if len(names) != 100 || !strings.HasSuffix(names[0], "Cast100") || !strings.HasSuffix(names[99], "Cast1") {
+		t.Fatalf("devtools lists %d events, %v; want Cast100 to Cast1", len(names), names)
+	}
 }

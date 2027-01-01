@@ -70,6 +70,17 @@ func (v *view) HandlerParams(method string) ([]reflect.Type, bool) {
 	return actor.HandlerParams[Ctx](v.state, method)
 }
 
+// devtoolsView ignores the debug events for which its state has no method.
+type devtoolsView struct{ *view }
+
+// HandleActorMessage drops a cast without a handler, where a page would end.
+func (v devtoolsView) HandleActorMessage(lv Ctx, state any, e event.ActorMessage) (any, error) {
+	if _, ok := v.HandlerParams(e.Message.Name); !ok && !e.Message.ExpectsReply() {
+		return state, nil
+	}
+	return v.view.HandleActorMessage(lv, state, e)
+}
+
 // HandleActorMessage runs the state's method that a message names.
 // A sender that waits gets the method's result, also its error, and the view goes on.
 // It returns the state for rendering.

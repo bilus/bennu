@@ -46,15 +46,15 @@ func (s *ActorSystem) BroadcastLocalOnly(topic actorsys.TopicAddress, m actorsys
 	return nil
 }
 
-// PublishEntry sends the entry on the [eventlog.ViewDebugEvents] topic of the view.
-// It uses the bus only when the view runs on another node.
-func (s *ActorSystem) PublishEntry(view actorsys.PID, entry eventlog.Loggable) error {
-	topic, m := eventlog.NewViewDebugTopic(view).Address(), eventlog.NewViewDebugMessage(entry)
-	if view.Node == s.node {
-		// NOTE: An entry can hold form values and arguments, so it must not leave the node of its view.
-		return s.BroadcastLocalOnly(topic, m)
+// BroadcastViewDebugEvent sends the message on the [eventlog.ViewDebugEvents] topic of the view.
+// It uses the bus only with [WithGlobalViewDebugEvents].
+func (s *ActorSystem) BroadcastViewDebugEvent(view actorsys.PID, m actorsys.Message) error {
+	topic := eventlog.NewViewDebugTopic(view).Address()
+	if s.globalViewDebugEvents {
+		return s.Broadcast(topic, m)
 	}
-	return s.Broadcast(topic, m)
+	// NOTE: A crash report can hold raw form values and the page's state, so it stays on this node by default.
+	return s.BroadcastLocalOnly(topic, m)
 }
 
 // deliverLocal gives the message to the topic's subscribers of this system.

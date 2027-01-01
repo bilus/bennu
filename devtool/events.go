@@ -27,10 +27,10 @@ func (d *devtools) OnCall(_ bennu.Ctx, e eventlog.CallEntry) { d.list(e) }
 // OnCast lists a cast to the page or to an actor.
 func (d *devtools) OnCast(_ bennu.Ctx, e eventlog.CastEntry) { d.list(e) }
 
-// list adds the entry and keeps the last KeepEvents entries.
+// list adds the entry and keeps the last eventLimit entries.
 func (d *devtools) list(e eventlog.Loggable) {
 	d.Events = slices.Insert(d.Events, 0, e)
-	d.Events = d.Events[:min(len(d.Events), d.KeepEvents)]
+	d.Events = d.Events[:min(len(d.Events), eventLimit)]
 }
 
 // eventFilter is the form above the event list.

@@ -22,7 +22,7 @@ func main() {
 	flag.Parse()
 	var opts []bennu.AppOption
 	if *development {
-		opts = append(opts, devtool.Enable(devtool.KeepEvents(5)))
+		opts = append(opts, devtool.Enable())
 	}
 	app, err := bennu.NewApp(opts...)
 	if err != nil {

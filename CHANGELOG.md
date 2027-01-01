@@ -75,7 +75,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A call to a page's method logs neither its reply nor its returned error, which go to the caller alone.
 - The event log hides a browser's value when its key contains `password`, `secret` or `token`.
 - An argument or an actor's reply that implements `slog.LogValuer` appears in the event log as its log value.
-- `devtool.Enable(devtool.KeepEvents(n))` adds an Events tab with the last n events of the page and its actors.
+- Devtools has an Events tab with the last 100 events of the page and its actors.
+- `bennu.WithGlobalViewDebugEvents()` sends the warnings, crash reports and events for devtools to all nodes; use it only in development.
 - The Events tab filters by name, shows errors only, expands an event to its details and clears the list.
 
 ### Changed
