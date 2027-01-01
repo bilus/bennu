@@ -132,6 +132,16 @@ type card struct{ number string }
 
 func (card) LogValue() slog.Value { return slog.StringValue("card") }
 
+// order logs its card in a group within its own group.
+type order struct {
+	id   int
+	card card
+}
+
+func (o order) LogValue() slog.Value {
+	return slog.GroupValue(slog.Int("id", o.id), slog.Group("payment", slog.Any("card", o.card)))
+}
+
 type task struct {
 	ID    int
 	Title string
@@ -158,6 +168,7 @@ func TestFormatArgs(t *testing.T) {
 		"[4 Milk]":                             {4, "Milk"},
 		"[{ID:4 Title:Milk}]":                  {task{ID: 4, Title: "Milk"}},
 		"[card <nil>]":                         {card{number: "4111"}, nil},
+		"[[id=4 payment=[card=card]]]":         {order{id: 4, card: card{number: "4111"}}},
 		"[" + strings.Repeat("x", 199) + "...": {strings.Repeat("x", 300)},
 	} {
 		if got := eventlog.FormatArgs(args); got != want {

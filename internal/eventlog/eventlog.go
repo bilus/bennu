@@ -142,7 +142,20 @@ func FormatValue(value any) string {
 }
 
 func textOf(value any) string {
-	return fmt.Sprintf("%+v", slog.AnyValue(value).Resolve().Any())
+	return fmt.Sprintf("%+v", resolveLogValue(slog.AnyValue(value)).Any())
+}
+
+// resolveLogValue calls LogValue on v and, as the handlers of slog do, on each value inside its groups.
+func resolveLogValue(v slog.Value) slog.Value {
+	v = v.Resolve()
+	if v.Kind() != slog.KindGroup {
+		return v
+	}
+	attrs := slices.Clone(v.Group())
+	for i := range attrs {
+		attrs[i].Value = resolveLogValue(attrs[i].Value)
+	}
+	return slog.GroupValue(attrs...)
 }
 
 // FormatError returns the error's text, or "" for nil. It leaves out the stack of a [safe.PanicError].
