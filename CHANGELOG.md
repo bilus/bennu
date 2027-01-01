@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
 ### Added
 
 - The Events tab of devtools shows the PID of each event, and its full name and start time in the details.
@@ -112,5 +114,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A call returns the result of a handler that ran just before its actor ended; it sometimes returned `bennu.ErrNoProcess`.
 
-[Unreleased]: https://github.com/bilus/bennu/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/bilus/bennu/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/bilus/bennu/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/bilus/bennu/compare/v0.0.4...v0.1.0
