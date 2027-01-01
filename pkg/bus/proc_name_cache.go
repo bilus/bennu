@@ -10,22 +10,23 @@ type procNameCache struct {
 	entries map[string]Registration
 	// watchedRevision is the revision of the newest change that the watch delivered.
 	watchedRevision uint64 //exhaustruct:optional
-	claims          map[string]map[PID]*activeClaim
+	localClaims     map[string]map[PID]*localClaim
 	// unsyncedClaims differ from the store, also a claim that the process has dropped.
-	unsyncedClaims map[nameClaim]struct{}
+	unsyncedClaims map[claimKey]struct{}
 	// claimSyncRequests holds a value while a sync of the unsynced claims is due.
 	claimSyncRequests chan struct{}
 }
 
-// nameClaim pairs a name with a process of the node.
-type nameClaim struct {
+// claimKey identifies the claim of a process on a name, also one that does not exist.
+type claimKey struct {
 	name    string
 	process PID
 }
 
-// activeClaim is a claim from the first call of Register until Unregister, a conflict or the failure of every call.
-type activeClaim struct {
-	nameClaim
+// localClaim records that a process of this node wants a name.
+// The node removes its processes' names from the store when they have no such record.
+type localClaim struct {
+	claimKey
 
 	state         claimState
 	registerCalls int // the calls of Register that wait for the store
@@ -47,8 +48,8 @@ func newProcNameCache(node string) *procNameCache {
 	return &procNameCache{
 		node:              node,
 		entries:           map[string]Registration{},
-		claims:            map[string]map[PID]*activeClaim{},
-		unsyncedClaims:    map[nameClaim]struct{}{},
+		localClaims:       map[string]map[PID]*localClaim{},
+		unsyncedClaims:    map[claimKey]struct{}{},
 		claimSyncRequests: make(chan struct{}, 1),
 	}
 }
@@ -85,33 +86,33 @@ func (c *procNameCache) lookup(name string) (process PID, registered bool) {
 }
 
 // startClaim notes that the process asks the store for the name. Each call needs its own settleClaim.
-func (c *procNameCache) startClaim(claim nameClaim) *activeClaim {
+func (c *procNameCache) startClaim(key claimKey) *localClaim {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	active := c.claims[claim.name][claim.process]
-	if active == nil {
-		active = &activeClaim{nameClaim: claim, state: registering, registerCalls: 0}
-		if c.claims[claim.name] == nil {
-			c.claims[claim.name] = map[PID]*activeClaim{}
+	claim := c.localClaims[key.name][key.process]
+	if claim == nil {
+		claim = &localClaim{claimKey: key, state: registering, registerCalls: 0}
+		if c.localClaims[key.name] == nil {
+			c.localClaims[key.name] = map[PID]*localClaim{}
 		}
-		c.claims[claim.name][claim.process] = active
+		c.localClaims[key.name][key.process] = claim
 	}
-	active.registerCalls++
-	return active
+	claim.registerCalls++
+	return claim
 }
 
 // settleClaim takes the store's answer to one startClaim: the present registration, or the zero one after an error.
 // A refused claim stays while another call waits for the store.
-func (c *procNameCache) settleClaim(claim *activeClaim, r Registration) {
+func (c *procNameCache) settleClaim(claim *localClaim, r Registration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	claim.registerCalls--
-	isCurrent := c.claims[claim.name][claim.process] == claim // false after Unregister
+	isCurrent := c.localClaims[claim.name][claim.process] == claim // false after Unregister
 	switch {
 	case r.Process == claim.process:
 		claim.state = registered
 	case isCurrent && claim.state == registering && claim.registerCalls == 0:
-		c.remove(claim.nameClaim)
+		c.remove(claim.claimKey)
 	}
 	c.update(claim.name, r)
 }
@@ -124,39 +125,39 @@ func (c *procNameCache) updateEntry(r Registration) {
 }
 
 // dropClaim forgets the claim and returns its last state.
-func (c *procNameCache) dropClaim(claim nameClaim) claimState {
+func (c *procNameCache) dropClaim(key claimKey) claimState {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	state := c.claimState(claim)
-	c.remove(claim)
+	state := c.claimState(key)
+	c.remove(key)
 	return state
 }
 
 // inspect returns the state of the claim and the registration under its name, the zero one for a free name.
-func (c *procNameCache) inspect(claim nameClaim) (claimState, Registration) {
+func (c *procNameCache) inspect(key claimKey) (claimState, Registration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.claimState(claim), c.entries[claim.name]
+	return c.claimState(key), c.entries[key.name]
 }
 
-// takeUnsyncedClaims returns the claims to sync, in random order, and forgets them.
-func (c *procNameCache) takeUnsyncedClaims() []nameClaim {
+// takeUnsyncedClaims returns the keys of the claims to sync, in random order, and forgets them.
+func (c *procNameCache) takeUnsyncedClaims() []claimKey {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	var claims []nameClaim
-	for claim := range c.unsyncedClaims {
-		claims = append(claims, claim)
+	var keys []claimKey
+	for key := range c.unsyncedClaims {
+		keys = append(keys, key)
 	}
 	clear(c.unsyncedClaims)
-	return claims
+	return keys
 }
 
 // postponeClaims keeps claims whose sync failed until the next requestClaimSync.
-func (c *procNameCache) postponeClaims(claims ...nameClaim) {
+func (c *procNameCache) postponeClaims(keys ...claimKey) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for _, claim := range claims {
-		c.unsyncedClaims[claim] = struct{}{}
+	for _, key := range keys {
+		c.unsyncedClaims[key] = struct{}{}
 	}
 }
 
@@ -210,14 +211,14 @@ func (c *procNameCache) update(name string, r Registration) {
 // compare requests a sync of each claim on the name that differs from its entry; the caller holds mu.
 func (c *procNameCache) compare(name string) {
 	r, known := c.entries[name]
-	for process := range c.claims[name] {
+	for process := range c.localClaims[name] {
 		if process != r.Process {
-			c.unsyncedClaims[nameClaim{name: name, process: process}] = struct{}{}
+			c.unsyncedClaims[claimKey{name: name, process: process}] = struct{}{}
 			c.requestClaimSync()
 		}
 	}
 	if known && c.isLeftover(r) {
-		c.unsyncedClaims[nameClaim{name: name, process: r.Process}] = struct{}{}
+		c.unsyncedClaims[claimKey{name: name, process: r.Process}] = struct{}{}
 		c.requestClaimSync()
 	}
 }
@@ -225,21 +226,21 @@ func (c *procNameCache) compare(name string) {
 // isLeftover reports whether r names a process of the node that does not claim the name; the caller holds mu.
 // Its removal failed or is still on the way, or the reply to its Register was lost.
 func (c *procNameCache) isLeftover(r Registration) bool {
-	return r.Process.Node == c.node && c.claimState(nameClaim{name: r.Name, process: r.Process}) == unclaimed
+	return r.Process.Node == c.node && c.claimState(claimKey{name: r.Name, process: r.Process}) == unclaimed
 }
 
 // claimState returns the state of the claim; the caller holds mu.
-func (c *procNameCache) claimState(claim nameClaim) claimState {
-	if active := c.claims[claim.name][claim.process]; active != nil {
-		return active.state
+func (c *procNameCache) claimState(key claimKey) claimState {
+	if claim := c.localClaims[key.name][key.process]; claim != nil {
+		return claim.state
 	}
 	return unclaimed
 }
 
 // remove deletes the claim; the caller holds mu.
-func (c *procNameCache) remove(claim nameClaim) {
-	delete(c.claims[claim.name], claim.process)
-	if len(c.claims[claim.name]) == 0 {
-		delete(c.claims, claim.name)
+func (c *procNameCache) remove(key claimKey) {
+	delete(c.localClaims[key.name], key.process)
+	if len(c.localClaims[key.name]) == 0 {
+		delete(c.localClaims, key.name)
 	}
 }

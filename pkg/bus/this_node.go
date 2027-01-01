@@ -119,7 +119,7 @@ func (n *thisNode) registerProcess(ctx context.Context, name string, pid PID) (P
 	// A caller that gives up inside a write could leave the name with a process that never starts.
 	ctx, cancel := newStoreContext(ctx)
 	defer cancel()
-	claim := n.names.startClaim(nameClaim{name: name, process: pid})
+	claim := n.names.startClaim(claimKey{name: name, process: pid})
 	registration, err := n.addProcess(ctx, name, pid)
 	if err != nil {
 		var noRegistration Registration
@@ -132,11 +132,11 @@ func (n *thisNode) registerProcess(ctx context.Context, name string, pid PID) (P
 
 // unregisterProcess frees the name, and changes nothing when pid is not registered under it.
 func (n *thisNode) unregisterProcess(name string, pid PID) error {
-	claim := nameClaim{name: name, process: pid}
-	if n.names.dropClaim(claim) == unclaimed {
+	key := claimKey{name: name, process: pid}
+	if n.names.dropClaim(key) == unclaimed {
 		return nil
 	}
-	_, registration := n.names.inspect(claim)
+	_, registration := n.names.inspect(key)
 	if registration.Process != pid {
 		return nil
 	}
@@ -144,7 +144,7 @@ func (n *thisNode) unregisterProcess(name string, pid PID) error {
 	defer cancel()
 	err := n.store.RemoveProcess(ctx, registration)
 	if err != nil {
-		n.names.postponeClaims(claim)
+		n.names.postponeClaims(key)
 	}
 	return err //nolint:wrapcheck // Unregister names the operation
 }
@@ -242,16 +242,16 @@ func (n *thisNode) startClaimSync() (stop func()) {
 // syncClaims syncs each unsynced claim in turn. After a failure it leaves the rest to the next renewal of the node,
 // since a store that does not answer would hold up each of them.
 func (n *thisNode) syncClaims(stopping <-chan struct{}) {
-	claims := n.names.takeUnsyncedClaims()
-	for i, claim := range claims {
+	keys := n.names.takeUnsyncedClaims()
+	for i, key := range keys {
 		select {
 		case <-stopping:
 			return
 		default:
 		}
-		if err := safe.Run(func() error { return n.syncClaim(claim) }); err != nil {
-			n.names.postponeClaims(claims[i:]...)
-			log.Printf("bus: the node %s syncs %d names with the registry later: %v", n.node, len(claims)-i, err)
+		if err := safe.Run(func() error { return n.syncClaim(key) }); err != nil {
+			n.names.postponeClaims(keys[i:]...)
+			log.Printf("bus: the node %s syncs %d names with the registry later: %v", n.node, len(keys)-i, err)
 			return
 		}
 	}
@@ -259,22 +259,22 @@ func (n *thisNode) syncClaims(stopping <-chan struct{}) {
 
 // syncClaim brings the store and the claim of a process into agreement. It registers a lost name again,
 // reports a name that another process has, and removes a name that the process does not claim.
-func (n *thisNode) syncClaim(claim nameClaim) error {
+func (n *thisNode) syncClaim(key claimKey) error {
 	ctx, cancel := newStoreContext(context.Background())
 	defer cancel()
-	state, registration := n.names.inspect(claim)
+	state, registration := n.names.inspect(key)
 	switch {
-	case state == unclaimed && registration.Process == claim.process:
+	case state == unclaimed && registration.Process == key.process:
 		if err := n.store.RemoveProcess(ctx, registration); err != nil {
-			return fmt.Errorf("remove %q: %w", claim.name, err)
+			return fmt.Errorf("remove %q: %w", key.name, err)
 		}
-	case state == registered && registration.Process != claim.process:
-		r, err := n.addProcess(ctx, claim.name, claim.process)
+	case state == registered && registration.Process != key.process:
+		r, err := n.addProcess(ctx, key.name, key.process)
 		if err != nil {
-			return fmt.Errorf("register %v as %q again: %w", claim.process, claim.name, err)
+			return fmt.Errorf("register %v as %q again: %w", key.process, key.name, err)
 		}
-		if r.Process != claim.process && n.names.dropClaim(claim) == registered {
-			n.onConflict(NameConflict{Name: claim.name, Loser: claim.process, Winner: r.Process})
+		if r.Process != key.process && n.names.dropClaim(key) == registered {
+			n.onConflict(NameConflict{Name: key.name, Loser: key.process, Winner: r.Process})
 		}
 		n.names.updateEntry(r)
 	}
