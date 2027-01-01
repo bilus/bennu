@@ -119,8 +119,7 @@ func (n *thisNode) registerProcess(ctx context.Context, name string, pid PID) (P
 	// A caller that gives up inside a write could leave the name with a process that never starts.
 	ctx, cancel := newStoreContext(ctx)
 	defer cancel()
-	claim := nameClaim{name: name, process: pid}
-	n.names.startClaim(claim)
+	claim := n.names.startClaim(nameClaim{name: name, process: pid})
 	registration, err := n.addProcess(ctx, name, pid)
 	if err != nil {
 		var noRegistration Registration
@@ -277,7 +276,7 @@ func (n *thisNode) syncClaim(claim nameClaim) error {
 		if r.Process != claim.process && n.names.dropClaim(claim) == registered {
 			n.onConflict(NameConflict{Name: claim.name, Loser: claim.process, Winner: r.Process})
 		}
-		n.names.settleClaim(claim, r)
+		n.names.updateEntry(r)
 	}
 	return nil
 }

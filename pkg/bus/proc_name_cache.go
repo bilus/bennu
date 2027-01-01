@@ -10,7 +10,7 @@ type procNameCache struct {
 	entries map[string]Registration
 	// watchedRevision is the revision of the newest change that the watch delivered.
 	watchedRevision uint64 //exhaustruct:optional
-	claims          map[string]map[PID]claimState
+	claims          map[string]map[PID]*activeClaim
 	// unsyncedClaims differ from the store, also a claim that the process has dropped.
 	unsyncedClaims map[nameClaim]struct{}
 	// claimSyncRequests holds a value while a sync of the unsynced claims is due.
@@ -21,6 +21,14 @@ type procNameCache struct {
 type nameClaim struct {
 	name    string
 	process PID
+}
+
+// activeClaim is a claim from the first call of Register until Unregister, a conflict or the failure of every call.
+type activeClaim struct {
+	nameClaim
+
+	state         claimState
+	registerCalls int // the calls of Register that wait for the store
 }
 
 // claimState says how far a process is with its name.
@@ -39,7 +47,7 @@ func newProcNameCache(node string) *procNameCache {
 	return &procNameCache{
 		node:              node,
 		entries:           map[string]Registration{},
-		claims:            map[string]map[PID]claimState{},
+		claims:            map[string]map[PID]*activeClaim{},
 		unsyncedClaims:    map[nameClaim]struct{}{},
 		claimSyncRequests: make(chan struct{}, 1),
 	}
@@ -76,42 +84,50 @@ func (c *procNameCache) lookup(name string) (process PID, registered bool) {
 	return r.Process, true
 }
 
-// startClaim notes that the process asks the store for the name.
-func (c *procNameCache) startClaim(claim nameClaim) {
+// startClaim notes that the process asks the store for the name. Each call needs its own settleClaim.
+func (c *procNameCache) startClaim(claim nameClaim) *activeClaim {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.claims[claim.name][claim.process] != unclaimed {
-		return
+	active := c.claims[claim.name][claim.process]
+	if active == nil {
+		active = &activeClaim{nameClaim: claim, state: registering, registerCalls: 0}
+		if c.claims[claim.name] == nil {
+			c.claims[claim.name] = map[PID]*activeClaim{}
+		}
+		c.claims[claim.name][claim.process] = active
 	}
-	if c.claims[claim.name] == nil {
-		c.claims[claim.name] = map[PID]claimState{}
-	}
-	c.claims[claim.name][claim.process] = registering
+	active.registerCalls++
+	return active
 }
 
-// settleClaim takes the store's answer to a claim: the present registration, or the zero one after an error.
-func (c *procNameCache) settleClaim(claim nameClaim, r Registration) {
+// settleClaim takes the store's answer to one startClaim: the present registration, or the zero one after an error.
+// A refused claim stays while another call waits for the store.
+func (c *procNameCache) settleClaim(claim *activeClaim, r Registration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	// The watch can have delivered a change after r.
-	if r.Revision > c.watchedRevision && r.Revision > c.entries[r.Name].Revision {
-		c.entries[r.Name] = r
+	claim.registerCalls--
+	isCurrent := c.claims[claim.name][claim.process] == claim // false after Unregister
+	switch {
+	case r.Process == claim.process:
+		claim.state = registered
+	case isCurrent && claim.state == registering && claim.registerCalls == 0:
+		c.remove(claim.nameClaim)
 	}
-	if c.claims[claim.name][claim.process] == registering {
-		if r.Process == claim.process {
-			c.claims[claim.name][claim.process] = registered
-		} else {
-			c.remove(claim)
-		}
-	}
-	c.compare(claim.name)
+	c.update(claim.name, r)
+}
+
+// updateEntry takes the registration that the store returned to a claim sync.
+func (c *procNameCache) updateEntry(r Registration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.update(r.Name, r)
 }
 
 // dropClaim forgets the claim and returns its last state.
 func (c *procNameCache) dropClaim(claim nameClaim) claimState {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	state := c.claims[claim.name][claim.process]
+	state := c.claimState(claim)
 	c.remove(claim)
 	return state
 }
@@ -120,7 +136,7 @@ func (c *procNameCache) dropClaim(claim nameClaim) claimState {
 func (c *procNameCache) inspect(claim nameClaim) (claimState, Registration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.claims[claim.name][claim.process], c.entries[claim.name]
+	return c.claimState(claim), c.entries[claim.name]
 }
 
 // takeUnsyncedClaims returns the claims to sync, in random order, and forgets them.
@@ -182,6 +198,15 @@ func (c *procNameCache) observe(name string, revision uint64) (newer bool) {
 	return revision > c.entries[name].Revision
 }
 
+// update stores r unless the cache has a newer change, and compares the name's claims with it; the caller holds mu.
+func (c *procNameCache) update(name string, r Registration) {
+	// The watch can have delivered a change after r.
+	if r.Revision > c.watchedRevision && r.Revision > c.entries[name].Revision {
+		c.entries[name] = r
+	}
+	c.compare(name)
+}
+
 // compare requests a sync of each claim on the name that differs from its entry; the caller holds mu.
 func (c *procNameCache) compare(name string) {
 	r, known := c.entries[name]
@@ -200,7 +225,15 @@ func (c *procNameCache) compare(name string) {
 // isLeftover reports whether r names a process of the node that does not claim the name; the caller holds mu.
 // Its removal failed or is still on the way, or the reply to its Register was lost.
 func (c *procNameCache) isLeftover(r Registration) bool {
-	return r.Process.Node == c.node && c.claims[r.Name][r.Process] == unclaimed
+	return r.Process.Node == c.node && c.claimState(nameClaim{name: r.Name, process: r.Process}) == unclaimed
+}
+
+// claimState returns the state of the claim; the caller holds mu.
+func (c *procNameCache) claimState(claim nameClaim) claimState {
+	if active := c.claims[claim.name][claim.process]; active != nil {
+		return active.state
+	}
+	return unclaimed
 }
 
 // remove deletes the claim; the caller holds mu.

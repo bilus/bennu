@@ -357,6 +357,109 @@ func TestNetworkRegistry_Register_againDuringFailure(t *testing.T) {
 	})
 }
 
+// joinWithPausedAdds joins a node whose calls of AddProcess each wait for an answer, nil or an error, until the test ends.
+func joinWithPausedAdds(t *testing.T, s *testregistry.Store, onConflict func(bus.NameConflict)) (bus.Registry, <-chan chan<- error) {
+	t.Helper()
+	adds := make(chan chan<- error, 8)
+	r := bus.NetworkRegistry(badAddHookStore{Store: s, beforeAdd: func() error {
+		answer := make(chan error)
+		adds <- answer
+		select {
+		case err := <-answer:
+			return err
+		case <-t.Context().Done():
+			return errBroken
+		}
+	}})
+	leave, err := r.Join("here", onConflict)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(leave)
+	return r, adds
+}
+
+func TestNetworkRegistry_Register_concurrentCallFails(t *testing.T) {
+	pid := bus.PID{Node: "here", ID: 1}
+	for name, between := range map[string]func(here bus.Registry) error{
+		"two calls":                        func(bus.Registry) error { return nil },
+		"Unregister between the two calls": func(here bus.Registry) error { return here.Unregister("door", pid) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := testregistry.NewStore()
+				there, _ := join(t, s, "there")
+				here, adds := joinWithPausedAdds(t, s, func(bus.NameConflict) {})
+				failed, succeeded := make(chan error, 1), make(chan error, 1)
+				startRegister := func(errs chan<- error) chan<- error {
+					go func() {
+						_, err := here.Register(t.Context(), "door", pid)
+						errs <- err
+					}()
+					return <-adds
+				}
+				first := startRegister(failed)
+				if err := between(here); err != nil {
+					t.Fatal(err)
+				}
+				second := startRegister(succeeded)
+				first <- errBroken
+				if err := <-failed; !errors.Is(err, errBroken) {
+					t.Fatalf("the first Register = %v; want the store's error", err)
+				}
+				second <- nil
+				if err := <-succeeded; err != nil {
+					t.Fatalf("the second Register = %v; want the name", err)
+				}
+				synctest.Wait()
+				if got := holder(t, there, "door"); got != pid {
+					t.Fatalf("Whereis after one failed Register = %v; want %v", got, pid)
+				}
+			})
+		})
+	}
+}
+
+// A process that lost its name can register it again while the node still handles the conflict.
+func TestNetworkRegistry_Register_duringConflict(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := testregistry.NewStore()
+		there, _ := join(t, s, "there")
+		pid, other := bus.PID{Node: "here", ID: 1}, bus.PID{Node: "there", ID: 1}
+		errs := make(chan error, 2)
+		registerDoor := func(here bus.Registry) {
+			_, err := here.Register(t.Context(), "door", pid)
+			errs <- err
+		}
+		var here bus.Registry
+		var adds <-chan chan<- error
+		secondAdd := make(chan chan<- error, 1)
+		here, adds = joinWithPausedAdds(t, s, func(bus.NameConflict) {
+			if err := there.Unregister("door", other); err != nil {
+				t.Error(err)
+			}
+			go registerDoor(here)
+			secondAdd <- <-adds
+		})
+		go registerDoor(here)
+		<-adds <- nil
+		synctest.Wait()
+		removeName(t, s, "door")
+		register(t, there, "door", other)
+		<-adds <- nil // the claim sync, which finds the conflict
+		answer := <-secondAdd
+		synctest.Wait()
+		answer <- nil
+		if err := errors.Join(<-errs, <-errs); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if got := holder(t, there, "door"); got != pid {
+			t.Fatalf("Whereis after the second Register = %v; want %v", got, pid)
+		}
+	})
+}
+
 func TestNetworkRegistry_Unregister_duringClaimSync(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := testregistry.NewStore()
