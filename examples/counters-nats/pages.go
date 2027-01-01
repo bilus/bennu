@@ -28,8 +28,9 @@ type counterView struct {
 
 	count Count //exhaustruct:optional
 
-	id      string
-	counter CounterRef
+	counters *counters
+	id       string     //exhaustruct:optional set by OnMount
+	counter  CounterRef //exhaustruct:optional set by OnMount
 }
 
 // newCounters returns the handler of the counter pages of app.
@@ -60,23 +61,23 @@ func (c *counters) counter(id string) (CounterRef, error) {
 	return ref, nil
 }
 
-// mount creates the view of a counter. Every id names a counter, so a replica can open one that another started.
-func (c *counters) mount(params bennu.Params) (*counterView, error) {
-	id := params.PathValue("id")
-	ref, err := c.counter(id)
-	if err != nil {
-		return nil, err
-	}
-	return &counterView{id: id, counter: ref}, nil
-}
+// mount creates the view of a counter.
+func (c *counters) mount() (*counterView, error) { return &counterView{counters: c}, nil }
 
 // serveNew sends the browser to the page of a counter with a new id.
 func serveNew(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/counters/"+strings.ToLower(rand.Text()[:8]), http.StatusSeeOther)
 }
 
-// OnMount subscribes before it reads the count, so no change between the two is lost.
-func (v *counterView) OnMount(lv bennu.Ctx, _ bennu.Params) error {
+// OnMount finds the counter that the path names. Every id names a counter, so a replica can open one that another started.
+// It subscribes before it reads the count, so no change between the two is lost.
+func (v *counterView) OnMount(lv bennu.Ctx, p bennu.Params) error {
+	v.id = p.PathValue("id")
+	ref, err := v.counters.counter(v.id)
+	if err != nil {
+		return err
+	}
+	v.counter = ref
 	if err := (CounterEventsTopic{Name: v.id}).Subscribe(lv, v); err != nil {
 		return err
 	}

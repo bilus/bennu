@@ -18,6 +18,6 @@ type board struct {
 	Left, Right cell
 }
 
-func mountBoard(bennu.Params) (*board, error) {
+func mountBoard() (*board, error) {
 	return &board{}, nil
 }

@@ -14,7 +14,7 @@ import (
 type counterView struct {
 	bennu.Actor //exhaustruct:optional
 
-	id             string
+	id             string //exhaustruct:optional set by OnMount
 	replica        string // serves this page
 	count          Count  //exhaustruct:optional
 	lastCallFailed bool   //exhaustruct:optional
@@ -22,9 +22,7 @@ type counterView struct {
 
 // newCounters returns the handler of the counter pages of one replica.
 func newCounters(app bennu.App, replica string) http.Handler {
-	mount := func(params bennu.Params) (*counterView, error) {
-		return &counterView{id: params.PathValue("id"), replica: replica}, nil
-	}
+	mount := func() (*counterView, error) { return &counterView{replica: replica}, nil }
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", http.RedirectHandler("/counters/new", http.StatusSeeOther))
 	mux.HandleFunc("GET /counters/new", serveNew)
@@ -52,7 +50,8 @@ func findCounter(lv bennu.Ctx, id, replica string, n int) (CounterRef, error) {
 }
 
 // OnMount subscribes before it reads the count, so no change between the two is lost.
-func (v *counterView) OnMount(lv bennu.Ctx, _ bennu.Params) error {
+func (v *counterView) OnMount(lv bennu.Ctx, p bennu.Params) error {
+	v.id = p.PathValue("id")
 	if err := (CounterEventsTopic{Name: v.id}).Subscribe(lv, v); err != nil {
 		return err
 	}

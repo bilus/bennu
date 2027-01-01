@@ -71,7 +71,7 @@ func serveDesk(t *testing.T, app bennu.App) (*websocket.Conn, bennu.PID) {
 	t.Helper()
 	joined := make(chan bennu.PID, 1)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/desk", renderDeskPage, func(bennu.Params) (*deskPage, error) {
+	mux.Handle(app.Handler("/desk", renderDeskPage, func() (*deskPage, error) {
 		return &deskPage{Actor: bennu.Actor{}, label: "old", joined: joined}, nil
 	}))
 	mux.Handle(app.Socket())

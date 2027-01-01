@@ -65,6 +65,6 @@ func newChore(id, title string) *chore {
 }
 
 // mountChores starts with two chores.
-func mountChores(bennu.Params) (*chores, error) {
+func mountChores() (*chores, error) {
 	return &chores{Items: []*chore{newChore("1", "milk"), newChore("2", "eggs")}, next: 2}, nil
 }

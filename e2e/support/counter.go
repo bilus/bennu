@@ -9,7 +9,7 @@ type counter struct {
 	Count int
 }
 
-func mountCounter(bennu.Params) (*counter, error) {
+func mountCounter() (*counter, error) {
 	return &counter{}, nil
 }
 

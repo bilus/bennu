@@ -4,6 +4,8 @@
 package fixtures
 
 import (
+	"errors"
+
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/internal/tree"
 )
@@ -58,15 +60,20 @@ type DevProbe struct {
 	Left int
 	// WarnsAtMount makes OnMount record the warning "mounted".
 	WarnsAtMount bool
+	// FailsJoin makes the OnMount of a join return the error "no database".
+	FailsJoin bool //exhaustruct:optional
 }
 
 // NewDevProbe creates a probe with two items remaining.
 func NewDevProbe() *DevProbe { return &DevProbe{Left: 2, WarnsAtMount: false} }
 
-// OnMount records the warning "mounted" when the probe warns at mount.
+// OnMount records the warning "mounted" when the probe warns at mount, and fails a join when the probe fails joins.
 func (p *DevProbe) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	if p.WarnsAtMount {
 		lv.Warn("mounted")
+	}
+	if p.FailsJoin && lv.Connected() {
+		return errors.New("no database")
 	}
 	return nil
 }

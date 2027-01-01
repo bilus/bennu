@@ -13,8 +13,6 @@ import (
 type signup struct {
 	Profile profile
 	Saved   string
-	// id names the user of an edit page; empty on the signup page.
-	id string
 }
 
 // profile is the signup form, one tagged field per input.
@@ -75,18 +73,16 @@ func (s *signup) Save(lv bennu.Ctx) {
 	s.Profile = profile{}
 }
 
-// mountSignup starts with an empty form.
-func mountSignup(bennu.Params) (*signup, error) { return &signup{}, nil }
+// mountSignup starts with an empty form, for the signup page and the edit page.
+func mountSignup() (*signup, error) { return &signup{}, nil }
 
-// mountEdit starts an edit page for the user that the path names.
-func mountEdit(p bennu.Params) (*signup, error) { return &signup{id: p.PathValue("id")}, nil }
-
-// OnMount loads the user of an edit page into the form.
-func (s *signup) OnMount(lv bennu.Ctx, _ bennu.Params) error {
-	if s.id == "" {
-		return nil
+// OnMount loads the user that the path of an edit page names into the form.
+func (s *signup) OnMount(lv bennu.Ctx, p bennu.Params) error {
+	id := p.PathValue("id")
+	if id == "" {
+		return nil // the signup page
 	}
-	u, err := findUser(lv, s.id)
+	u, err := findUser(lv, id)
 	if err != nil {
 		return err
 	}

@@ -43,11 +43,11 @@ func (l *list) add(title string) *todo {
 // next returns the letter after the last one added.
 func (l *list) next() string { return string(rune('a' + l.Added)) }
 
-func mountList(bennu.Params) (*list, error)      { return newList("a", "b", "c"), nil }
-func mountEmptyList(bennu.Params) (*list, error) { return newList(), nil }
+func mountList() (*list, error)      { return newList("a", "b", "c"), nil }
+func mountEmptyList() (*list, error) { return newList(), nil }
 
 // mountDupList gives two items one id, a duplicate key.
-func mountDupList(bennu.Params) (*list, error) {
+func mountDupList() (*list, error) {
 	l := newList("a", "b")
 	l.Items[1].ID = l.Items[0].ID
 	return l, nil

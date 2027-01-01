@@ -14,11 +14,11 @@ import (
 // TestChoresTreeMatchesRender checks that stitching the tree gives templ's render, mounted and filled.
 func TestChoresTreeMatchesRender(t *testing.T) {
 	lv := livectx.New(t.Context(), "/chores", &url.URL{Path: "/chores"}, nil, false)
-	mounted, err := mountChores(livectx.ParamsOf(lv))
+	mounted, err := mountChores()
 	if err != nil {
 		t.Fatal(err)
 	}
-	filled, err := mountChores(livectx.ParamsOf(lv))
+	filled, err := mountChores()
 	if err != nil {
 		t.Fatal(err)
 	}

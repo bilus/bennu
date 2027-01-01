@@ -26,7 +26,7 @@ type newsPage struct {
 	label string
 }
 
-func mountNewsPage(bennu.Params) (*newsPage, error) {
+func mountNewsPage() (*newsPage, error) {
 	return &newsPage{Actor: bennu.Actor{}, label: "old"}, nil
 }
 

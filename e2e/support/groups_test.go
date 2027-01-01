@@ -33,11 +33,11 @@ func (e groupsEvent) List(name string) ([]string, bool) {
 // render for both the mounted form and the filled form.
 func TestGroupsTreeMatchesRender(t *testing.T) {
 	lv := livectx.New(t.Context(), "/groups", &url.URL{Path: "/groups"}, nil, false)
-	mounted, err := mountGroups(livectx.ParamsOf(lv))
+	mounted, err := mountGroups()
 	if err != nil {
 		t.Fatal(err)
 	}
-	filled, err := mountGroups(livectx.ParamsOf(lv))
+	filled, err := mountGroups()
 	if err != nil {
 		t.Fatal(err)
 	}

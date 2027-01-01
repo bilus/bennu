@@ -32,7 +32,7 @@ func devServer(t *testing.T, warn bool, opts ...bennu.AppOption) *httptest.Serve
 	t.Helper()
 	app := newApp(t, opts...)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func(bennu.Params) (*testfixtures.DevProbe, error) {
+	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func() (*testfixtures.DevProbe, error) {
 		return &testfixtures.DevProbe{Left: 2, WarnsAtMount: warn}, nil
 	}))
 	mux.Handle(app.Socket())
@@ -217,11 +217,8 @@ func TestDevtoolsJoinKeepsADeadRenderCrash(t *testing.T) {
 func TestJoinCrashRepliesJoinCrashed(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func(p bennu.Params) (*testfixtures.DevProbe, error) {
-		if p.Connected() {
-			return nil, errors.New("no database")
-		}
-		return testfixtures.NewDevProbe(), nil
+	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func() (*testfixtures.DevProbe, error) {
+		return &testfixtures.DevProbe{Left: 2, WarnsAtMount: false, FailsJoin: true}, nil
 	}))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
@@ -239,11 +236,8 @@ func TestJoinCrashRepliesJoinCrashed(t *testing.T) {
 func TestDevtoolsShowsAJoinCrash(t *testing.T) {
 	app := newApp(t, devtool.Enable())
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func(p bennu.Params) (*testfixtures.DevProbe, error) {
-		if p.Connected() {
-			return nil, errors.New("no database")
-		}
-		return testfixtures.NewDevProbe(), nil
+	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func() (*testfixtures.DevProbe, error) {
+		return &testfixtures.DevProbe{Left: 2, WarnsAtMount: false, FailsJoin: true}, nil
 	}))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
@@ -272,7 +266,7 @@ func TestDevtoolsShowsThePlaceOfAValuesError(t *testing.T) {
 		}
 		return testfixtures.DevProbePage(lv, p)
 	}
-	mux.Handle(app.Handler("/probe", page, func(bennu.Params) (*testfixtures.DevProbe, error) {
+	mux.Handle(app.Handler("/probe", page, func() (*testfixtures.DevProbe, error) {
 		return testfixtures.NewDevProbe(), nil
 	}))
 	mux.Handle(app.Socket())
@@ -310,14 +304,11 @@ func TestDevtoolsShowsAnInvalidEvent(t *testing.T) {
 // TestDevtoolsJoinCrashStaysAnError checks that devtools' own failed join
 // still gets the error reply, so the client rejoins it.
 func TestDevtoolsJoinCrashStaysAnError(t *testing.T) {
-	app := newApp(t, bennu.WithDevTools(testfixtures.DevProbePage, func(p bennu.Params) (*testfixtures.DevProbe, error) {
-		if p.Connected() {
-			return nil, errors.New("devtools down")
-		}
-		return testfixtures.NewDevProbe(), nil
+	app := newApp(t, bennu.WithDevTools(testfixtures.DevProbePage, func() (*testfixtures.DevProbe, error) {
+		return &testfixtures.DevProbe{Left: 2, WarnsAtMount: false, FailsJoin: true}, nil
 	}))
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func(bennu.Params) (*testfixtures.DevProbe, error) {
+	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func() (*testfixtures.DevProbe, error) {
 		return testfixtures.NewDevProbe(), nil
 	}))
 	mux.Handle(app.Socket())
@@ -357,7 +348,7 @@ func (l *warningList) OnDown(bennu.Ctx, *bennu.CrashReport) {}
 func TestWithDevTools_ignoresEventsWithoutMethod(t *testing.T) {
 	srv := devServer(t, false, bennu.WithDevTools(func(_ bennu.Ctx, l *warningList) (*tree.Tree, error) {
 		return tree.New([]string{"<p>" + l.last + "</p>"}), nil
-	}, func(bennu.Params) (*warningList, error) { return &warningList{last: ""}, nil }))
+	}, func() (*warningList, error) { return &warningList{last: ""}, nil }))
 	conn := dial(t, srv)
 	devTopic := joinDevtools(t, srv, conn, fetch(t, srv.URL+"/probe"))
 	readFrame(t, conn, devTopic)
@@ -392,7 +383,7 @@ func TestWithGlobalViewDebugEvents_listsActorOfAnotherApp(t *testing.T) {
 			mux := http.NewServeMux()
 			mux.Handle(here.Handler("/probe", func(_ bennu.Ctx, p *totalPage) (*tree.Tree, error) {
 				return tree.New([]string{fmt.Sprintf("<p>%d</p>", p.total)}), nil
-			}, func(bennu.Params) (*totalPage, error) {
+			}, func() (*totalPage, error) {
 				return &totalPage{tally: far, total: 0}, nil
 			}))
 			mux.Handle(here.Socket())

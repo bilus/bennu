@@ -2,7 +2,6 @@
 
 package main
 
-import "github.com/bilus/bennu"
 
 // paths reaches one component by two routes.
 type paths struct {
@@ -15,4 +14,4 @@ type pathBox struct {
 }
 
 // mountPaths starts with a tick at 0.
-func mountPaths(bennu.Params) (*paths, error) { return &paths{}, nil }
+func mountPaths() (*paths, error) { return &paths{}, nil }

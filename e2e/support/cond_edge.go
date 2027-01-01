@@ -40,7 +40,7 @@ func newCondEdge(mode, count int, items []*item) *condEdge {
 }
 
 // mountCondEdge starts the page in mode 0, with the items one and two.
-func mountCondEdge(bennu.Params) (*condEdge, error) {
+func mountCondEdge() (*condEdge, error) {
 	return newCondEdge(0, 0, []*item{{ID: 1, Title: "one"}, {ID: 2, Title: "two"}}), nil
 }
 

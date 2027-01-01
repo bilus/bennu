@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - **Breaking:** Views get `OnMount(lv bennu.Ctx, p bennu.Params)` that replaces `Init`. An actor, including a view that embeds `bennu.Actor`, has `OnInit` instead of `Init`. Note: if a view is not an actor, its `OnInit` is never called.
+- **Breaking:** The factory of a view takes no arguments: `app.Handler(pattern, page, func() (*T, error))`. `OnMount` reads the request from its `bennu.Params`. The same holds for `bennu.WithDevTools`.
 
 ## [0.2.0] - 2027-01-01
 

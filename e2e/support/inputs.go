@@ -27,4 +27,4 @@ func (s *inputEvents) Touched(lv bennu.Ctx) { s.Blurs++ }
 // Changed counts the title form's change events.
 func (s *inputEvents) Changed(lv bennu.Ctx) { s.Changes++ }
 
-func mountInputEvents(bennu.Params) (*inputEvents, error) { return &inputEvents{}, nil }
+func mountInputEvents() (*inputEvents, error) { return &inputEvents{}, nil }

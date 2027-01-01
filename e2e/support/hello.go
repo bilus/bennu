@@ -12,6 +12,6 @@ type hello struct{}
 // helloTree gives the stateless template the state parameter Handler wants.
 func helloTree(lv bennu.Ctx, _ *hello) (*livegen.Tree, error) { return helloPageTree(lv) }
 
-func mountHello(bennu.Params) (*hello, error) {
+func mountHello() (*hello, error) {
 	return &hello{}, nil
 }

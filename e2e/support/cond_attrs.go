@@ -19,7 +19,7 @@ type condAttrs struct {
 func newCondAttrs() *condAttrs { return &condAttrs{Mode: "a", Items: []string{"x", "y"}} }
 
 // mountCondAttrs starts the page through newCondAttrs.
-func mountCondAttrs(bennu.Params) (*condAttrs, error) { return newCondAttrs(), nil }
+func mountCondAttrs() (*condAttrs, error) { return newCondAttrs(), nil }
 
 // Toggle flips On.
 func (c *condAttrs) Toggle(lv bennu.Ctx) { c.On = !c.On }

@@ -73,12 +73,12 @@ func (g *groups) Save(lv bennu.Ctx) {
 }
 
 // mountGroups initializes the page with no checked colors and the light shade selected.
-func mountGroups(bennu.Params) (*groups, error) {
+func mountGroups() (*groups, error) {
 	return &groups{Choice: form.New(choice{Shade: light})}, nil
 }
 
 // mountGroupsPreset initializes the page with red checked.
-func mountGroupsPreset(bennu.Params) (*groups, error) {
+func mountGroupsPreset() (*groups, error) {
 	return &groups{Choice: form.New(choice{Colors: []color{red}, Shade: light})}, nil
 }
 

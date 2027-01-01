@@ -31,11 +31,11 @@ func (e signupEvent) List(name string) ([]string, bool) {
 // TestSignupTreeMatchesRender checks that stitching the tree gives templ's render, empty and filled.
 func TestSignupTreeMatchesRender(t *testing.T) {
 	lv := livectx.New(t.Context(), "/signup", &url.URL{Path: "/signup"}, nil, false)
-	empty, err := mountSignup(livectx.ParamsOf(lv))
+	empty, err := mountSignup()
 	if err != nil {
 		t.Fatal(err)
 	}
-	filled, err := mountSignup(livectx.ParamsOf(lv))
+	filled, err := mountSignup()
 	if err != nil {
 		t.Fatal(err)
 	}

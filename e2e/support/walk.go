@@ -3,7 +3,6 @@
 package main
 
 import (
-	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/e2e/support/remote"
 )
 
@@ -12,6 +11,6 @@ type walk struct {
 	Hand remote.Hand
 }
 
-func mountWalk(bennu.Params) (*walk, error) {
+func mountWalk() (*walk, error) {
 	return &walk{}, nil
 }

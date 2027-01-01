@@ -208,7 +208,7 @@ func newDashboard(issues int) *Dashboard {
 	return d
 }
 
-func mountDashboard(bennu.Params) (*Dashboard, error) { return newDashboard(60), nil }
+func mountDashboard() (*Dashboard, error) { return newDashboard(60), nil }
 
 // Search does nothing; form binding has already updated Filter.
 func (d *Dashboard) Search(lv bennu.Ctx) {}

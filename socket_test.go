@@ -100,7 +100,7 @@ func openPipedDesk(t *testing.T, options ...bennu.AppOption) pipedDesk {
 	app := newApp(t, options...)
 	joined := make(chan bennu.PID, 1)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/desk", renderDeskPage, func(bennu.Params) (*deskPage, error) {
+	mux.Handle(app.Handler("/desk", renderDeskPage, func() (*deskPage, error) {
 		return &deskPage{Actor: bennu.Actor{}, label: "old", joined: joined}, nil
 	}))
 	mux.Handle(app.Socket())

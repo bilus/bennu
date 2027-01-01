@@ -15,18 +15,19 @@ import (
 // mux pattern to register it under along with the handler itself:
 // mux.Handle(app.Handler(...)). page is the tree function the bennu CLI writes
 // for the page's template. The pattern identifies the page in its
-// session tokens, so two pages cannot share one. Mount builds the state from
-// the request's data and runs on the GET, on the join, and on every reconnect.
-// A state's optional OnMount(lv Ctx, p Params) error runs after each mount, to load, call or subscribe.
+// session tokens, so two pages cannot share one. The factory builds a new
+// state on the GET, on the join, and on every reconnect. The state's optional
+// OnMount(lv Ctx, p Params) error runs after it, to read the request, load,
+// call or subscribe.
 func (app App) Handler[T any](
 	pattern string,
 	page func(lv Ctx, state *T) (*tree.Tree, error),
-	mount func(Params) (*T, error),
+	factory func() (*T, error),
 	options ...Option,
 ) (string, http.Handler) {
 	return newViewHandler(app, pattern, reflect.TypeFor[*T](),
 		func(lv Ctx, state any) (*tree.Tree, error) { return page(lv, state.(*T)) },
-		func(p Params) (any, error) { return mount(p) },
+		func() (any, error) { return factory() },
 		options)
 }
 
@@ -39,10 +40,10 @@ func newViewHandler(
 	name string,
 	state reflect.Type,
 	render func(lv Ctx, state any) (*tree.Tree, error),
-	mount func(Params) (any, error),
+	factory func() (any, error),
 	options []Option,
 ) (string, http.Handler) {
-	view := newView(name, state, render, mount)
+	view := newView(name, state, render, factory)
 	for _, opt := range options {
 		opt(view)
 	}

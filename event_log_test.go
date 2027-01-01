@@ -70,7 +70,7 @@ func TestWithEventLog_actorCallNamesItsCause(t *testing.T) {
 	app := newApp(t, bennu.WithEventLog(logger))
 	home := spawnVisits(t, app.Ctx(t.Context()), "home")
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/visit", renderVisitPage, func(bennu.Params) (*visitPage, error) { return &visitPage{label: "", home: home}, nil }))
+	mux.Handle(app.Handler("/visit", renderVisitPage, func() (*visitPage, error) { return &visitPage{label: "", home: home}, nil }))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()

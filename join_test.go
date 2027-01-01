@@ -22,13 +22,22 @@ import (
 	"github.com/bilus/bennu/livegen"
 )
 
-type greeting struct{}
+type greeting struct {
+	onMount func(lv bennu.Ctx, p bennu.Params) //exhaustruct:optional
+}
+
+func (g *greeting) OnMount(lv bennu.Ctx, p bennu.Params) error {
+	if g.onMount != nil {
+		g.onMount(lv, p)
+	}
+	return nil
+}
 
 func greetingPage(bennu.Ctx, *greeting) (*tree.Tree, error) {
 	return tree.New([]string{"<h1>Hello, world!</h1>"}), nil
 }
 
-func mountGreeting(bennu.Params) (*greeting, error) { return &greeting{}, nil }
+func mountGreeting() (*greeting, error) { return &greeting{}, nil }
 
 // TestJoinRepliesWithStatics checks the join sends the dead render's statics.
 func TestJoinRepliesWithStatics(t *testing.T) {
@@ -117,9 +126,8 @@ func TestMountConnectedOnJoin(t *testing.T) {
 	saw := make(chan bool, 2)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/hello", greetingPage, func(p bennu.Params) (*greeting, error) {
-		saw <- p.Connected()
-		return &greeting{}, nil
+	mux.Handle(app.Handler("/hello", greetingPage, func() (*greeting, error) {
+		return &greeting{onMount: func(lv bennu.Ctx, _ bennu.Params) { saw <- lv.Connected() }}, nil
 	}))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
@@ -155,9 +163,8 @@ func TestMountPathValuesOnJoin(t *testing.T) {
 	saw := make(chan string, 2)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/houses/{house}/thermostat", greetingPage, func(p bennu.Params) (*greeting, error) {
-		saw <- p.PathValue("house")
-		return &greeting{}, nil
+	mux.Handle(app.Handler("/houses/{house}/thermostat", greetingPage, func() (*greeting, error) {
+		return &greeting{onMount: func(_ bennu.Ctx, p bennu.Params) { saw <- p.PathValue("house") }}, nil
 	}))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
@@ -193,9 +200,8 @@ func TestSessionReachesTheJoin(t *testing.T) {
 	saw := make(chan string, 2)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/hello", greetingPage, func(p bennu.Params) (*greeting, error) {
-		saw <- p.Session("user")
-		return &greeting{}, nil
+	mux.Handle(app.Handler("/hello", greetingPage, func() (*greeting, error) {
+		return &greeting{onMount: func(_ bennu.Ctx, p bennu.Params) { saw <- p.Session("user") }}, nil
 	}, bennu.WithSession(func(*http.Request) (map[string]string, error) {
 		return map[string]string{"user": "101"}, nil
 	})))
@@ -509,7 +515,7 @@ func TestHandlerReceivesTheCtx(t *testing.T) {
 	saw := make(chan string, 1)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/houses/{house}/probe", testfixtures.ProbePage, func(bennu.Params) (*testfixtures.CtxProbe, error) {
+	mux.Handle(app.Handler("/houses/{house}/probe", testfixtures.ProbePage, func() (*testfixtures.CtxProbe, error) {
 		return testfixtures.NewCtxProbe(saw), nil
 	}))
 	mux.Handle(app.Socket())
@@ -535,7 +541,7 @@ func TestHandlerReceivesTheCtx(t *testing.T) {
 func TestUnlistedHandlerCrashes(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/probe", testfixtures.ProbePage, func(bennu.Params) (*testfixtures.CtxProbe, error) {
+	mux.Handle(app.Handler("/probe", testfixtures.ProbePage, func() (*testfixtures.CtxProbe, error) {
 		return testfixtures.NewCtxProbe(make(chan string, 1)), nil
 	}))
 	mux.Handle(app.Socket())
@@ -559,7 +565,7 @@ func TestHandlerReceivesItsParameters(t *testing.T) {
 	set := make(chan int, 1)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/set", testfixtures.SetterPage, func(bennu.Params) (*testfixtures.Setter, error) {
+	mux.Handle(app.Handler("/set", testfixtures.SetterPage, func() (*testfixtures.Setter, error) {
 		return testfixtures.NewSetter(set), nil
 	}))
 	mux.Handle(app.Socket())
@@ -587,7 +593,7 @@ func TestAJSONNumberReachesTheHandlerAsText(t *testing.T) {
 	set := make(chan int, 1)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/set", testfixtures.SetterPage, func(bennu.Params) (*testfixtures.Setter, error) {
+	mux.Handle(app.Handler("/set", testfixtures.SetterPage, func() (*testfixtures.Setter, error) {
 		return testfixtures.NewSetter(set), nil
 	}))
 	mux.Handle(app.Socket())
@@ -613,7 +619,7 @@ func TestAJSONNumberReachesTheHandlerAsText(t *testing.T) {
 func TestAValueThatDoesNotBindCrashes(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/set", testfixtures.SetterPage, func(bennu.Params) (*testfixtures.Setter, error) {
+	mux.Handle(app.Handler("/set", testfixtures.SetterPage, func() (*testfixtures.Setter, error) {
 		return testfixtures.NewSetter(make(chan int, 1)), nil
 	}))
 	mux.Handle(app.Socket())
@@ -661,7 +667,7 @@ func TestEventReachesANestedComponent(t *testing.T) {
 	ran := make(chan string, 1)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/board", pingBoardPage, func(bennu.Params) (*pingBoard, error) {
+	mux.Handle(app.Handler("/board", pingBoardPage, func() (*pingBoard, error) {
 		return &pingBoard{Left: pinger{ran: ran}, Right: pinger{ran: ran}}, nil
 	}))
 	mux.Handle(app.Socket())
@@ -687,7 +693,7 @@ func TestAnIDNamingNoComponentIsANoOp(t *testing.T) {
 	ran := make(chan string, 1)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/board", pingBoardPage, func(bennu.Params) (*pingBoard, error) {
+	mux.Handle(app.Handler("/board", pingBoardPage, func() (*pingBoard, error) {
 		return &pingBoard{Left: pinger{ran: ran}, Right: pinger{ran: ran}}, nil
 	}))
 	mux.Handle(app.Socket())
@@ -716,7 +722,7 @@ func TestAnEventForARowThatIsGoneIsANoOp(t *testing.T) {
 	ran := make(chan string, 1)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/board", pingBoardPage, func(bennu.Params) (*pingBoard, error) {
+	mux.Handle(app.Handler("/board", pingBoardPage, func() (*pingBoard, error) {
 		return &pingBoard{Left: pinger{ran: ran}, Right: pinger{ran: ran}}, nil
 	}))
 	mux.Handle(app.Socket())
@@ -745,7 +751,7 @@ func TestEventRunsTheHandler(t *testing.T) {
 	clicked := make(chan string, 1)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/click", testfixtures.ClickerPage, func(bennu.Params) (*testfixtures.Clicker, error) {
+	mux.Handle(app.Handler("/click", testfixtures.ClickerPage, func() (*testfixtures.Clicker, error) {
 		return testfixtures.NewClicker(clicked), nil
 	}))
 	mux.Handle(app.Socket())
@@ -847,7 +853,7 @@ func TestMetaOverridesTheQueryString(t *testing.T) {
 	set := make(chan int, 1)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/set", testfixtures.SetterPage, func(bennu.Params) (*testfixtures.Setter, error) {
+	mux.Handle(app.Handler("/set", testfixtures.SetterPage, func() (*testfixtures.Setter, error) {
 		return testfixtures.NewSetter(set), nil
 	}))
 	mux.Handle(app.Socket())
@@ -898,7 +904,7 @@ func styledPage(lv bennu.Ctx, s *styled) (*tree.Tree, error) {
 func TestEveryRenderWritesAStyleOnce(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/styled", styledPage, func(bennu.Params) (*styled, error) {
+	mux.Handle(app.Handler("/styled", styledPage, func() (*styled, error) {
 		return &styled{}, nil
 	}))
 	mux.Handle(app.Socket())

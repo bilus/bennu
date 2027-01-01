@@ -7,7 +7,11 @@ import (
 )
 
 // devProbe provides warning and panic handlers for the test page.
-type devProbe struct{ Left int }
+type devProbe struct {
+	Left int
+
+	failsJoin bool
+}
 
 // Warn records a low-stock warning with the remaining item count.
 func (p *devProbe) Warn(lv bennu.Ctx) { lv.Warn("low stock", "left", p.Left) }
@@ -18,24 +22,20 @@ func (p *devProbe) Take(lv bennu.Ctx) { p.Left-- }
 // Boom panics with the test value "boom".
 func (p *devProbe) Boom(lv bennu.Ctx) { panic("boom") }
 
-
 // mountDevProbe creates a probe with two items.
-func mountDevProbe(bennu.Params) (*devProbe, error) { return &devProbe{Left: 2}, nil }
+func mountDevProbe() (*devProbe, error) { return &devProbe{Left: 2}, nil }
 
-// OnMount records the warning "mounted".
+// OnMount records the warning "mounted", and panics with "connected mount boom" in a join that fails.
 func (p *devProbe) OnMount(lv bennu.Ctx, _ bennu.Params) error {
+	if p.failsJoin && lv.Connected() {
+		panic("connected mount boom")
+	}
 	lv.Warn("mounted")
 	return nil
 }
 
 // mountDevCrash crashes the page's dead render with a "mount boom" panic.
-func mountDevCrash(bennu.Params) (*devProbe, error) { panic("mount boom") }
+func mountDevCrash() (*devProbe, error) { panic("mount boom") }
 
-// mountDevJoinCrash panics with "connected mount boom" once connected, so
-// only the page's join crashes.
-func mountDevJoinCrash(p bennu.Params) (*devProbe, error) {
-	if p.Connected() {
-		panic("connected mount boom")
-	}
-	return &devProbe{Left: 2}, nil
-}
+// mountDevJoinCrash creates a probe whose join alone crashes.
+func mountDevJoinCrash() (*devProbe, error) { return &devProbe{Left: 2, failsJoin: true}, nil }

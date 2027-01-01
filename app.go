@@ -104,11 +104,11 @@ const devtoolsName = "devtools"
 // WithDevTools installs a development view alongside every page.
 // *T needs the methods OnWarn(Ctx, []Warning) and OnDown(Ctx, *CrashReport).
 // The report is nil when the page ends without a crash.
-func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Params) (*T, error)) AppOption {
+func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), factory func() (*T, error)) AppOption {
 	return func(o *appOptions) {
 		o.devtools = devtoolsView{newView(devtoolsName, reflect.TypeFor[*T](),
 			func(lv Ctx, state any) (*tree.Tree, error) { return render(lv, state.(*T)) },
-			func(p Params) (any, error) { return mount(p) })}
+			func() (any, error) { return factory() })}
 	}
 }
 

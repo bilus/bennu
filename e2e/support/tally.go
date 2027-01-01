@@ -51,18 +51,19 @@ type tallyPage struct {
 	Total   int
 	Reached string // "yes" once the echo called this view back
 
-	key     string
+	key     string // set by OnMount
 	tallies *tallies
 	tally   testactor.TallyRef // set by OnMount
 }
 
-// mount creates the page of the tally that the path names.
-func (ts *tallies) mount(p bennu.Params) (*tallyPage, error) {
-	return &tallyPage{Total: 0, Reached: "no", key: p.PathValue("key"), tallies: ts, tally: testactor.TallyRef{PID: bennu.PID{}, Name: ""}}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
+// mount creates the page of one of the tallies.
+func (ts *tallies) mount() (*tallyPage, error) {
+	return &tallyPage{Total: 0, Reached: "no", key: "", tallies: ts, tally: testactor.TallyRef{PID: bennu.PID{}, Name: ""}}, nil //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
-// OnMount subscribes to the tally's events and then reads its total.
-func (p *tallyPage) OnMount(lv bennu.Ctx, _ bennu.Params) error {
+// OnMount subscribes to the events of the tally that the path names and then reads its total.
+func (p *tallyPage) OnMount(lv bennu.Ctx, params bennu.Params) error {
+	p.key = params.PathValue("key")
 	if err := (testactor.TallyEventsTopic{Name: p.key}).Subscribe(lv, p); err != nil {
 		return fmt.Errorf("subscribe to the tally %s: %w", p.key, err)
 	}

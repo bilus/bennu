@@ -13,8 +13,12 @@ type twins struct {
 	Second *stream.Stream[string]
 }
 
-func mountTwins(p bennu.Params) (*twins, error) {
-	return newTwins(p.PathValue("name")), nil
+func mountTwins() (*twins, error) { return &twins{}, nil }
+
+// OnMount fills both streams under the name from the path.
+func (t *twins) OnMount(_ bennu.Ctx, p bennu.Params) error {
+	*t = *newTwins(p.PathValue("name"))
+	return nil
 }
 
 // newTwins returns two streams under the name, with two letters each.

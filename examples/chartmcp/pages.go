@@ -28,8 +28,9 @@ type chartView struct {
 
 	Chart Chart
 
-	id    string
-	actor ChartActorRef
+	pages *pages
+	id    string        // set by OnMount
+	actor ChartActorRef // set by OnMount
 }
 
 // newPages returns the handler of the live chart pages, with no charts.
@@ -71,15 +72,18 @@ func (p *pages) chart(id string) (ChartActorRef, error) {
 	return ref, nil
 }
 
-// mount creates the view of a shown chart; an unknown id is an error.
-func (p *pages) mount(params bennu.Params) (*chartView, error) {
-	id := params.PathValue("id")
-	ref, err := p.chart(id)
-	return &chartView{id: id, actor: ref}, err
-}
+// mount creates the view of a shown chart.
+func (p *pages) mount() (*chartView, error) { return &chartView{pages: p}, nil }
 
-// OnMount subscribes before it reads the chart, so no change between the two is lost.
-func (v *chartView) OnMount(lv bennu.Ctx, _ bennu.Params) error {
+// OnMount finds the chart that the path names; an unknown id is an error.
+// It subscribes before it reads the chart, so no change between the two is lost.
+func (v *chartView) OnMount(lv bennu.Ctx, p bennu.Params) error {
+	v.id = p.PathValue("id")
+	ref, err := v.pages.chart(v.id)
+	if err != nil {
+		return err
+	}
+	v.actor = ref
 	if err := (ChartEventsTopic{Name: v.id}).Subscribe(lv, v); err != nil {
 		return err
 	}

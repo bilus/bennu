@@ -21,6 +21,6 @@ func (s *start) Save(lv bennu.Ctx) {
 	s.Saved = "Hello, " + s.Profile.Name
 }
 
-func mountStart(bennu.Params) (*start, error) {
+func mountStart() (*start, error) {
 	return &start{}, nil
 }

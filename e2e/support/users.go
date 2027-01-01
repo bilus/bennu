@@ -108,8 +108,12 @@ type users struct {
 	Count   int
 }
 
-func mountUsers(p bennu.Params) (*users, error) {
-	return newUsers(dirs.get(p.PathValue("dir"))), nil
+func mountUsers() (*users, error) { return &users{}, nil }
+
+// OnMount loads the directory that the path names.
+func (u *users) OnMount(_ bennu.Ctx, p bennu.Params) error {
+	*u = *newUsers(dirs.get(p.PathValue("dir")))
+	return nil
 }
 
 // newUsers returns the page state over a directory, with its users as the rows.

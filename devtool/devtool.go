@@ -16,8 +16,8 @@ import (
 
 // Enable adds the devtools view to each page.
 func Enable() bennu.AppOption {
-	return bennu.WithDevTools(devtoolsPageTree, func(p bennu.Params) (*devtools, error) {
-		return newDevtools(p.URL.String(), nil), nil
+	return bennu.WithDevTools(devtoolsPageTree, func() (*devtools, error) {
+		return newDevtools("", nil), nil
 	})
 }
 
@@ -70,8 +70,9 @@ func newDevtools(url string, crash *bennu.CrashReport) *devtools {
 	return &devtools{Warnings: stream.New("warnings", warningKey), URL: url, Crash: crash}
 }
 
-// OnMount reads the session's crash report, if present.
-func (d *devtools) OnMount(lv bennu.Ctx, _ bennu.Params) error {
+// OnMount reads the page's URL and the session's crash report, if present.
+func (d *devtools) OnMount(lv bennu.Ctx, p bennu.Params) error {
+	d.URL = p.URL.String()
 	crash, ok, err := lv.LookupCrash()
 	if err != nil {
 		return err

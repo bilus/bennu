@@ -115,7 +115,7 @@ func (t *task) Undo(lv bennu.Ctx) {
 	t.Edit = form.New(taskForm{Title: t.Title})
 }
 
-func mountSignup(bennu.Params) (*signup, error) {
+func mountSignup() (*signup, error) {
 	return &signup{Items: []*task{
 		newTask("1", "Read the guide"),
 		newTask("2", "Try the example"),

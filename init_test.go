@@ -58,8 +58,8 @@ func (g *guest) OnMount(lv bennu.Ctx, p bennu.Params) error {
 	return nil
 }
 
-func mountGuest(book *guestbook, broken bool) func(bennu.Params) (*guest, error) {
-	return func(bennu.Params) (*guest, error) {
+func mountGuest(book *guestbook, broken bool) func() (*guest, error) {
+	return func() (*guest, error) {
 		book.add("mount")
 		return &guest{Actor: bennu.Actor{}, book: book, broken: broken, greeting: ""}, nil
 	}
@@ -108,7 +108,7 @@ func TestHandler_onMountErrorFailsView(t *testing.T) {
 	app := newApp(t)
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/on-mount", renderGuest, mountGuest(new(guestbook), true)))
-	mux.Handle(app.Handler("/mount", renderGuest, func(bennu.Params) (*guest, error) { return nil, errors.New("no guest list") }))
+	mux.Handle(app.Handler("/mount", renderGuest, func() (*guest, error) { return nil, errors.New("no guest list") }))
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 

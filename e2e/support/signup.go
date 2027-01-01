@@ -50,7 +50,7 @@ func (s *signup) Save(lv bennu.Ctx) {
 	s.Profile = profile{}
 }
 
-func mountSignup(bennu.Params) (*signup, error) { return &signup{}, nil }
+func mountSignup() (*signup, error) { return &signup{}, nil }
 
 // signupOnSubmit is the signup page state for a form without phx-change.
 type signupOnSubmit struct {
@@ -62,7 +62,7 @@ type signupOnSubmit struct {
 // Save runs the signup page's Save on the same fields.
 func (s *signupOnSubmit) Save(lv bennu.Ctx) { (*signup)(s).Save(lv) }
 
-func mountSignupOnSubmit(bennu.Params) (*signupOnSubmit, error) { return &signupOnSubmit{}, nil }
+func mountSignupOnSubmit() (*signupOnSubmit, error) { return &signupOnSubmit{}, nil }
 
 // confirmation is the state of /confirmation, with the saved email.
 type confirmation struct {
@@ -98,7 +98,7 @@ func (c *confirmation) Save(lv bennu.Ctx) {
 	c.Saved = c.Account.Email
 }
 
-func mountConfirmation(bennu.Params) (*confirmation, error) { return &confirmation{}, nil }
+func mountConfirmation() (*confirmation, error) { return &confirmation{}, nil }
 
 // assignment is the state of /assignment, with its form.
 type assignment struct {
@@ -118,6 +118,6 @@ func (p *person) Changed(lv bennu.Ctx) {}
 // Fill sets the name outside the form's events.
 func (a *assignment) Fill(lv bennu.Ctx) { a.Person.Name = "Grace" }
 
-func mountAssignment(bennu.Params) (*assignment, error) {
+func mountAssignment() (*assignment, error) {
 	return &assignment{Person: form.New(person{Name: "Ada"})}, nil
 }
