@@ -9,7 +9,7 @@ import (
 
 // Actor marks the struct that embeds it as an actor.
 //
-// A handler or an Init that calls its own actor waits forever.
+// A handler or an Init that calls its own actor gets no reply: the call fails after its time limit.
 //
 // Arguments and replies are not copied: treat a slice, a map or a pointer as
 // read-only once it has crossed to another actor or view.
@@ -43,7 +43,7 @@ type refShape interface {
 // Spawn starts an actor with factory's result as its state and returns its Ref after its Init.
 //
 // It returns the error of the factory or of Init. An Init that calls the
-// actor that spawns it waits forever.
+// actor that spawns it gets no reply: the call fails after its time limit.
 func Spawn[P interface {
 	actor.CallbackWitness[T]
 	Ref() R
