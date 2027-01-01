@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -13,7 +12,7 @@ import (
 // TestRawTreeMatchesRender compares both raw page states and the doctype page
 // with templ's render.
 func TestRawTreeMatchesRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/raw", &url.URL{Path: "/raw"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	for _, r := range []*raw{{Media: "all"}, {Media: "not all", Count: 3}} {
 		var b strings.Builder
 		if err := rawPage(lv, r).Render(lv, &b); err != nil {

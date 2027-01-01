@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -12,7 +11,7 @@ import (
 
 // TestPathsTreeMatchesRender checks that stitching the tree gives templ's render.
 func TestPathsTreeMatchesRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/paths", &url.URL{Path: "/paths"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	s, err := pathsFactory()
 	if err != nil {
 		t.Fatal(err)

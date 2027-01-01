@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"log"
 	"log/slog"
-	"net/url"
 	"sync"
 	"time"
 
@@ -140,9 +139,7 @@ func (e *Engine) RegisterView(name string, v interpreter.View) {
 
 // Ctx returns a context outside any view, whose calls reach the engine's actors.
 func (e *Engine) Ctx(ctx context.Context) livectx.Ctx {
-	root := new(url.URL)
-	root.Path = "/"
-	return e.withActors(livectx.New(ctx, "", root, nil, false))
+	return e.withActors(livectx.New(ctx, false))
 }
 
 // withActors returns lv with the engine's actor system.

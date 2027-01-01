@@ -150,8 +150,8 @@ func (p *treelessPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.Acto
 // TestRenderWithoutATreeCrashes requires the nil tree's error and the matching
 // phase for a nil tree from Render during a dead render, join or client event.
 func TestRenderWithoutATreeCrashes(t *testing.T) {
-	lv := livectx.New(t.Context(), "/p", &url.URL{Path: "/p"}, nil, false)
-	if _, r := interpreter.DeadRender(&treelessPage{Treeless: true}, lv); r == nil ||
+	lv := livectx.New(t.Context(), false)
+	if _, r := interpreter.DeadRender(&treelessPage{Treeless: true}, lv, livectx.NewParams("/p", &url.URL{Path: "/p"}, nil)); r == nil ||
 		r.Phase != interpreter.PhaseDeadRender || r.Message != noTree {
 		t.Fatalf("the dead render reported %+v", r)
 	}
@@ -202,8 +202,8 @@ func (p *collidingPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.Act
 
 // TestTwoStatesUnderOneIDCrashTheRender requires a crash naming the id, in the dead render and the join.
 func TestTwoStatesUnderOneIDCrashTheRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/p", &url.URL{Path: "/p"}, nil, false)
-	if _, r := interpreter.DeadRender(&collidingPage{}, lv); r == nil || !strings.Contains(r.Message, "Left") {
+	lv := livectx.New(t.Context(), false)
+	if _, r := interpreter.DeadRender(&collidingPage{}, lv, livectx.NewParams("/p", &url.URL{Path: "/p"}, nil)); r == nil || !strings.Contains(r.Message, "Left") {
 		t.Fatalf("the dead render reported %+v, want a crash naming Left", r)
 	}
 	joined, _ := interpreter.New(&collidingPage{}).Handle(event.Join{URL: "/p", ClientURL: "/p"})
@@ -251,8 +251,8 @@ func (p *renderPanicPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.A
 
 // TestDeadRenderReportsAPanic checks the phase, panic text, mounted state and frames.
 func TestDeadRenderReportsAPanic(t *testing.T) {
-	lv := livectx.New(t.Context(), "/p", &url.URL{Path: "/p"}, nil, false)
-	html, r := interpreter.DeadRender(&renderPanicPage{Left: 2}, lv)
+	lv := livectx.New(t.Context(), false)
+	html, r := interpreter.DeadRender(&renderPanicPage{Left: 2}, lv, livectx.NewParams("/p", &url.URL{Path: "/p"}, nil))
 	if html != "" || r == nil || r.Phase != interpreter.PhaseDeadRender || r.Message != "panic: boom" ||
 		!strings.Contains(r.State, "Left:2") || len(r.Frames) == 0 {
 		t.Fatalf("DeadRender = %q, %+v", html, r)

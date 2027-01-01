@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"reflect"
 	"regexp"
@@ -125,7 +124,7 @@ func pageEvents(t *testing.T, srv *httptest.Server, on bool) ([]string, error) {
 		return nil, err
 	}
 	dead := eventsIn(body)
-	lv := bennu.NewCtx(t.Context(), "/page", &url.URL{Path: "/page"}, nil, false)
+	lv := bennu.NewCtx(t.Context(), false)
 	tr, err := p.PageTree(lv, p.NewB(on))
 	if err != nil {
 		return nil, err

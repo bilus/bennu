@@ -5,6 +5,7 @@ package fixtures
 
 import (
 	"errors"
+	"strconv"
 
 	"github.com/bilus/bennu"
 	"github.com/bilus/bennu/internal/tree"
@@ -15,8 +16,8 @@ type CtxProbe struct{ saw chan string }
 
 func NewCtxProbe(saw chan string) *CtxProbe { return &CtxProbe{saw: saw} }
 
-// Right sends the "house" path value from lv on the probe's channel.
-func (p *CtxProbe) Right(lv bennu.Ctx) { p.saw <- lv.PathValue("house") }
+// Right sends whether lv is connected on the probe's channel.
+func (p *CtxProbe) Right(lv bennu.Ctx) { p.saw <- strconv.FormatBool(lv.Connected()) }
 
 // ProbePage makes the CtxProbe page's tree function available to tests.
 func ProbePage(lv bennu.Ctx, p *CtxProbe) (*tree.Tree, error) { return probePageTree(lv, p) }

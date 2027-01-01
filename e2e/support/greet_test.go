@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -15,7 +14,7 @@ import (
 // for both names. The first button writes =greet='s function, and the plain call
 // =@greet("page")= reuses it from the render's record.
 func TestGreetTreeMatchesRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/greet", &url.URL{Path: "/greet"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	for _, name := range []string{"alice", "bob"} {
 		g := &greeter{Name: name}
 		var b strings.Builder

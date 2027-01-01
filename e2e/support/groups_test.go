@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -32,7 +31,7 @@ func (e groupsEvent) List(name string) ([]string, bool) {
 // TestGroupsTreeMatchesRender checks that the stitched tree matches templ's
 // render for both the new form and the filled form.
 func TestGroupsTreeMatchesRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/groups", &url.URL{Path: "/groups"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	fresh, err := groupsFactory()
 	if err != nil {
 		t.Fatal(err)

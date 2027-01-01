@@ -4,7 +4,6 @@ package livegen_test
 
 import (
 	"fmt"
-	"net/url"
 	"testing"
 
 	"github.com/a-h/templ"
@@ -62,7 +61,7 @@ func (p *probe) Inc(livectx.Ctx) {}
 
 // TestOnNamesTheMethod checks an event name holds the method's key and the id from lv.
 func TestOnNamesTheMethod(t *testing.T) {
-	lv := livectx.New(t.Context(), "/", &url.URL{Path: "/"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	p := &probe{}
 	if got := livegen.On(lv, "Inc", p.Inc); got != "Inc" {
 		t.Fatalf("On gave %q, want Inc", got)

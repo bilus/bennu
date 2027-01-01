@@ -48,8 +48,8 @@ type crashPanel struct {
 
 func (crashPanel) New() (any, error) { return &crashPanel{hello: hello{}, message: ""}, nil }
 
-func (p *crashPanel) OnMount(lv livectx.Ctx, _ livectx.Params) error {
-	crash, _, err := lv.LookupCrash()
+func (p *crashPanel) OnMount(_ livectx.Ctx, params livectx.Params) error {
+	crash, _, err := params.LookupCrash()
 	p.message = crash.Message
 	return err
 }

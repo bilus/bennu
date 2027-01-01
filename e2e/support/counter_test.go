@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -14,7 +13,7 @@ import (
 // TestCounterTreeMatchesRender checks the hand-written tree against templ's
 // render: stitching the tree must reproduce the render's bytes for the same count.
 func TestCounterTreeMatchesRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/counter", &url.URL{Path: "/counter"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	c := &counter{Count: 3}
 	var b strings.Builder
 	if err := counterPage(lv, c).Render(lv, &b); err != nil {
@@ -34,7 +33,7 @@ func TestCounterTreeMatchesRender(t *testing.T) {
 // handlers and reaches them: =Inc= through the table moves the count.
 func TestCounterHandlers(t *testing.T) {
 	c := &counter{}
-	lv := livectx.New(t.Context(), "/counter", &url.URL{Path: "/counter"}, nil, true)
+	lv := livectx.New(t.Context(), true)
 	table := c.DispatchTable()
 	if len(table) != 2 || table["Inc"] == nil || table["Dec"] == nil {
 		t.Fatalf("the table holds %d handlers, want Inc and Dec", len(table))

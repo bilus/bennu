@@ -160,9 +160,9 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 		if err := checkClientURL(u, j.ClientURL); err != nil {
 			return err
 		}
-		s.lv = livectx.WithCause(s.newCtx(j, u), cause.Next(id))
+		s.lv = livectx.WithCause(s.newCtx(), cause.Next(id))
 		if err := timed(&took.handler, func() error {
-			state, err := start(s.view, s.lv, j.Self)
+			state, err := start(s.view, s.lv, livectx.NewParams(j.View, u, j.Session), j.Self)
 			if err == nil {
 				s.state = state
 			}
@@ -418,8 +418,8 @@ func render(v View, lv livectx.Ctx, state any) (*tree.Tree, error) {
 
 // newCtx returns the context of a joined view, after every hook.
 // NOTE: It is the interpreter's one call of livectx.New, so no context skips the hooks.
-func (s *Interpreter) newCtx(j event.Join, u *url.URL) livectx.Ctx {
-	lv := livectx.New(s.ctx, j.View, u, j.Session, true)
+func (s *Interpreter) newCtx() livectx.Ctx {
+	lv := livectx.New(s.ctx, true)
 	for _, hook := range s.ctxHooks {
 		lv = hook(lv)
 	}
@@ -429,7 +429,7 @@ func (s *Interpreter) newCtx(j event.Join, u *url.URL) livectx.Ctx {
 // start creates the view's state and binds it to the process self.
 // It then runs the OnInit of a state with an Actor, and the OnMount of a state that has one.
 // An error of either returns the state too, for the crash report.
-func start(v View, lv livectx.Ctx, self actorsys.PID) (any, error) {
+func start(v View, lv livectx.Ctx, p livectx.Params, self actorsys.PID) (any, error) {
 	state, err := v.New()
 	if err != nil {
 		return nil, err
@@ -444,7 +444,7 @@ func start(v View, lv livectx.Ctx, self actorsys.PID) (any, error) {
 		}
 	}
 	if m, ok := state.(Mounter); ok {
-		if err := m.OnMount(lv, livectx.ParamsOf(lv)); err != nil {
+		if err := m.OnMount(lv, p); err != nil {
 			return state, fmt.Errorf("mount: %w", err)
 		}
 	}

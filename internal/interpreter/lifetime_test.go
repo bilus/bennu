@@ -115,7 +115,7 @@ func TestInterpreter_Handle_actorBoundAtJoinAlone(t *testing.T) {
 	joined := actorsys.PID{Node: "n", ID: 7}
 	v := &badgeView{lifetimePage: lifetimePage{}, seen: &seen}
 	u, _ := url.Parse("http://bennu.test/")
-	if _, report := interpreter.DeadRender(v, livectx.New(t.Context(), "/", u, nil, false)); report != nil {
+	if _, report := interpreter.DeadRender(v, livectx.New(t.Context(), false), livectx.NewParams("/", u, nil)); report != nil {
 		t.Fatalf("the dead render failed: %+v", report)
 	}
 	if _, dead := interpreter.New(v).Handle(event.Join{Self: joined}); dead {

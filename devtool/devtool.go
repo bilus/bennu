@@ -71,9 +71,9 @@ func newDevtools(url string, crash *bennu.CrashReport) *devtools {
 }
 
 // OnMount reads the page's URL and the session's crash report, if present.
-func (d *devtools) OnMount(lv bennu.Ctx, p bennu.Params) error {
+func (d *devtools) OnMount(_ bennu.Ctx, p bennu.Params) error {
 	d.URL = p.URL.String()
-	crash, ok, err := lv.LookupCrash()
+	crash, ok, err := p.LookupCrash()
 	if err != nil {
 		return err
 	}

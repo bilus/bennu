@@ -9,7 +9,7 @@ import "net/http"
 type Option func(*view)
 
 // WithSession supplies the session map during the initial HTTP render.
-// The signed token preserves this map as lv.Session for later mounts.
+// The signed token preserves this map for each later OnMount, which reads it with Params.Session.
 // Signing does not encrypt the map: the client can read its contents.
 // Keep the map small and do not include secrets.
 func WithSession(read func(r *http.Request) (map[string]string, error)) Option {

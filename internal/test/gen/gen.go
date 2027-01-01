@@ -369,7 +369,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"os"
 
 	"github.com/bilus/bennu"
@@ -385,7 +384,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	lv := bennu.NewCtx(context.Background(), "/", &url.URL{Path: "/"}, nil, false)
+	lv := bennu.NewCtx(context.Background(), false)
 	if err := json.NewEncoder(os.Stdout).Encode(test.RunSteps(lv, %s, %s, steps)); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

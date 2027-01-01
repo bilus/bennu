@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -13,7 +12,7 @@ import (
 
 // TestChoresTreeMatchesRender checks that stitching the tree gives templ's render, new and filled.
 func TestChoresTreeMatchesRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/chores", &url.URL{Path: "/chores"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	fresh, err := choresFactory()
 	if err != nil {
 		t.Fatal(err)

@@ -41,7 +41,7 @@ type page struct {
 
 func (p *page) New() (any, error) { return p, nil }
 
-func (p *page) OnMount(lv livectx.Ctx, _ livectx.Params) error {
+func (p *page) OnMount(lv livectx.Ctx, params livectx.Params) error {
 	p.inUse.Add(1)
 	defer p.inUse.Add(-1)
 	if p.gate != nil {
@@ -54,7 +54,7 @@ func (p *page) OnMount(lv livectx.Ctx, _ livectx.Params) error {
 		lv.Warn("scripted page warning")
 	}
 	p.mu.Lock()
-	p.urls = append(p.urls, lv.URL.String())
+	p.urls = append(p.urls, params.URL.String())
 	p.lv = lv
 	p.mu.Unlock()
 	return p.err

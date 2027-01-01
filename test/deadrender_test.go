@@ -3,7 +3,6 @@
 package test_test
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -14,7 +13,7 @@ import (
 
 // TestDeadRenderWritesTheHTML checks the dead render's HTML shows the count.
 func TestDeadRenderWritesTheHTML(t *testing.T) {
-	lv := bennu.NewCtx(t.Context(), "/clicker", &url.URL{Path: "/clicker"}, nil, false)
+	lv := bennu.NewCtx(t.Context(), false)
 	c := testfixtures.NewClicker(make(chan string, 1))
 	if got := string(test.DeadRender(t, lv, testfixtures.ClickerPage, c)); !strings.HasSuffix(got, ">0</button>") {
 		t.Fatalf("DeadRender = %q, want the button with the count 0", got)

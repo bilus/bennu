@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net/url"
 	"reflect"
 	"strings"
 	"sync"
@@ -524,9 +523,7 @@ func (s *ActorSystem) run(p *actorProcess) {
 		close(p.ended)
 		p.kill() // frees the context of an actor whose start failed
 	}()
-	root := new(url.URL)
-	root.Path = "/"
-	lv := livectx.WithActors(livectx.New(p.ctx, "", root, nil, false), s)
+	lv := livectx.WithActors(livectx.New(p.ctx, false), s)
 	var dispatch actor.DispatchFn
 	p.err = safe.Run(func() (err error) {
 		dispatch, err = p.spec.New(lv, p.self)

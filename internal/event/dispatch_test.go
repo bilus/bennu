@@ -3,7 +3,6 @@
 package event_test
 
 import (
-	"net/url"
 	"slices"
 	"testing"
 
@@ -35,7 +34,7 @@ func send(t *testing.T, lv livectx.Ctx, name string) {
 
 // TestDispatchReachesTheRecordedComponent checks events at Left and Left.Inner reach their components, and Right none.
 func TestDispatchReachesTheRecordedComponent(t *testing.T) {
-	lv := livectx.New(t.Context(), "/p", &url.URL{Path: "/p"}, nil, true)
+	lv := livectx.New(t.Context(), true)
 	left, inner := &tally{}, &tally{}
 	lv.WithField("Left").Target(left)
 	lv.WithField("Left").WithField("Inner").Target(inner)
@@ -49,7 +48,7 @@ func TestDispatchReachesTheRecordedComponent(t *testing.T) {
 
 // TestDispatchSkipsThePageAndTheDeadRender checks a component recorded at the page's id or in a dead render gets no event.
 func TestDispatchSkipsThePageAndTheDeadRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/p", &url.URL{Path: "/p"}, nil, true)
+	lv := livectx.New(t.Context(), true)
 	page := &tally{}
 	lv.Target(page)
 	m, err := event.TargetMethod("Inc")
@@ -59,7 +58,7 @@ func TestDispatchSkipsThePageAndTheDeadRender(t *testing.T) {
 	if err := event.DispatchClientEvent(lv, struct{}{}, event.NewClientEvent(m, nil)); err == nil {
 		t.Fatal("an event for a page without the entry passed, want an error")
 	}
-	dead := livectx.New(t.Context(), "/p", &url.URL{Path: "/p"}, nil, false)
+	dead := livectx.New(t.Context(), false)
 	left := &tally{}
 	dead.WithField("Left").Target(left)
 	send(t, dead, "Left:Inc")
@@ -80,7 +79,7 @@ func (p *probe) DispatchTable() event.Table {
 
 // TestDispatchReachesAnEscapedID checks an escaped id's event reaches its component, under the render's id.
 func TestDispatchReachesAnEscapedID(t *testing.T) {
-	lv := livectx.New(t.Context(), "/p", &url.URL{Path: "/p"}, nil, true)
+	lv := livectx.New(t.Context(), true)
 	for _, id := range []string{"a/b", "50%"} {
 		p := &probe{}
 		at := lv.WithID(id).Target(p).ID().String()

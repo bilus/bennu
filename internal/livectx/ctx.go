@@ -5,7 +5,6 @@ package livectx
 
 import (
 	"context"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -13,20 +12,9 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// Ctx supplies callbacks with the process context and page information
-// alongside their state.
+// Ctx supplies callbacks with the context of the view's process.
 type Ctx struct {
 	context.Context
-
-	// URL is the page's original URL from the dead render.
-	URL *url.URL
-
-	// pathValues holds the route pattern's wildcards, coming from
-	// http.Request.PathValue.
-	pathValues map[string]string
-
-	// session holds the session values by key.
-	session map[string]string
 
 	connected bool
 
@@ -59,82 +47,27 @@ type Ctx struct {
 // a join, in event handlers etc. Guard expensive side effects with it in OnMount.
 func (c Ctx) Connected() bool { return c.connected }
 
-// PathValue returns the value the route's {name} wildcard matched, or "".
-func (c Ctx) PathValue(name string) string { return c.pathValues[name] }
-
-// Session returns the session value under key, or "" when the session has
-// no such key. A page has a session once WithSession registers its read.
-func (c Ctx) Session(key string) string { return c.session[key] }
-
 // New creates a context for a dead render or a connected process.
-// A dead render supplies the request URL and session; a connected
-// process uses the URL and session from its join message.
-func New(
-	ctx context.Context,
-	pattern string,
-	u *url.URL,
-	session map[string]string,
-	connected bool,
-) Ctx {
-	return newCtx(ctx, u, pathValues(pattern, u.Path), session, PageID(), connected)
-}
+func New(ctx context.Context, connected bool) Ctx { return newCtx(ctx, PageID(), connected) }
 
-// Connect returns a connected context for lv's request, with tables of its own.
+// Connect returns a connected copy of lv, with tables of its own.
 func Connect(lv Ctx) Ctx {
-	connected := WithActors(newCtx(lv.Context, lv.URL, lv.pathValues, lv.session, lv.id, true), lv.actors)
+	connected := WithActors(newCtx(lv.Context, lv.id, true), lv.actors)
 	return connected.WithActorCallTimeout(lv.callTimeout)
 }
 
 // newCtx creates a context with fresh stream refs, warnings, targets and paths.
-func newCtx(
-	ctx context.Context,
-	u *url.URL,
-	pathValues, session map[string]string,
-	id ID,
-	connected bool,
-) Ctx {
+func newCtx(ctx context.Context, id ID, connected bool) Ctx {
 	paths := &strings.Builder{}
 	return Ctx{
-		Context:    ctx,
-		URL:        u,
-		pathValues: pathValues,
-		session:    session,
-		connected:  connected,
-		id:         ID{text: id.text, buf: paths},
-		paths:      paths,
-		refs:       new(int),
-		warnings:   newWarnings(connected),
-		targets:    newTargets(connected),
+		Context:   ctx,
+		connected: connected,
+		id:        ID{text: id.text, buf: paths},
+		paths:     paths,
+		refs:      new(int),
+		warnings:  newWarnings(connected),
+		targets:   newTargets(connected),
 	}
-}
-
-// pathValues matches path against a route pattern: names come from the
-// pattern's wildcards, values from the path. A {name...} tail takes the
-// joined rest, and {$} takes nothing.
-func pathValues(pattern, path string) map[string]string {
-	values := map[string]string{}
-	segs := segments(path)
-	for i, part := range segments(pattern) {
-		if len(part) < 2 || part[0] != '{' || part[len(part)-1] != '}' {
-			continue
-		}
-		name := part[1 : len(part)-1]
-		if wild, ok := strings.CutSuffix(name, "..."); ok {
-			if i < len(segs) {
-				values[wild] = strings.Join(segs[i:], "/")
-			}
-			return values
-		}
-		if name != "$" && i < len(segs) {
-			values[name] = segs[i]
-		}
-	}
-	return values
-}
-
-// segments splits a path or a route pattern at its inner slashes.
-func segments(path string) []string {
-	return strings.Split(strings.Trim(path, "/"), "/")
 }
 
 // WithID returns the Ctx of the component at the path, qualified by the escaped id, as in Panel#x.

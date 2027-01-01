@@ -509,20 +509,20 @@ func replyEvent(t *testing.T, conn *websocket.Conn) string {
 	return string(frame[3])
 }
 
-// TestHandlerReceivesTheCtx checks the handler gets the process's =lv=: the
-// route has a wildcard, and the handler reads it.
+// TestHandlerReceivesTheCtx checks the handler gets the connected lv of the
+// process.
 func TestHandlerReceivesTheCtx(t *testing.T) {
 	saw := make(chan string, 1)
 	app := newApp(t)
 	mux := http.NewServeMux()
-	mux.Handle(app.Handler("/houses/{house}/probe", testfixtures.ProbePage, func() (*testfixtures.CtxProbe, error) {
+	mux.Handle(app.Handler("/probe", testfixtures.ProbePage, func() (*testfixtures.CtxProbe, error) {
 		return testfixtures.NewCtxProbe(saw), nil
 	}))
 	mux.Handle(app.Socket())
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	conn, id := probeJoined(t, srv, "/houses/mine/probe")
+	conn, id := probeJoined(t, srv, "/probe")
 	defer conn.Close()
 	event := fmt.Sprintf(`["1","2","lv:%s","event",{"type":"click","event":"Right","value":{}}]`, id)
 	if err := conn.WriteMessage(websocket.TextMessage, []byte(event)); err != nil {
@@ -531,8 +531,8 @@ func TestHandlerReceivesTheCtx(t *testing.T) {
 	if got := replyEvent(t, conn); got != `"phx_reply"` {
 		t.Fatalf("the event answered %s, want phx_reply", got)
 	}
-	if got := <-saw; got != "mine" {
-		t.Fatalf("the handler saw house %q, want mine", got)
+	if got := <-saw; got != "true" {
+		t.Fatalf("the handler saw connected = %s, want true", got)
 	}
 }
 

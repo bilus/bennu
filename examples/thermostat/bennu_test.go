@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -13,7 +12,7 @@ import (
 // TestThermostatTreeMatchesRender checks the render tree is marshalled to the same
 // HTML as the static template.
 func TestThermostatTreeMatchesRender(t *testing.T) {
-	lv := bennu.NewCtx(t.Context(), "/thermostat", &url.URL{Path: "/thermostat"}, nil, false)
+	lv := bennu.NewCtx(t.Context(), false)
 	th := &Thermostat{Temperature: 70}
 	var b strings.Builder
 	if err := thermostatPage(lv, th).Render(lv, &b); err != nil {

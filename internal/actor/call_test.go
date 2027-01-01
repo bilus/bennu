@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"slices"
 	"testing"
 
@@ -60,7 +59,7 @@ func process(id uint64) actorsys.ActorAddress { return actor.NewAddress[reader](
 func at(id uint64) actorsys.PID { return actorsys.PID{Node: "n", ID: id} }
 
 func ctxAt(d *desk) livectx.Ctx {
-	return livectx.WithActors(livectx.New(context.Background(), "", new(url.URL), nil, false), d)
+	return livectx.WithActors(livectx.New(context.Background(), false), d)
 }
 
 func TestCall_returnsTypedReply(t *testing.T) {
@@ -105,7 +104,7 @@ func TestSend_queuesOnProcess(t *testing.T) {
 }
 
 func TestCall_errorWithoutActorSystem(t *testing.T) {
-	bare := livectx.New(context.Background(), "", new(url.URL), nil, false)
+	bare := livectx.New(context.Background(), false)
 	const want = "livectx: the context has no actor system"
 	if _, err := actor.Call[int](bare, process(4), "Count", nil); err == nil || err.Error() != want {
 		t.Fatalf("Call = %v; want %s", err, want)

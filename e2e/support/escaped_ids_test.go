@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -12,7 +11,7 @@ import (
 
 // TestEscapedIDsTreeMatchesRender checks that stitching the tree gives templ's render.
 func TestEscapedIDsTreeMatchesRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/escaped-ids", &url.URL{Path: "/escaped-ids"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	s, err := escapedIDsFactory()
 	if err != nil {
 		t.Fatal(err)

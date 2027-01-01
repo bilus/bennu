@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -30,7 +29,7 @@ func (e signupEvent) List(name string) ([]string, bool) {
 
 // TestSignupTreeMatchesRender checks that stitching the tree gives templ's render, empty and filled.
 func TestSignupTreeMatchesRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/signup", &url.URL{Path: "/signup"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	empty, err := signupFactory()
 	if err != nil {
 		t.Fatal(err)

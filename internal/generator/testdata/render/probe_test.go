@@ -4,7 +4,6 @@ package fixture_test
 
 import (
 	"encoding/json"
-	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -39,7 +38,7 @@ func TestProbe(t *testing.T) {
 
 // render renders a case with templ and as a tree.
 func render(t *testing.T, c fixture.Case, s *fixture.S) rendering {
-	lv := bennu.NewCtx(t.Context(), "/p", &url.URL{Path: "/p"}, nil, false)
+	lv := bennu.NewCtx(t.Context(), false)
 	var b strings.Builder
 	if err := c.Render(lv, s).Render(lv, &b); err != nil {
 		return rendering{Error: "templ: " + err.Error()}

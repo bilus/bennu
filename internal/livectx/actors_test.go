@@ -2,7 +2,6 @@ package livectx_test
 
 import (
 	"context"
-	"net/url"
 	"testing"
 	"time"
 
@@ -51,7 +50,7 @@ func TestCall_defaultTimeout(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			system := &clock{wait: 0}
-			lv := livectx.WithActors(livectx.New(t.Context(), "", new(url.URL), nil, false), system)
+			lv := livectx.WithActors(livectx.New(t.Context(), false), system)
 			if _, err := livectx.Call(c.lv(lv), actorsys.ActorAddress{PID: actorsys.PID{Node: "n", ID: 1}, Name: "", Spec: ""}, actorsys.Message{Name: "Total", Args: nil}); err != nil {
 				t.Fatal(err)
 			}

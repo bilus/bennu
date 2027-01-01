@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -12,7 +11,7 @@ import (
 
 // TestUsersTreeMatchesRender checks the two renders agree and the tree consumes the stream.
 func TestUsersTreeMatchesRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/users", &url.URL{Path: "/users"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	u := newUsers(newDirectory("ada", "grace"))
 	var b strings.Builder
 	if err := usersPage(lv, u).Render(lv, &b); err != nil {

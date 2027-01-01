@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -24,7 +23,7 @@ func TestWalkPageHasNoTable(t *testing.T) {
 // TestWalkTreeMatchesRender checks the page's tree stitches to templ's render,
 // with the hand's markup inside.
 func TestWalkTreeMatchesRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/walk", &url.URL{Path: "/walk"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	w := &walk{Hand: remote.Hand{Count: 3}}
 	var b strings.Builder
 	if err := walkPage(lv, w).Render(lv, &b); err != nil {

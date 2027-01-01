@@ -3,7 +3,6 @@
 package livectx_test
 
 import (
-	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -15,23 +14,10 @@ import (
 	"pgregory.net/rapid"
 )
 
-// pathCase is a test case of TestPathValue.
-type pathCase struct{ Pattern, Path, Name, Want string }
-
-// TestPathValue checks PathValue's answer for each test case.
-func TestPathValue(t *testing.T) {
-	for _, c := range testcases.Read[pathCase](t, "testdata/testcases/path-values.yaml") {
-		lv := livectx.New(t.Context(), c.Pattern, &url.URL{Path: c.Path}, nil, true)
-		if got := lv.PathValue(c.Name); got != c.Want {
-			t.Errorf("PathValue(%q) over %q and %q = %q, want %q", c.Name, c.Pattern, c.Path, got, c.Want)
-		}
-	}
-}
-
 // TestWithIDQualifiesThePath checks WithID adds # and its id after the path,
 // and leaves its receiver as it was.
 func TestWithIDQualifiesThePath(t *testing.T) {
-	page := livectx.New(t.Context(), "/board", &url.URL{Path: "/board"}, nil, true)
+	page := livectx.New(t.Context(), true)
 	box := page.WithField("Box")
 	if got := box.WithID("x").ID().String(); got != "Box#x" {
 		t.Fatalf("WithID after a field gave %q, want Box#x", got)
@@ -46,7 +32,7 @@ func TestWithIDQualifiesThePath(t *testing.T) {
 
 // TestWithIDKeepsSiblingsApart checks two qualifiers of one path keep their own ids.
 func TestWithIDKeepsSiblingsApart(t *testing.T) {
-	page := livectx.New(t.Context(), "/board", &url.URL{Path: "/board"}, nil, true)
+	page := livectx.New(t.Context(), true)
 	box := page.WithField("Box")
 	a, b := box.WithID("a"), box.WithID("b")
 	if a.ID().String() != "Box#a" || b.ID().String() != "Box#b" {
@@ -56,7 +42,7 @@ func TestWithIDKeepsSiblingsApart(t *testing.T) {
 
 // TestWithinReplacesTheID checks Within on a component's lv.
 func TestWithinReplacesTheID(t *testing.T) {
-	page := livectx.New(t.Context(), "/board", &url.URL{Path: "/board"}, nil, true)
+	page := livectx.New(t.Context(), true)
 	id, err := livectx.ParseID("Box.Inner")
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +55,7 @@ func TestWithinReplacesTheID(t *testing.T) {
 // TestWithIDEscapesTheID checks each id's text, and that ParseID accepts it.
 func TestWithIDEscapesTheID(t *testing.T) {
 	type testCase struct{ Description, ID, ExpectedText string }
-	page := livectx.New(t.Context(), "/b", &url.URL{Path: "/b"}, nil, true)
+	page := livectx.New(t.Context(), true)
 	for _, c := range testcases.Read[testCase](t, "testdata/testcases/with-id.yaml") {
 		t.Run(c.Description, func(t *testing.T) {
 			got := page.WithID(c.ID).ID().String()
@@ -85,7 +71,7 @@ func TestWithIDEscapesTheID(t *testing.T) {
 
 // TestWithIDKeepsEveryIDApart checks two different ids never share a text.
 func TestWithIDKeepsEveryIDApart(t *testing.T) {
-	page := livectx.New(t.Context(), "/b", &url.URL{Path: "/b"}, nil, true)
+	page := livectx.New(t.Context(), true)
 	id := rapid.Custom(func(rt *rapid.T) string {
 		return string(rapid.SliceOf(rapid.SampledFrom([]byte("a02356ABDF%/:?&=[\r\n\x00\xff"))).Draw(rt, "bytes"))
 	})
@@ -112,7 +98,7 @@ func browserSafe(s string) bool {
 
 // TestWithIDEscapesControlsAndInvalidBytes checks escapes of control characters and invalid UTF-8 bytes.
 func TestWithIDEscapesControlsAndInvalidBytes(t *testing.T) {
-	page := livectx.New(t.Context(), "/b", &url.URL{Path: "/b"}, nil, true)
+	page := livectx.New(t.Context(), true)
 	for id, want := range map[string]string{
 		"a\rb": "#a%0Db", "a\nb": "#a%0Ab", "x\x00y": "#x%00y", "a\x7fb": "#a%7Fb",
 		"\xff": "#%FF", "\uFFFD": "#\uFFFD", "é": "#é",
@@ -150,7 +136,7 @@ func walk(lv livectx.Ctx, steps ...step) livectx.Ctx {
 
 // TestWithFieldWritesThePath checks the text of each path, escapes included.
 func TestWithFieldWritesThePath(t *testing.T) {
-	page := livectx.New(t.Context(), "/b", &url.URL{Path: "/b"}, nil, true)
+	page := livectx.New(t.Context(), true)
 	for _, c := range []struct {
 		steps []step
 		want  string
@@ -177,7 +163,7 @@ func TestWithFieldWritesThePath(t *testing.T) {
 
 // TestWithFieldKeepsEveryPathApart checks two different paths never share a text.
 func TestWithFieldKeepsEveryPathApart(t *testing.T) {
-	page := livectx.New(t.Context(), "/b", &url.URL{Path: "/b"}, nil, true)
+	page := livectx.New(t.Context(), true)
 	text := rapid.Custom(func(rt *rapid.T) string {
 		return string(rapid.SliceOf(rapid.SampledFrom([]byte("a0123456789ABCDEF%/:?&=.[]()#\r\x00\xff"))).Draw(rt, "bytes"))
 	})
@@ -202,7 +188,7 @@ func TestWithFieldKeepsEveryPathApart(t *testing.T) {
 
 // TestASiblingKeepsItsText checks paths that share a prefix keep their own texts.
 func TestASiblingKeepsItsText(t *testing.T) {
-	page := livectx.New(t.Context(), "/b", &url.URL{Path: "/b"}, nil, true)
+	page := livectx.New(t.Context(), true)
 	row := page.WithField("Rows").WithKey(1)
 	cells := row.WithField("Cells").WithKey(7)
 	others := row.WithField("Others").WithKey(7)
@@ -227,7 +213,7 @@ func TestAnIDOutsideARenderExtends(t *testing.T) {
 
 // TestAChainAllocatesNothing checks a row's path costs no allocation once the builder has grown.
 func TestAChainAllocatesNothing(t *testing.T) {
-	page := livectx.New(t.Context(), "/b", &url.URL{Path: "/b"}, nil, true)
+	page := livectx.New(t.Context(), true)
 	if n := testing.AllocsPerRun(100, func() { page.WithField("Rows").WithKey("a").WithField("Cells").WithKey("b") }); n != 0 {
 		t.Fatalf("a four-step chain made %v allocations, want none", n)
 	}
@@ -235,12 +221,12 @@ func TestAChainAllocatesNothing(t *testing.T) {
 
 // TestNextStreamRefCountsPerPage counts a page's refs across its nested components.
 func TestNextStreamRefCountsPerPage(t *testing.T) {
-	page := livectx.New(t.Context(), "/board", &url.URL{Path: "/board"}, nil, true)
+	page := livectx.New(t.Context(), true)
 	refs := []string{page.NextStreamRef(), page.WithID("Left").NextStreamRef(), page.NextStreamRef()}
 	if want := []string{"0", "1", "2"}; !slices.Equal(refs, want) {
 		t.Errorf("the page's refs are %v, want %v", refs, want)
 	}
-	other := livectx.New(t.Context(), "/board", &url.URL{Path: "/board"}, nil, true)
+	other := livectx.New(t.Context(), true)
 	if got := other.NextStreamRef(); got != "0" {
 		t.Errorf("another page's first ref is %q, want 0", got)
 	}

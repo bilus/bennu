@@ -128,7 +128,7 @@ func TestCall_refusesCallbackOfView(t *testing.T) {
 	desk := livegen.NewActorAddress[deskPage](page, "")
 	for method, args := range map[string][]any{
 		"OnInit":  nil,
-		"OnMount": {bennu.NewParams("/desk", new(url.URL), nil, true)},
+		"OnMount": {bennu.NewParams("/desk", new(url.URL), nil)},
 	} {
 		if _, err := livegen.Call[any](lv, desk, method, args...); !errors.Is(err, bennu.ErrBadCall) {
 			t.Errorf("a call of %s = %v; want ErrBadCall", method, err)

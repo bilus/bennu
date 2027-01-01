@@ -4,19 +4,17 @@ package bennu
 
 import (
 	"context"
-	"net/url"
 
 	"github.com/bilus/bennu/internal/livectx"
 )
 
-// Ctx is the interpreter's context, containing additional information
-// about the live page's process, in addition to the state struct.
+// Ctx is the interpreter's context, with information about the view's process.
 type Ctx = livectx.Ctx
 
 // ComponentID is a component's id: the value of Ctx.ID.
 type ComponentID = livectx.ID
 
 // NewCtx creates a context for a dead render or a connected process.
-func NewCtx(ctx context.Context, pattern string, u *url.URL, session map[string]string, connected bool) Ctx {
-	return livectx.New(ctx, pattern, u, session, connected)
+func NewCtx(ctx context.Context, connected bool) Ctx {
+	return livectx.New(ctx, connected)
 }

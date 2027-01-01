@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -12,7 +11,7 @@ import (
 
 // TestFormValueTreeMatchesRender checks that stitching the tree gives templ's render.
 func TestFormValueTreeMatchesRender(t *testing.T) {
-	lv := livectx.New(t.Context(), "/form-value", &url.URL{Path: "/form-value"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	s, err := formValueFactory()
 	if err != nil {
 		t.Fatal(err)

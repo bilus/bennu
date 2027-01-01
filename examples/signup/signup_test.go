@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -54,7 +53,7 @@ func TestCustomRule(t *testing.T) {
 
 func TestSave(t *testing.T) {
 	s := &signup{}
-	lv := bennu.NewCtx(t.Context(), "/signup", &url.URL{Path: "/signup"}, nil, false)
+	lv := bennu.NewCtx(t.Context(), false)
 	v := values{"name": {"  Al  "}, "email": {"ada@example.com"}, "age": {"30"}, "nickname": {""}, "agree": {"false", "true"}}
 	decode(t, &s.Profile, v)
 	if err := form.Update(&s.Profile, func() { s.Save(lv) }); err != nil {
@@ -104,7 +103,7 @@ func TestGroups(t *testing.T) {
 }
 
 func TestRowsAndSeed(t *testing.T) {
-	lv := bennu.NewCtx(t.Context(), "/signup", &url.URL{Path: "/signup"}, nil, false)
+	lv := bennu.NewCtx(t.Context(), false)
 	s, err := signupFactory()
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +130,7 @@ func TestRowsAndSeed(t *testing.T) {
 }
 
 func TestRenderersAgree(t *testing.T) {
-	lv := bennu.NewCtx(t.Context(), "/signup", &url.URL{Path: "/signup"}, nil, false)
+	lv := bennu.NewCtx(t.Context(), false)
 	s, err := signupFactory()
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +150,7 @@ func TestRenderersAgree(t *testing.T) {
 }
 
 func TestStart(t *testing.T) {
-	lv := bennu.NewCtx(t.Context(), "/start", &url.URL{Path: "/start"}, nil, false)
+	lv := bennu.NewCtx(t.Context(), false)
 	s, err := startFactory()
 	if err != nil {
 		t.Fatal(err)

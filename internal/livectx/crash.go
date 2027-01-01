@@ -12,7 +12,7 @@ import (
 // crashKey names the session's crash report entry.
 const crashKey = "_bennu_crash"
 
-// CrashSession returns a session containing report as JSON for devtools' mount.
+// CrashSession returns a session containing report as JSON for devtools' OnMount.
 func CrashSession(report effect.CrashReport) map[string]string {
 	// Marshalling cannot fail: effect.CrashReport contains only strings, ints,
 	// bools and string maps.
@@ -22,8 +22,8 @@ func CrashSession(report effect.CrashReport) map[string]string {
 
 // LookupCrash reads the crash report from the session. It returns false
 // for an absent entry, and an error if the entry is not a report.
-func (c Ctx) LookupCrash() (effect.CrashReport, bool, error) {
-	s := c.Session(crashKey)
+func (p Params) LookupCrash() (effect.CrashReport, bool, error) {
+	s := p.Session(crashKey)
 	if s == "" {
 		return effect.CrashReport{}, false, nil
 	}

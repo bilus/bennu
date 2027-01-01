@@ -3,7 +3,6 @@
 package test_test
 
 import (
-	"net/url"
 	"testing"
 
 	"github.com/bilus/bennu"
@@ -13,7 +12,7 @@ import (
 
 // TestEventReportsAChange checks a ping changes the render and a no-op leaves it.
 func TestEventReportsAChange(t *testing.T) {
-	lv := bennu.NewCtx(t.Context(), "/clicker", &url.URL{Path: "/clicker"}, nil, false)
+	lv := bennu.NewCtx(t.Context(), false)
 	c := testfixtures.NewClicker(make(chan string, 1))
 	v := test.NewView(t, lv, testfixtures.ClickerPage, c)
 	if !v.Event(t, c.Ping) {
@@ -26,7 +25,7 @@ func TestEventReportsAChange(t *testing.T) {
 
 // TestJoinIsTheBaseOfTheNextEvent checks an event diffs against the latest join.
 func TestJoinIsTheBaseOfTheNextEvent(t *testing.T) {
-	lv := bennu.NewCtx(t.Context(), "/clicker", &url.URL{Path: "/clicker"}, nil, false)
+	lv := bennu.NewCtx(t.Context(), false)
 	c := testfixtures.NewClicker(make(chan string, 1))
 	v := test.NewView(t, lv, testfixtures.ClickerPage, c)
 	c.Pings = 5

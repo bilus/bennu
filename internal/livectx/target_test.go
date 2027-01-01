@@ -3,7 +3,6 @@
 package livectx_test
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -12,7 +11,7 @@ import (
 
 // page creates a context for the page /p, connected or not.
 func page(t *testing.T, connected bool) livectx.Ctx {
-	return livectx.New(t.Context(), "/p", &url.URL{Path: "/p"}, nil, connected)
+	return livectx.New(t.Context(), connected)
 }
 
 // TestTargetFailsTwoStatesUnderOneID checks a second state under one id fails both renders.

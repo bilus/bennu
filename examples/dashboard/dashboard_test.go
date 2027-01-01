@@ -4,7 +4,6 @@ package main
 
 import (
 	"fmt"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -15,7 +14,7 @@ import (
 // TestDashboardTreeMatchesRender compares HTML from both renderers
 // for a dashboard with 60 issues.
 func TestDashboardTreeMatchesRender(t *testing.T) {
-	lv := bennu.NewCtx(t.Context(), "/dashboard", &url.URL{Path: "/dashboard"}, nil, false)
+	lv := bennu.NewCtx(t.Context(), false)
 	d := newDashboard(60)
 	var b strings.Builder
 	if err := dashboardPage(lv, d).Render(lv, &b); err != nil {
@@ -31,7 +30,7 @@ func TestDashboardTreeMatchesRender(t *testing.T) {
 func BenchmarkDeadRender(b *testing.B) {
 	for _, issues := range []int{25, 100, 400} {
 		d := newDashboard(issues)
-		lv := bennu.NewCtx(b.Context(), "/dashboard", &url.URL{Path: "/dashboard"}, nil, false)
+		lv := bennu.NewCtx(b.Context(), false)
 		b.Run(fmt.Sprintf("issues=%d/html", issues), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
@@ -68,7 +67,7 @@ func BenchmarkLiveRender(b *testing.B) {
 
 // renderPath returns a function for one render along the tree, join or event path.
 func renderPath(tb testing.TB, path string, d *Dashboard) func() {
-	lv := bennu.NewCtx(tb.Context(), "/dashboard", &url.URL{Path: "/dashboard"}, nil, false)
+	lv := bennu.NewCtx(tb.Context(), false)
 	switch path {
 	case "tree":
 		return func() { _ = test.DeadRender(tb, lv, dashboardPageTree, d) }

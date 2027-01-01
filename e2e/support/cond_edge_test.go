@@ -3,7 +3,6 @@
 package main
 
 import (
-	"net/url"
 	"strings"
 	"testing"
 
@@ -17,7 +16,7 @@ func TestCondEdgeRenderMatchesTempl(t *testing.T) {
 	for mode := range 3 {
 		for count := range 2 {
 			for _, items := range [][]*item{nil, even, odd} {
-				lv := livectx.New(t.Context(), "/cond-edge", &url.URL{Path: "/cond-edge"}, nil, false)
+				lv := livectx.New(t.Context(), false)
 				c := newCondEdge(mode, count, items)
 				var b strings.Builder
 				if err := condEdgePage(lv, c).Render(lv, &b); err != nil {

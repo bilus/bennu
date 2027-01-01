@@ -10,16 +10,16 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 )
 
-// DeadRender starts v with disconnected lv and renders HTML.
+// DeadRender starts v with disconnected lv and the request's data, and renders HTML.
 // The handlers' panic recovery guards both steps. Any failure is logged.
 // Failure returns no markup and a report with phase, error text and the state, if the view created one.
 // For a panic, the report also contains stack frames.
-func DeadRender(v View, lv livectx.Ctx) (string, *effect.CrashReport) {
+func DeadRender(v View, lv livectx.Ctx, p livectx.Params) (string, *effect.CrashReport) {
 	var state any
 	var html string
 	err := guard(func() error {
 		var err error
-		if state, err = start(v, lv, actorsys.PID{}); err != nil {
+		if state, err = start(v, lv, p, actorsys.PID{}); err != nil {
 			return err
 		}
 		t, err := render(v, lv, state)

@@ -36,14 +36,13 @@
 
       import (
       	"context"
-      	"net/url"
 
       	"github.com/a-h/templ"
       	"github.com/bilus/bennu"
       )
 
       func view() templ.Component {
-      	lv := bennu.NewCtx(context.Background(), "/", &url.URL{Path: "/"}, nil, false)
+      	lv := bennu.NewCtx(context.Background(), false)
       	return page(lv, &Counter{})
       }
   plain: view()

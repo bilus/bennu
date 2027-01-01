@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"errors"
 	"log/slog"
-	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -27,7 +26,7 @@ type profile struct{}
 
 // TestForSyncsTheForm checks a field set outside the form's events.
 func TestForSyncsTheForm(t *testing.T) {
-	lv := livectx.New(t.Context(), "/", &url.URL{Path: "/"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	p := form.New(person{Name: "Ada"})
 	p.Name = "Grace"
 	livegen.For(lv, &p, form.Sync)
@@ -42,7 +41,7 @@ func TestForWarnsWhenItCannotSync(t *testing.T) {
 	defaultLogger := slog.Default()
 	t.Cleanup(func() { slog.SetDefault(defaultLogger) })
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	lv := livectx.New(t.Context(), "/", &url.URL{Path: "/"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	var p person
 	var f profile
 	failing := func(form.Struct) error { return errors.New("no reader") }
@@ -61,7 +60,7 @@ func TestForWarnsWhenItCannotSync(t *testing.T) {
 
 // TestForGivesTheID checks =For= gives lv's id, the page's empty one included.
 func TestForGivesTheID(t *testing.T) {
-	lv := livectx.New(t.Context(), "/", &url.URL{Path: "/"}, nil, false)
+	lv := livectx.New(t.Context(), false)
 	var f profile
 	noSync := func(*profile) error { return nil }
 	if got := livegen.For(lv, &f, noSync); got != "" {
