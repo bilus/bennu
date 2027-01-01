@@ -86,7 +86,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** a mount is `func(bennu.Params) (*T, error)`; it took `bennu.Ctx` before.
 - **Breaking:** a mount only builds the state; load data, call actors, subscribe and warn in `Init`.
 - **Breaking:** `bennu.WithDevTools` takes a mount with the new signature.
-- **Breaking:** `bennu.WithDevTools` takes a third parameter, `events`; pass `false` for a devtools view of your own.
 - **Breaking:** the state of a devtools view of your own needs the methods `OnWarn` and `OnDown` of `bennu.ViewEvents`.
 - The crash report of devtools appears above its open panel; it covered the panel before.
 - **Breaking:** `<Interface>Topic{Name: name}.Method(lv, args)` returns `error` alone; it returned a subscriber count before.

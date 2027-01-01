@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/bilus/bennu"
+	"github.com/bilus/bennu/internal/appoptions"
 	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/stream"
 )
@@ -34,9 +35,13 @@ func Enable(opts ...Option) bennu.AppOption {
 	for _, opt := range opts {
 		opt(&o)
 	}
-	return bennu.WithDevTools(devtoolsPageTree, func(p bennu.Params) (*devtools, error) {
+	withView := bennu.WithDevTools(devtoolsPageTree, func(p bennu.Params) (*devtools, error) {
 		return newDevtools(p.URL.String(), nil, o.events), nil
-	}, o.events > 0)
+	})
+	return func(app *appoptions.Options) {
+		withView(app)
+		app.DevtoolsEvents = o.events > 0
+	}
 }
 
 // devtools holds the warnings and crash report displayed for a page.

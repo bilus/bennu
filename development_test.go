@@ -296,7 +296,7 @@ func TestDevtoolsJoinCrashStaysAnError(t *testing.T) {
 			return nil, errors.New("devtools down")
 		}
 		return testfixtures.NewDevProbe(), nil
-	}, false))
+	}))
 	mux := http.NewServeMux()
 	mux.Handle(app.Handler("/probe", testfixtures.DevProbePage, func(bennu.Params) (*testfixtures.DevProbe, error) {
 		return testfixtures.NewDevProbe(), nil

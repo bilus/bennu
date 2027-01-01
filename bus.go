@@ -1,6 +1,9 @@
 package bennu //nolint:revive // app.go holds the package comment
 
-import "github.com/bilus/bennu/pkg/bus"
+import (
+	"github.com/bilus/bennu/internal/appoptions"
+	"github.com/bilus/bennu/pkg/bus"
+)
 
 // Bus sends topic messages between the processes of one application.
 //
@@ -14,7 +17,7 @@ type Bus = bus.Bus
 
 // WithBus makes the app's topics reach the other processes on b.
 func WithBus(b Bus) AppOption {
-	return func(o *appOptions) { o.bus = b }
+	return func(o *appoptions.Options) { o.Bus = b }
 }
 
 // Registry gives each name of SpawnNamed to one process.
@@ -22,5 +25,5 @@ type Registry = bus.Registry
 
 // WithRegistry makes the app keep its actors' names in r; without it, names hold inside this process.
 func WithRegistry(r Registry) AppOption {
-	return func(o *appOptions) { o.registry = r }
+	return func(o *appoptions.Options) { o.Registry = r }
 }

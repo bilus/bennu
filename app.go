@@ -35,6 +35,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bilus/bennu/internal/appoptions"
 	"github.com/bilus/bennu/internal/engine"
 	"github.com/bilus/bennu/internal/tree"
 	"github.com/bilus/bennu/pkg/bus"
@@ -43,7 +44,6 @@ import (
 // App holds the shared configuration and view registry for live pages.
 type App struct {
 	engine     *engine.Engine // runs views and signs and verifies view tokens
-	devtools   *view          // development view; nil outside development mode
 	assetsPath string         // where Assets serves the client bundles, as the pages name it
 	socketPath string         // the socket's address, as the pages give it to the client
 }
@@ -52,63 +52,47 @@ type App struct {
 //
 // It returns the error of a bus that refuses to serve the application.
 func NewApp(opts ...AppOption) (App, error) {
-	o := appOptions{assetsPath: "/assets", socketPath: "/live", bus: bus.Local(), registry: bus.LocalRegistry(), pageHandlerTimeout: time.Minute}
+	o := appoptions.Options{AssetsPath: "/assets", SocketPath: "/live", Bus: bus.Local(), Registry: bus.LocalRegistry(), PageHandlerTimeout: time.Minute}
 	for _, opt := range opts {
 		opt(&o)
 	}
-	if o.secret == nil {
+	if o.Secret == nil {
 		// Without WithSessionSecret the tokens last as long as this App.
-		o.secret = make([]byte, minSecretLen)
+		o.Secret = make([]byte, minSecretLen)
 		// crypto/rand.Read is documented never to fail.
-		_, _ = rand.Read(o.secret)
+		_, _ = rand.Read(o.Secret)
 	}
-	e, err := engine.New(o.secret, sessionMaxAge, o.bus, o.registry, o.pageHandlerTimeout,
-		engine.EventSinks{Log: o.eventLog, Devtools: o.devtoolsEvents})
+	e, err := engine.New(o.Secret, sessionMaxAge, o.Bus, o.Registry, o.PageHandlerTimeout,
+		engine.EventSinks{Log: o.EventLog, Devtools: o.DevtoolsEvents})
 	if err != nil {
 		return App{}, fmt.Errorf("bennu: %w", err)
 	}
 	app := App{
 		engine:     e,
-		devtools:   o.devtools,
-		assetsPath: o.assetsPath,
-		socketPath: o.socketPath,
+		assetsPath: o.AssetsPath,
+		socketPath: o.SocketPath,
 	}
-	if app.devtools != nil {
-		app.engine.RegisterDevTools(app.devtools.name, app.devtools)
+	if o.Devtools != nil {
+		app.engine.RegisterDevTools(devtoolsName, o.Devtools)
 	}
 	return app, nil
-}
-
-// appOptions collects settings before NewApp constructs the application.
-type appOptions struct {
-	devtools   *view
-	secret     []byte   // nil without WithSessionSecret
-	bus        Bus      // bus.Local() without WithBus
-	registry   Registry // bus.LocalRegistry() without WithRegistry
-	assetsPath string
-	socketPath string
-
-	pageHandlerTimeout time.Duration
-	eventLog           *slog.Logger // nil without WithEventLog
-	devtoolsEvents     bool         // set by WithDevTools
 }
 
 // minSecretLen is the output size of HMAC-SHA256, which signs the tokens.
 const minSecretLen = 32
 
 // AppOption applies an application setting.
-type AppOption func(*appOptions)
+type AppOption func(*appoptions.Options)
 
 // devtoolsName identifies the devtools view in signed tokens.
 const devtoolsName = "devtools"
 
 // WithDevTools installs a development view alongside every page.
-// *T needs the methods of [ViewEvents]. With events, *T also needs those of
-// eventlog.PageEvents, for the events of its page and of the page's actors.
-func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Params) (*T, error), events bool) AppOption {
-	return func(o *appOptions) {
-		o.devtoolsEvents = events
-		o.devtools = newView(devtoolsName, reflect.TypeFor[*T](),
+// *T needs the methods of [ViewEvents].
+func WithDevTools[T any](render func(lv Ctx, state *T) (*tree.Tree, error), mount func(Params) (*T, error)) AppOption {
+	return func(o *appoptions.Options) {
+		o.DevtoolsEvents = false // an earlier option can have set it for another view
+		o.Devtools = newView(devtoolsName, reflect.TypeFor[*T](),
 			func(lv Ctx, state any) (*tree.Tree, error) { return render(lv, state.(*T)) },
 			func(p Params) (any, error) { return mount(p) })
 	}
@@ -120,7 +104,7 @@ func WithSessionSecret(secret []byte) AppOption {
 		panic(fmt.Sprintf("bennu: session secret has %d bytes, need at least %d", len(secret), minSecretLen))
 	}
 	secret = bytes.Clone(secret)
-	return func(o *appOptions) { o.secret = secret }
+	return func(o *appoptions.Options) { o.Secret = secret }
 }
 
 // WithPageHandlerTimeout limits the run of a page's handler: 60 seconds by default, 0 for none.
@@ -128,7 +112,7 @@ func WithSessionSecret(secret []byte) AppOption {
 // After d, Bennu cancels the page's lv. Once the handler returns, the page
 // ends and the browser joins again with a new state. Actors have no such limit.
 func WithPageHandlerTimeout(d time.Duration) AppOption {
-	return func(o *appOptions) { o.pageHandlerTimeout = d }
+	return func(o *appoptions.Options) { o.PageHandlerTimeout = d }
 }
 
 // WithEventLog logs the events of pages and the messages of actors to logger, at DEBUG, or at ERROR for a failure.
@@ -138,19 +122,19 @@ func WithPageHandlerTimeout(d time.Duration) AppOption {
 // of a key event such as phx-keyup, or in an argument or a reply of a
 // message. Implement [slog.LogValuer] on that type to hide it.
 func WithEventLog(logger *slog.Logger) AppOption {
-	return func(o *appOptions) { o.eventLog = logger }
+	return func(o *appoptions.Options) { o.EventLog = logger }
 }
 
 // WithAssetsPath sets the path of the client bundles. It panics for a malformed path.
 func WithAssetsPath(path string) AppOption {
 	mustBeMountPath("assets", path)
-	return func(o *appOptions) { o.assetsPath = path }
+	return func(o *appoptions.Options) { o.AssetsPath = path }
 }
 
 // WithSocketPath sets the path of the pages' socket. It panics for a malformed path.
 func WithSocketPath(path string) AppOption {
 	mustBeMountPath("socket", path)
-	return func(o *appOptions) { o.socketPath = path }
+	return func(o *appoptions.Options) { o.SocketPath = path }
 }
 
 // Stop ends the app's actors and the connections of its pages; call it before the program exits.
@@ -192,5 +176,6 @@ func mustBeMountPath(setting, path string) {
 }
 
 // assets holds the two client bundles, compiled in from assets.
+//
 //go:embed assets
 var assets embed.FS
