@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-01
+
 ### Added
 
 - `bennu.Actor`: embed it in a struct to make the struct an actor with message handlers.
@@ -100,3 +102,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - A call returns the result of a handler that ran just before its actor ended; it sometimes returned `bennu.ErrNoProcess`.
+
+[Unreleased]: https://github.com/bilus/bennu/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/bilus/bennu/compare/v0.0.4...v0.1.0
