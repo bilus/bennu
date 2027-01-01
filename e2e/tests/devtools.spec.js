@@ -267,3 +267,17 @@ test('devtools: Clear empties the Events tab', async ({ page }) => {
   await page.click('#probe-take');
   await expect(events(page)).toHaveCount(1);
 });
+
+test('devtools: the panels fit into a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/dev/probe');
+  await syncLV(page);
+  await openEvents(page);
+  await page.click('#probe-boom');
+  for (const id of ['#bennu-devtools-panel', '#bennu-devtools-crash']) {
+    await expect(page.locator(id)).toBeVisible();
+    const box = await page.locator(id).boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+});

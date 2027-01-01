@@ -14,7 +14,7 @@ templ devtoolsPage(lv bennu.Ctx, d *devtools) {
 			#bennu-devtools-badge { min-width: 24px; height: 24px; padding: 0 8px; border: 0; border-radius: 12px; background: #9ca3af; color: #422006; font: bold 12px/24px system-ui, sans-serif; cursor: pointer; }
 			#bennu-devtools-badge.bennu-devtools-warned { background: #facc15; }
 			#bennu-devtools-panels { display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; position: absolute; right: 0; bottom: 32px; max-height: calc(100vh - 64px); }
-			#bennu-devtools-panel { display: none; flex-shrink: 0; width: 360px; max-height: 50vh; overflow: auto; padding: 8px; background: #fff; color: #111827; border: 1px solid #d1d5db; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }
+			#bennu-devtools-panel { display: none; flex-shrink: 0; box-sizing: border-box; width: 360px; max-width: calc(100vw - 24px); max-height: 50vh; overflow: auto; padding: 8px; background: #fff; color: #111827; border: 1px solid #d1d5db; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }
 			#bennu-devtools-panel.bennu-devtools-open { display: block; }
 			#bennu-devtools-panel.bennu-devtools-with-events { width: 520px; }
 			#bennu-devtools-tabs { margin-bottom: 8px; }
@@ -33,7 +33,7 @@ templ devtoolsPage(lv bennu.Ctx, d *devtools) {
 			#bennu-devtools-events .bennu-devtools-event-duration { text-align: right; }
 			#bennu-devtools-events .bennu-devtools-called .bennu-devtools-event-name { padding-left: 16px; }
 			#bennu-devtools-events .bennu-devtools-failed .bennu-devtools-event-name { color: #dc2626; }
-			#bennu-devtools-crash { width: 520px; max-height: 70vh; overflow: auto; background: #fff; color: #111827; border: 1px solid #fca5a5; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }
+			#bennu-devtools-crash { box-sizing: border-box; width: 520px; max-width: calc(100vw - 24px); max-height: 70vh; overflow: auto; background: #fff; color: #111827; border: 1px solid #fca5a5; border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); font: 12px/1.5 ui-monospace, monospace; }
 			#bennu-devtools-crash .bennu-devtools-crash-header { padding: 6px 8px; background: #dc2626; color: #fff; font-weight: bold; }
 			#bennu-devtools-crash .bennu-devtools-crash-body { padding: 8px; }
 			#bennu-devtools-crash pre { white-space: pre-wrap; }
