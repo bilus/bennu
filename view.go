@@ -44,8 +44,11 @@ func (v *view) readSession(r *http.Request) (map[string]string, error) {
 	return v.session(r)
 }
 
-// New returns a new state from the view's factory.
+// New returns a new state from the view's factory, or an error for a state type that ValidateStateType refuses.
 func (v *view) New() (any, error) {
+	if err := interpreter.ValidateStateType(v.state); err != nil {
+		return nil, err
+	}
 	state, err := v.factory()
 	if err != nil {
 		return nil, fmt.Errorf("factory: %w", err)

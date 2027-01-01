@@ -12,11 +12,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+To move an application from v0.2.0:
+
+| v0.2.0 | Now |
+|---|---|
+| actor: `func (c *Counter) Init(lv bennu.Ctx) error` | `func (c *Counter) OnInit(lv bennu.Ctx) error` |
+| view: `func (v *view) Init(lv bennu.Ctx) error` | `func (v *view) OnMount(lv bennu.Ctx, p bennu.Params) error` |
+| view: `func mount(p bennu.Params) (*view, error)` | `func viewFactory() (*view, error)`; `OnMount` reads `p` |
+| `lv.URL`, `lv.PathValue("id")`, `lv.Session("user")` | `p.URL`, `p.PathValue("id")`, `p.Session("user")` in `OnMount` |
+| `lv.LookupCrash()` | `p.LookupCrash()` |
+| `p.Connected()` | `lv.Connected()` |
+| `bennu.NewCtx(ctx, pattern, url, session, connected)` | `bennu.NewCtx(ctx, connected)` |
+| `bennu.NewParams(pattern, url, session, connected)` | `bennu.NewParams(pattern, url, session)` |
+
 - **Breaking:** Views get `OnMount(lv bennu.Ctx, p bennu.Params)` that replaces `Init`. An actor, including a view that embeds `bennu.Actor`, has `OnInit` instead of `Init`. Note: if a view is not an actor, its `OnInit` is never called.
 - **Breaking:** The factory of a view takes no arguments: `app.Handler(pattern, page, func() (*T, error))`. `OnMount` reads the request from its `bennu.Params`. The same holds for `bennu.WithDevTools`.
 - **Breaking:** `bennu.Ctx` has no `URL`, `PathValue`, `Session` and `LookupCrash` any more. `OnMount` reads them from its `bennu.Params`; a handler that needs one reads it from the view's state.
 - **Breaking:** `bennu.Params` has no `Connected`; `lv.Connected()` stays.
 - **Breaking:** `bennu.NewCtx(ctx, connected)` and `bennu.NewParams(pattern, url, session)` take fewer arguments.
+- A view answers every request with status 500 if its `OnMount`, or the `OnInit` of a view that embeds `bennu.Actor`, has a wrong signature. The log and devtools name the method.
 
 ## [0.2.0] - 2027-01-01
 

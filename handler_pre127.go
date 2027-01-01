@@ -16,7 +16,8 @@ import (
 // the tree function the bennu CLI writes for the page's template, and factory
 // is a func() (*T, error) for the same T. Before Go 1.27 a method has no type
 // parameters, so Handler checks both types when the program registers the
-// route, and panics on a wrong one.
+// route, and panics on a wrong one. An OnMount with a wrong signature fails
+// every request.
 func (app App) Handler(pattern string, page any, factory any, options ...Option) (string, http.Handler) {
 	pv := reflect.ValueOf(page)
 	pt := pv.Type()

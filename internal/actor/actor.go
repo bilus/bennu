@@ -1,6 +1,7 @@
 package actor
 
 import (
+	"errors"
 	"log"
 	"reflect"
 
@@ -26,6 +27,17 @@ type CallbackWitness[T any] interface {
 	*T
 	OnInit(lv livectx.Ctx) error
 	OnActorNameConflict(lv livectx.Ctx, conflict bus.NameConflict)
+}
+
+var errInitSignature = errors.New("method OnInit: its signature must be OnInit(lv bennu.Ctx) error")
+
+// ValidateType returns an error for an actor type whose OnInit has a wrong signature.
+// It accepts every type that is no actor.
+func ValidateType(t reflect.Type) error {
+	if t.Implements(reflect.TypeFor[HasActor]()) && !t.Implements(reflect.TypeFor[interface{ OnInit(lv livectx.Ctx) error }]()) {
+		return errInitSignature
+	}
+	return nil
 }
 
 // NameConflictMessage returns the message that tells an actor it lost its name.

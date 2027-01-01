@@ -16,7 +16,7 @@ import (
 // session tokens, so two pages cannot share one. The factory builds a new
 // state on the GET, on the join, and on every reconnect. The state's optional
 // OnMount(lv Ctx, p Params) error runs after it, to read the request, load,
-// call or subscribe.
+// call or subscribe. An OnMount with a wrong signature fails every request.
 func (app App) Handler[T any](
 	pattern string,
 	page func(lv Ctx, state *T) (*tree.Tree, error),

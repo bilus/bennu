@@ -45,6 +45,20 @@ func IsCallback(method string) bool {
 	return ok || actor.IsCallback(method)
 }
 
+var errMountSignature = errors.New("method OnMount: its signature must be OnMount(lv bennu.Ctx, p bennu.Params) error")
+
+// ValidateStateType returns an error for a state type whose OnInit or OnMount has a wrong signature.
+func ValidateStateType(state reflect.Type) error {
+	err := actor.ValidateType(state)
+	if _, ok := state.MethodByName("OnMount"); ok && err == nil && !state.Implements(reflect.TypeFor[Mounter]()) {
+		err = errMountSignature
+	}
+	if err != nil {
+		return fmt.Errorf("view state %v: %w", state, err)
+	}
+	return nil
+}
+
 // Interpreter handles messages for one live view process. Calls to Handle
 // must be serial; once the process ends, it ignores further messages.
 type Interpreter struct {
