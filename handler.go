@@ -11,8 +11,26 @@ import (
 	"github.com/bilus/bennu/internal/tree"
 )
 
-// newViewHandler implements both forms of App.Handler: the generic method
-// on Go 1.27 and the reflective method on earlier versions. It registers
+// Handler serves a stateful live page at the route pattern, and returns the
+// mux pattern to register it under along with the handler itself:
+// mux.Handle(app.Handler(...)). page is the tree function the bennu CLI writes
+// for the page's template. The pattern identifies the page in its
+// session tokens, so two pages cannot share one. Mount builds the state from
+// the request's data and runs on the GET, on the join, and on every reconnect.
+// A state's optional OnMount(lv Ctx, p Params) error runs after each mount, to load, call or subscribe.
+func (app App) Handler[T any](
+	pattern string,
+	page func(lv Ctx, state *T) (*tree.Tree, error),
+	mount func(Params) (*T, error),
+	options ...Option,
+) (string, http.Handler) {
+	return newViewHandler(app, pattern, reflect.TypeFor[*T](),
+		func(lv Ctx, state any) (*tree.Tree, error) { return page(lv, state.(*T)) },
+		func(p Params) (any, error) { return mount(p) },
+		options)
+}
+
+// newViewHandler implements App.Handler. It registers
 // the view under name for later joins and serves its first request at the
 // mux pattern GET name. The name identifies the view in session tokens and
 // supplies the input for its container ID.
