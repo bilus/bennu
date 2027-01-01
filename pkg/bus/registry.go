@@ -9,7 +9,7 @@ import (
 
 // Registry allows you to give a process a name. It works across all nodes of a cluster.
 type Registry interface {
-	// Join announces the node and passes onConflict each name that one of the node's processes lost.
+	// Join announces the node and passes onConflict the conflict for each name that one of the node's processes lost.
 	// Leave frees the names of the node's processes; onConflict must not call it.
 	Join(node string, onConflict func(NameConflict)) (leave func(), err error)
 	// Register names a pid, unless a process is already registered under it. If so, it returns its PID.

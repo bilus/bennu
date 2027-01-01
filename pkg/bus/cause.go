@@ -21,7 +21,7 @@ type Cause struct {
 	Origin EventID `json:"origin"` //exhaustruct:optional
 }
 
-// Next returns the cause for messages from the handler of the event id, which c caused.
+// Next returns the cause for messages from the handler of the event id, whose own cause is c.
 // With a zero c, the event id is also the origin.
 func (c Cause) Next(id EventID) Cause {
 	if c == (Cause{}) {
