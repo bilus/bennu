@@ -14,7 +14,6 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -222,7 +221,7 @@ func errRunningViews(conns map[*viewConn]chan struct{}) error {
 // or in conflict with another one.
 func (e *Engine) RegisterView(name string, v interpreter.View, liveSession string) {
 	e.addView(name, v)
-	e.routes.Handle("GET "+name, http.NotFoundHandler())
+	e.routes.Handle("GET "+name, route(name))
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.liveSessions[name] = liveSession
@@ -237,14 +236,22 @@ func (e *Engine) shareLiveSession(name, other string) bool {
 	return ok && otherOK && a == b
 }
 
+// route is a view's name as an http.Handler, so findRoute can read it from Engine.routes.
+type route string
+
+// ServeHTTP answers 404. Engine.routes only finds routes and serves no request.
+func (route) ServeHTTP(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
+
 // findRoute returns the name of the view at the URL, or "" without one.
+// It returns "" for a URL that http.ServeMux would redirect, such as /teams/../admin.
 func (e *Engine) findRoute(pageURL string) string {
 	r, err := http.NewRequestWithContext(context.Background(), http.MethodGet, pageURL, nil)
 	if err != nil {
 		return ""
 	}
-	_, pattern := e.routes.Handler(r)
-	return strings.TrimPrefix(pattern, "GET ")
+	h, _ := e.routes.Handler(r)
+	name, _ := h.(route)
+	return string(name)
 }
 
 // addView records v under name. It panics if name is empty or taken.

@@ -22,6 +22,9 @@ func TestApp_Socket_joinByRoute(t *testing.T) {
 		{"more specific route", "url", host + "/teams/new", `"reason":"join crashed"`},
 		{"no route", "url", host + "/other", `"reason":"join crashed"`},
 		{"trailing slash", "url", host + "/teams/red/", `"reason":"join crashed"`},
+		{"path with dots", "url", host + "/teams/blue/../red", `"reason":"join crashed"`},
+		{"path with two slashes", "url", host + "/teams//red", `"reason":"join crashed"`},
+		{"redirect to a path with dots", "redirect", host + "/files/public/../secret", `"reason":"unauthorized"`},
 		{"malformed URL", "url", host + "/%zz", `"reason":"join crashed"`},
 		{"redirect to the same route", "redirect", host + "/teams/blue", `"/teams/blue of blue for ann mounts=x"`},
 		{"redirect to another route", "redirect", host + "/users/bob?page=1", `"/users/bob?page=1 of bob for ann mounts=x"`},
@@ -37,6 +40,7 @@ func TestApp_Socket_joinByRoute(t *testing.T) {
 				bennu.WithSession(func(*http.Request) (map[string]string, error) { return map[string]string{"user": "ann"}, nil })))
 			mux.Handle(app.Handler("/teams/new", renderTeam, newTeam))
 			mux.Handle(app.Handler("/users/{name}", renderTeam, newTeam))
+			mux.Handle(app.Handler("/files/{name...}", renderTeam, newTeam))
 			mux.Handle(app.LiveSession("admin").Handler("/admin/{name}", renderTeam, newTeam))
 			mux.Handle(app.Socket())
 			srv := httptest.NewServer(mux)
