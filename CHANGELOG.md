@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `OnParams(lv bennu.Ctx, p bennu.Params) error` is a new optional method of a view. bennu calls it after `OnMount`, and again when a patch link, Back or Forward leads to another URL of the same route.
 - A patch link (`data-phx-link="patch"` with `data-phx-link-state="push"` or `"replace"`) leads to another URL of the same route without a page load, such as from `/teams/red` to `/teams/blue?page=2`. The view keeps its state, and it needs `OnParams`.
 - A patch link to another view, or a link with `data-phx-link="redirect"` and the same `data-phx-link-state`, starts that view over the open WebSocket, without a page load.
-- `app.LiveSession("admin")` returns a named group of views, and `admin.Handler(...)` registers a view in it. A link to a view of another group loads the page over HTTP.
+- `app.LiveSession("admin")` returns a named group of views, and `admin.Handler(...)` registers a view in it. A patch or redirect link to a view of another group loads the page over HTTP, and bennu logs a warning.
 - `OnUnmount(lv bennu.Ctx)` is a new optional method of a view. bennu calls it when the view ends, to release what the view holds.
 
 ### Changed

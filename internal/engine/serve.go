@@ -9,9 +9,12 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
+	"net/url"
 
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
+	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/message"
 	"github.com/bilus/bennu/internal/native"
@@ -257,16 +260,30 @@ type joinPage struct {
 // errOtherLiveSession reports a redirect to a URL without a view of the token's group.
 var errOtherLiveSession = errors.New("the redirect leads to no view of the same group")
 
+// warnPageLoad logs why a redirect from the view needs a page load. The route is "" for a URL without a view.
+func warnPageLoad(view, route, pageURL string) {
+	target := "a view of another group"
+	if route == "" {
+		target = "a URL without a view"
+	}
+	to := ""
+	if u, err := url.Parse(pageURL); err == nil {
+		to = eventlog.FormatURL(u)
+	}
+	slog.Warn("a link to "+target+" loads the page over HTTP", "from", view, "to", to)
+}
+
 // spawnJoin validates the topic against viewID of the verified view,
 // then boots and spawns an interpreter with the view's debug subscribers.
 // For a redirect, it starts the view at that URL, with the token's topic and session values.
-// It returns errOtherLiveSession for a URL without a view of the token's group.
+// For a redirect outside the token's group, it logs a warning and returns errOtherLiveSession.
 func (e *Engine) spawnJoin(procs *native.Conn[[][]byte], f wire.Frame, claims sessionToken, page joinPage) error {
 	view, pageURL, route := claims.View, page.URL, e.findRoute(page.URL)
 	switch {
 	case page.Redirect != "":
 		pageURL, route = page.Redirect, e.findRoute(page.Redirect)
 		if !e.shareLiveSession(view, route) {
+			warnPageLoad(view, route, pageURL)
 			return errOtherLiveSession
 		}
 		view = route
