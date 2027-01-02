@@ -38,8 +38,10 @@ func TestApp_Handler_livePatch(t *testing.T) {
 		{"new query", "http://example.com/teams/red?page=2", "phx_reply", `"/teams/red?page=2 of red for ann mounts=x"`},
 		{"no query", "http://example.com/teams/red", "phx_reply", `"/teams/red of red for ann mounts=x"`},
 		{"same query", "http://example.com/teams/red?page=1", "phx_reply", `"diff":{}`},
-		{"another path", "http://example.com/teams/blue?page=2", "phx_reply", `"redirect":{"to":"http://example.com/teams/blue?page=2"}`},
-		{"escaped slash in the path", "http://example.com/teams%2Fred", "phx_reply", `"redirect":{"to":"http://example.com/teams%2Fred"}`},
+		{"another path of the route", "http://example.com/teams/blue?page=2#top", "phx_reply", `"/teams/blue?page=2 of blue for ann mounts=x"`},
+		{"more specific route", "http://example.com/teams/new", "phx_reply", `"response":{"link_redirect":true}`},
+		{"no route", "http://example.com/other", "phx_reply", `"response":{"link_redirect":true}`},
+		{"escaped slash in the path", "http://example.com/teams%2Fred", "phx_reply", `"response":{"link_redirect":true}`},
 		{"malformed URL", "http://example.com/%zz", "phx_error", ``},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -47,6 +49,7 @@ func TestApp_Handler_livePatch(t *testing.T) {
 			mux := http.NewServeMux()
 			mux.Handle(app.Handler("/teams/{name}", renderTeam, func() (*team, error) { return new(team), nil },
 				bennu.WithSession(func(*http.Request) (map[string]string, error) { return map[string]string{"user": "ann"}, nil })))
+			mux.Handle(app.Handler("/teams/new", renderTeam, func() (*team, error) { return new(team), nil }))
 			mux.Handle(app.Socket())
 			srv := httptest.NewServer(mux)
 			defer srv.Close()

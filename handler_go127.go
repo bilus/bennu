@@ -17,9 +17,9 @@ import (
 // state on the GET, on the join, and on every reconnect. The state's optional
 // OnMount(lv Ctx, p Params) error runs after it, to read the request, load,
 // call or subscribe. The optional OnParams(lv Ctx, p Params) error runs after
-// OnMount, to load what the URL's query selects, and again when a patch link,
-// Back or Forward changes the query of the connected page. A page with patch
-// links needs it. The optional OnUnmount(lv Ctx) runs once for each state that
+// OnMount, to load what the URL selects, and again when a patch link, Back or
+// Forward leads to another URL of the same route. A patch within the
+// route needs it. The optional OnUnmount(lv Ctx) runs once for each state that
 // started without an error of OnMount: after the GET's render, and when the
 // connected page ends. Its lv lasts 5 seconds and can still call actors. It
 // does not run if the program exits without App.Stop. Any of these methods with

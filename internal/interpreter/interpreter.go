@@ -102,9 +102,9 @@ type Interpreter struct {
 	ctxHooks []func(livectx.Ctx) livectx.Ctx
 	// lv is built at the join over ctx and reused by every event.
 	lv livectx.Ctx
-	// params holds the request's data from the join.
-	params livectx.Params //exhaustruct:optional
-	state  any
+	// session holds the session values from the join.
+	session map[string]string //exhaustruct:optional
+	state   any
 	// mounted is true from a successful OnMount, or a start without one, until Close.
 	mounted bool //exhaustruct:optional
 	tree    *tree.Tree
@@ -205,13 +205,14 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 		}
 		s.lv = livectx.WithCause(s.newCtx(), cause.Next(id))
 		if err := timed(&took.handler, func() error {
-			s.params = livectx.NewParams(j.View, u, j.Session)
-			state, err := start(s.view, s.lv, s.params, j.Self)
+			s.session = j.Session
+			params := livectx.NewParams(j.View, u, j.Session)
+			state, err := start(s.view, s.lv, params, j.Self)
 			if err != nil {
 				return err
 			}
 			s.state, s.mounted = state, true
-			return passParams(state, s.lv, s.params)
+			return passParams(state, s.lv, params)
 		}); err != nil {
 			return err
 		}
@@ -233,27 +234,21 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 	return effects
 }
 
-// patch runs OnParams with the patch's query and renders the view.
-// For another path it starts nothing and redirects the browser to the URL.
+// patch runs OnParams with the patch's path and query, and renders the view.
+// For a URL of another route or of none, it only returns a LinkRedirect.
 func (s *Interpreter) patch(p event.Patch) []effect.Effect {
-	// NOTE: HTTP middleware has checked the page's own path alone, so another one needs a new request.
-	// Phoenix patches to any route of the same view.
-	if p.URL.EscapedPath() != s.params.URL.EscapedPath() {
-		return []effect.Effect{effect.NewRedirect(p.URL.String())}
+	if p.Route != s.name {
+		return []effect.Effect{effect.NewLinkRedirect()}
 	}
 	return s.handle(PhasePatch, p, func(state any) (any, error) {
 		if _, ok := state.(ParamsReader); !ok {
 			return state, fmt.Errorf("view state %T has no method OnParams(lv bennu.Ctx, p bennu.Params) error, which a patch link needs", state)
 		}
-		u := *s.params.URL
-		u.RawQuery = p.URL.RawQuery
-		params := s.params
-		params.URL = &u
-		return state, passParams(state, s.lv, params)
+		return state, passParams(state, s.lv, livectx.NewParams(s.name, buildRequestURL(p.URL), s.session))
 	})
 }
 
-// parsePageURL parses the join's URL and removes its origin and fragment, as in the URL of an HTTP request.
+// parsePageURL returns the path and the query of the join's URL.
 // Another route than the view's is an error.
 func parsePageURL(j event.Join) (*url.URL, error) {
 	u, err := url.Parse(j.URL)
@@ -263,8 +258,14 @@ func parsePageURL(j event.Join) (*url.URL, error) {
 	if j.Route != j.View {
 		return nil, fmt.Errorf("join url %q has the route %q, and the token has %q", j.URL, j.Route, j.View)
 	}
-	u.Scheme, u.User, u.Host, u.Fragment, u.RawFragment = "", nil, "", "", ""
-	return u, nil
+	return buildRequestURL(u), nil
+}
+
+// buildRequestURL copies u without its scheme, user, host and fragment.
+func buildRequestURL(u *url.URL) *url.URL {
+	r := *u
+	r.Scheme, r.User, r.Host, r.Fragment, r.RawFragment = "", nil, "", "", ""
+	return &r
 }
 
 // Crash phases identify the operation that failed.

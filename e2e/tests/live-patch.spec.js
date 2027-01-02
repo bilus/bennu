@@ -40,7 +40,21 @@ test('live patch: the link state "replace" adds no history entry', async ({ page
   await expect(page.locator('#pager .page')).toHaveText('page 1');
 });
 
-test('live patch: another path loads its page over HTTP', async ({ page }) => {
+test('live patch: a link to another path of the route keeps the state', async ({ page }) => {
+  await page.goto('/books/red?page=1');
+  await syncLV(page);
+  await page.click('#pager button');
+  await expect(page.locator('#pager .count')).toHaveText('1');
+  await page.click('#blue');
+  await expect(page.locator('#pager .book')).toHaveText('book blue');
+  await expect(page.locator('#pager .page')).toHaveText('page 4');
+  await expect(page).toHaveURL(url('/books/blue?page=4'));
+  await page.goBack();
+  await expect(page.locator('#pager .book')).toHaveText('book red');
+  await expect(page.locator('#pager .count')).toHaveText('1');
+});
+
+test('live patch: a link to another view loads its page over HTTP', async ({ page }) => {
   await openPager(page);
   const loaded = page.waitForRequest((r) => r.isNavigationRequest() && r.url().endsWith('/hello'));
   await page.click('#elsewhere');

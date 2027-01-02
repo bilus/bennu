@@ -17,9 +17,9 @@ import (
 )
 
 // buildEventMessage converts a frame into the message of a client event or a patch.
-func buildEventMessage(f wire.Frame) (message.AnyMessage, error) {
+func (e *Engine) buildEventMessage(f wire.Frame) (message.AnyMessage, error) {
 	if f.Event == "live_patch" {
-		return buildPatchMessage(f)
+		return e.buildPatchMessage(f)
 	}
 	return buildClientEventMessage(f)
 }
@@ -65,8 +65,8 @@ func buildClientEventMessage(f wire.Frame) (message.AnyMessage, error) {
 	return message.NewMessage(f.Topic, f.JoinRef, f.Ref, event.NewClientEvent(method, values)), nil
 }
 
-// buildPatchMessage reads the URL of a live_patch frame.
-func buildPatchMessage(f wire.Frame) (message.AnyMessage, error) {
+// buildPatchMessage reads the URL of a live_patch frame and finds its route.
+func (e *Engine) buildPatchMessage(f wire.Frame) (message.AnyMessage, error) {
 	var body struct {
 		URL string `json:"url"`
 	}
@@ -77,7 +77,7 @@ func buildPatchMessage(f wire.Frame) (message.AnyMessage, error) {
 	if err != nil {
 		return message.AnyMessage{}, fmt.Errorf("live_patch url: %w", err)
 	}
-	return message.NewMessage(f.Topic, f.JoinRef, f.Ref, event.NewPatch(u)), nil
+	return message.NewMessage(f.Topic, f.JoinRef, f.Ref, event.NewPatch(e.findRoute(body.URL), u)), nil
 }
 
 // valueText is a JSON value as the text it was written as.
@@ -161,14 +161,9 @@ func (t *translator) VisitMorph(m effect.Morph) {
 	t.add(wire.Reply(t.request, fmt.Appendf(nil, `{"diff":%s}`, diff)))
 }
 
-// VisitRedirect replies with a redirect, on which the client loads the page over HTTP.
-func (t *translator) VisitRedirect(r effect.Redirect) {
-	to, err := json.Marshal(r.To)
-	if err != nil {
-		t.err = err
-		return
-	}
-	t.add(wire.Reply(t.request, fmt.Appendf(nil, `{"redirect":{"to":%s}}`, to)))
+// VisitLinkRedirect replies with link_redirect. The client then sends a join with a redirect.
+func (t *translator) VisitLinkRedirect(effect.LinkRedirect) {
+	t.add(wire.Reply(t.request, json.RawMessage(`{"link_redirect":true}`)))
 }
 
 func (t *translator) VisitCrash(c effect.Crash) {

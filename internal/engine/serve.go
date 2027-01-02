@@ -137,7 +137,7 @@ func (e *Engine) handleFrame(procs *native.Conn[[][]byte], out io.Writer, f wire
 		procs.CloseSession(f.Topic)
 		return writeFrame(out, wire.Reply(f, empty))
 	default:
-		m, err := buildEventMessage(f)
+		m, err := e.buildEventMessage(f)
 		if err != nil {
 			log.Printf("event on %s: %v", f.Topic, err)
 			return e.crashTopic(procs, out, f, interpreter.PhaseClientEvent, err)

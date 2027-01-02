@@ -19,7 +19,7 @@ import (
 // route, and panics on a wrong one. The state's optional OnMount(lv Ctx,
 // p Params) error runs after the factory, and the optional OnParams(lv Ctx,
 // p Params) error after OnMount, and again when a patch link, Back or Forward
-// changes the query of the connected page. A page with patch links needs it.
+// leads to another URL of the same route. A patch within the route needs it.
 // The optional OnUnmount(lv Ctx) runs once for each state that started without
 // an error of OnMount: after the GET's render, and when the connected page
 // ends. Its lv lasts 5 seconds and can still call actors. It does not run if

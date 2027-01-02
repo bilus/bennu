@@ -14,16 +14,17 @@ var _ = bennu_pager
 func pagerPageTree(lv bennu.Ctx, p *pager) (*livegen.Tree, error) {
 	lv.Target(p)
 	t_qd1 := livegen.New(pagerPageTreeStatics[0])
-	t_qd1.Set(0, livegen.Text(/*line pager.templ:7:29*/p.Page/*line pager_live.go:17:87*/))
-	t_qd1.Set(1, livegen.Text(/*line pager.templ:8:25*/p.Count/*line pager_live.go:18:88*/))
-	t_qd1.Set(2, livegen.Text(livegen.On(lv, "Inc", livegen.Method[func(bennu.Ctx)](/*line pager.templ:9:23*/p.Inc/*line pager_live.go:19:141*/))))
+	t_qd1.Set(0, livegen.Text(/*line pager.templ:7:29*/p.Book/*line pager_live.go:17:87*/))
+	t_qd1.Set(1, livegen.Text(/*line pager.templ:8:29*/p.Page/*line pager_live.go:18:87*/))
+	t_qd1.Set(2, livegen.Text(/*line pager.templ:9:25*/p.Count/*line pager_live.go:19:88*/))
+	t_qd1.Set(3, livegen.Text(livegen.On(lv, "Inc", livegen.Method[func(bennu.Ctx)](/*line pager.templ:10:23*/p.Inc/*line pager_live.go:20:142*/))))
 	return t_qd1, nil
 }
 
 // pagerPageTreeStatics holds the statics of the trees that pagerPageTree builds. Every render
 // shares them, and none changes them.
 var pagerPageTreeStatics = [][]string{
-	{"<div id=\"pager\"><span class=\"page\">page ", "</span> <span class=\"count\">", "</span> <button phx-click=\"", "\">+</button> <a id=\"second\" href=\"?page=2\" data-phx-link=\"patch\" data-phx-link-state=\"push\">Second</a> <a id=\"third\" href=\"?page=3\" data-phx-link=\"patch\" data-phx-link-state=\"replace\">Third</a> <a id=\"elsewhere\" href=\"/hello\" data-phx-link=\"patch\" data-phx-link-state=\"push\">Hello</a></div>"},
+	{"<div id=\"pager\"><span class=\"book\">book ", "</span> <span class=\"page\">page ", "</span> <span class=\"count\">", "</span> <button phx-click=\"", "\">+</button> <a id=\"second\" href=\"?page=2\" data-phx-link=\"patch\" data-phx-link-state=\"push\">Second</a> <a id=\"third\" href=\"?page=3\" data-phx-link=\"patch\" data-phx-link-state=\"replace\">Third</a> <a id=\"blue\" href=\"/books/blue?page=4\" data-phx-link=\"patch\" data-phx-link-state=\"push\">Blue</a> <a id=\"elsewhere\" href=\"/hello\" data-phx-link=\"patch\" data-phx-link-state=\"push\">Hello</a></div>"},
 }
 
 // DispatchTable maps event names of pagerPage to the functions that

@@ -95,7 +95,7 @@ func TestWithEventLog_entryPerEvent(t *testing.T) {
 	}
 	for _, e := range []event.Event{
 		clientEvent(t, "Rename", map[string][]string{"id": {"4"}}),
-		event.NewPatch(patched),
+		event.NewPatch("/tasks", patched),
 		event.NewActorMessage(message),
 		event.NewActorMessage(message.ExpectReply()),
 	} {

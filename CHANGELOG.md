@@ -9,7 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - bennu supports Go 1.26. There, `app.Handler` checks the types of its arguments when the program starts, and panics on a wrong one.
-- `OnParams(lv bennu.Ctx, p bennu.Params) error` is a new optional method of a view. bennu calls it after `OnMount`, and again when a patch link, Back or Forward changes the query of the URL. A patch link (`data-phx-link="patch"`) changes the URL without a page load, and the view keeps its state.
+- `OnParams(lv bennu.Ctx, p bennu.Params) error` is a new optional method of a view. bennu calls it after `OnMount`, and again when a patch link, Back or Forward leads to another URL of the same route.
+- A patch link (`data-phx-link="patch"` with `data-phx-link-state="push"` or `"replace"`) leads to another URL of the same route without a page load, such as from `/teams/red` to `/teams/blue?page=2`. The view keeps its state. A patch link to another view loads the page.
 - `OnUnmount(lv bennu.Ctx)` is a new optional method of a view. bennu calls it when the view ends, to release what the view holds.
 
 ### Changed

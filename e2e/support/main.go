@@ -68,6 +68,7 @@ func main() {
 	mux.Handle(app.Handler("/escaped-ids", escapedIDsPageTree, escapedIDsFactory))
 	mux.Handle(app.Handler("/paths", pathsPageTree, pathsFactory))
 	mux.Handle(app.Handler("/pager", pagerPageTree, pagerFactory))
+	mux.Handle(app.Handler("/books/{book}", pagerPageTree, pagerFactory))
 	mux.Handle(app.Handler("/dev/probe", devProbePageTree, devProbeFactory))
 	mux.Handle(app.Handler("/dev/crash", devProbePageTree, devCrashFactory))
 	mux.Handle(app.Handler("/dev/join-crash", devProbePageTree, devJoinCrashFactory))

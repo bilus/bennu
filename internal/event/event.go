@@ -72,10 +72,13 @@ func (e ClientEvent) Values() map[string]string {
 }
 
 // Patch asks the view to show another URL of its page, after a click on a patch link or on Back.
-type Patch struct{ URL *url.URL }
+type Patch struct {
+	Route string // the name of the view at URL, or "" without one
+	URL   *url.URL
+}
 
-// NewPatch creates a patch to the client's URL.
-func NewPatch(u *url.URL) Patch { return Patch{URL: u} }
+// NewPatch creates a patch with the client's URL and its route.
+func NewPatch(route string, u *url.URL) Patch { return Patch{Route: route, URL: u} }
 
 // ActorMessage is a call, a cast or a topic's message for a view.
 type ActorMessage struct{ Message actorsys.Message }
