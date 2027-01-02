@@ -37,6 +37,10 @@ To move an application from v0.2.0:
 | `NewCtx` | `bennu.NewCtx(ctx, pattern, url, session, connected)` | `bennu.NewCtx(ctx, connected)` |
 | `NewParams` | `bennu.NewParams(pattern, url, session, connected)` | `bennu.NewParams(pattern, url, session)` |
 
+### Fixed
+
+- `PathValue` decodes an escaped slash, as `http.Request.PathValue` does: with the pattern `/teams/{name}`, `/teams/red%2Fblue` gives `red/blue`. It gave `red` before. The value of a `{path...}` wildcard keeps its last slash.
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

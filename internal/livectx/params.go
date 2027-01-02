@@ -20,7 +20,7 @@ type Params struct {
 
 // NewParams returns the data of a request for u, which matched the route pattern.
 func NewParams(pattern string, u *url.URL, session map[string]string) Params {
-	return Params{URL: u, pathValues: pathValues(pattern, u.Path), session: session}
+	return Params{URL: u, pathValues: pathValues(pattern, u), session: session}
 }
 
 // PathValue returns the value that the route's {name} wildcard matched, or "".
@@ -31,31 +31,34 @@ func (p Params) PathValue(name string) string { return p.pathValues[name] }
 // A page has a session once WithSession registers its read.
 func (p Params) Session(key string) string { return p.session[key] }
 
-// pathValues matches path against a route pattern: names come from the
-// pattern's wildcards, values from the path. A {name...} tail takes the
-// joined rest, and {$} takes nothing.
-func pathValues(pattern, path string) map[string]string {
+// pathValues returns the decoded values of the pattern's wildcards, as in http.Request.PathValue.
+// NOTE: It splits the escaped path, since a value can contain an escaped slash.
+func pathValues(pattern string, u *url.URL) map[string]string {
 	values := map[string]string{}
-	segs := segments(path)
-	for i, part := range segments(pattern) {
-		if len(part) < 2 || part[0] != '{' || part[len(part)-1] != '}' {
+	_, pattern, _ = strings.Cut(pattern, "/") // the part before the slash is a method or a host
+	segs := strings.Split(strings.TrimPrefix(u.EscapedPath(), "/"), "/")
+	for i, part := range strings.Split(pattern, "/") {
+		if i >= len(segs) {
+			break
+		}
+		if len(part) < 2 || part[0] != '{' || part[len(part)-1] != '}' || part == "{$}" {
 			continue
 		}
 		name := part[1 : len(part)-1]
-		if wild, ok := strings.CutSuffix(name, "..."); ok {
-			if i < len(segs) {
-				values[wild] = strings.Join(segs[i:], "/")
-			}
-			return values
+		if tail, ok := strings.CutSuffix(name, "..."); ok {
+			values[tail] = unescapePath(strings.Join(segs[i:], "/"))
+			break
 		}
-		if name != "$" && i < len(segs) {
-			values[name] = segs[i]
-		}
+		values[name] = unescapePath(segs[i])
 	}
 	return values
 }
 
-// segments splits a path or a route pattern at its inner slashes.
-func segments(path string) []string {
-	return strings.Split(strings.Trim(path, "/"), "/")
+// unescapePath decodes the percent escapes of s. It returns s unchanged if one is malformed.
+func unescapePath(s string) string {
+	decoded, err := url.PathUnescape(s)
+	if err != nil {
+		return s
+	}
+	return decoded
 }

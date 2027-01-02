@@ -18,6 +18,7 @@ func TestApp_Socket_joinByRoute(t *testing.T) {
 		{"page's own URL", "url", host + "/teams/red?page=1", `"/teams/red?page=1 of red for ann mounts=x"`},
 		{"another query", "url", host + "/teams/red?page=2#top", `"/teams/red?page=2 of red for ann mounts=x"`},
 		{"another path of the route", "url", host + "/teams/blue", `"/teams/blue of blue for ann mounts=x"`},
+		{"escaped slash in the path value", "url", host + "/teams/red%2Fblue", `"/teams/red%2Fblue of red/blue for ann mounts=x"`},
 		{"more specific route", "url", host + "/teams/new", `"reason":"join crashed"`},
 		{"no route", "url", host + "/other", `"reason":"join crashed"`},
 		{"trailing slash", "url", host + "/teams/red/", `"reason":"join crashed"`},
