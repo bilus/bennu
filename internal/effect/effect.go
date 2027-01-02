@@ -16,6 +16,7 @@ type Effect interface {
 type Visitor interface {
 	VisitRender(r Render)
 	VisitMorph(m Morph)
+	VisitRedirect(r Redirect)
 	VisitCrash(c Crash)
 	VisitWarn(w Warn)
 }
@@ -25,6 +26,9 @@ type Render struct{ Tree *tree.Tree }
 
 // Morph sends a diff to the client.
 type Morph struct{ Change tree.Change }
+
+// Redirect makes the browser load the URL over HTTP.
+type Redirect struct{ To string }
 
 // Crash ends a process and reports the failure.
 type Crash struct{ Report CrashReport }
@@ -44,6 +48,8 @@ func NewRender(t *tree.Tree) Render { return Render{Tree: t} }
 
 func NewMorph(c tree.Change) Morph { return Morph{Change: c} }
 
+func NewRedirect(to string) Redirect { return Redirect{To: to} }
+
 func NewCrash(r CrashReport) Crash { return Crash{Report: r} }
 
 // NewCrashOf builds a Crash for phase from err, with no event and no state.
@@ -59,12 +65,14 @@ func NewWarning(message string, attrs []Attr, component, source string) Warning 
 	return Warning{Message: message, Attrs: attrs, Component: component, Source: source}
 }
 
-func (r Render) Accept(v Visitor) { v.VisitRender(r) }
-func (m Morph) Accept(v Visitor)  { v.VisitMorph(m) }
-func (c Crash) Accept(v Visitor)  { v.VisitCrash(c) }
-func (w Warn) Accept(v Visitor)   { v.VisitWarn(w) }
+func (r Render) Accept(v Visitor)   { v.VisitRender(r) }
+func (m Morph) Accept(v Visitor)    { v.VisitMorph(m) }
+func (r Redirect) Accept(v Visitor) { v.VisitRedirect(r) }
+func (c Crash) Accept(v Visitor)    { v.VisitCrash(c) }
+func (w Warn) Accept(v Visitor)     { v.VisitWarn(w) }
 
-func (Render) isEffect() {}
-func (Morph) isEffect()  {}
-func (Crash) isEffect()  {}
-func (Warn) isEffect()   {}
+func (Render) isEffect()   {}
+func (Morph) isEffect()    {}
+func (Redirect) isEffect() {}
+func (Crash) isEffect()    {}
+func (Warn) isEffect()     {}

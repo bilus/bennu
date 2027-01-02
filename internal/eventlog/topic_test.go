@@ -13,6 +13,7 @@ func TestNewViewDebugMessage_namesMethodOfViewDebugEvents(t *testing.T) {
 	for _, e := range []eventlog.Loggable{
 		eventlog.JoinEntry{Entry: entry},
 		rename(),
+		eventlog.PatchEntry{Entry: entry},
 		eventlog.CallEntry{Entry: entry, Args: "[]"},
 		eventlog.CastEntry{Entry: entry, Args: "[]"},
 	} {

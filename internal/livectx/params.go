@@ -7,7 +7,7 @@ import (
 
 // Params gives OnMount and OnParams the request's data.
 type Params struct {
-	// URL is the page's original URL from the dead render.
+	// URL is the URL of the HTTP request, with the new query after a patch.
 	URL *url.URL
 
 	// pathValues holds the values of the route pattern's wildcards.

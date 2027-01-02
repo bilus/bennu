@@ -1,0 +1,14 @@
+package main
+
+import "github.com/bilus/bennu"
+
+templ pagerPage(lv bennu.Ctx, p *pager) {
+	<div id="pager">
+		<span class="page">page { p.Page }</span>
+		<span class="count">{ p.Count }</span>
+		<button phx-click={ p.Inc }>+</button>
+		<a id="second" href="?page=2" data-phx-link="patch" data-phx-link-state="push">Second</a>
+		<a id="third" href="?page=3" data-phx-link="patch" data-phx-link-state="replace">Third</a>
+		<a id="elsewhere" href="/hello" data-phx-link="patch" data-phx-link-state="push">Hello</a>
+	</div>
+}

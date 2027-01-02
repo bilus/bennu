@@ -3,6 +3,7 @@ package interpreter_test
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"reflect"
 	"testing"
 	"time"
@@ -29,6 +30,11 @@ type timedPage struct{ closing func() }
 func (p timedPage) New() (any, error) {
 	time.Sleep(handlerRuns)
 	return p, nil
+}
+
+func (timedPage) OnParams(livectx.Ctx, livectx.Params) error {
+	time.Sleep(handlerRuns)
+	return nil
 }
 
 func (timedPage) Render(livectx.Ctx, any) (*tree.Tree, error) {
@@ -83,8 +89,13 @@ func TestWithEventLog_entryPerEvent(t *testing.T) {
 	s, entries := joined(t)
 	cause := bus.Cause{}.Next(bus.EventID{Process: actorsys.PID{Node: "n", ID: 3}, Number: 88})
 	message := actorsys.Message{Name: "TaskRenamed", Args: []any{4, "Milk"}, Cause: cause}
+	patched, err := url.Parse("/tasks/4?page=2")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, e := range []event.Event{
 		clientEvent(t, "Rename", map[string][]string{"id": {"4"}}),
+		event.NewPatch(patched),
 		event.NewActorMessage(message),
 		event.NewActorMessage(message.ExpectReply()),
 	} {
@@ -101,6 +112,7 @@ func TestWithEventLog_entryPerEvent(t *testing.T) {
 		{"Rename", bus.Cause{}, func(e eventlog.Entry) eventlog.Loggable {
 			return eventlog.ClientEventEntry{Entry: e, ValueAttrs: []effect.Attr{effect.NewAttr("id", "4")}}
 		}},
+		{"/tasks/4?page=2", bus.Cause{}, func(e eventlog.Entry) eventlog.Loggable { return eventlog.PatchEntry{Entry: e} }},
 		{"TaskRenamed", cause, func(e eventlog.Entry) eventlog.Loggable { return eventlog.CastEntry{Entry: e, Args: "[4 Milk]"} }},
 		{"TaskRenamed", cause, func(e eventlog.Entry) eventlog.Loggable { return eventlog.CallEntry{Entry: e, Args: "[4 Milk]"} }},
 	}

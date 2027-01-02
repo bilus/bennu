@@ -21,6 +21,9 @@ func (d *devtools) OnJoin(_ bennu.Ctx, e eventlog.JoinEntry) { d.list(e) }
 // OnClientEvent lists an event from the browser.
 func (d *devtools) OnClientEvent(_ bennu.Ctx, e eventlog.ClientEventEntry) { d.list(e) }
 
+// OnPatch lists a change of the page's URL by a patch.
+func (d *devtools) OnPatch(_ bennu.Ctx, e eventlog.PatchEntry) { d.list(e) }
+
 // OnCall lists a call to the page or to an actor.
 func (d *devtools) OnCall(_ bennu.Ctx, e eventlog.CallEntry) { d.list(e) }
 
@@ -161,7 +164,7 @@ func eventDetails(e eventlog.Loggable) []bennu.Attr {
 		add("origin", entry.Cause.Origin.String())
 	}
 	switch e := e.(type) {
-	case eventlog.JoinEntry:
+	case eventlog.JoinEntry, eventlog.PatchEntry:
 	case eventlog.ClientEventEntry:
 		for _, v := range e.ValueAttrs {
 			// NOTE: An empty value shows that the browser sent the field.
@@ -191,6 +194,8 @@ func kindText(e eventlog.Loggable) string {
 		return "join"
 	case eventlog.ClientEventEntry:
 		return "client"
+	case eventlog.PatchEntry:
+		return "patch"
 	case eventlog.CallEntry:
 		return "call"
 	case eventlog.CastEntry:

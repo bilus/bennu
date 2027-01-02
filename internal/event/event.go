@@ -4,6 +4,7 @@
 package event
 
 import (
+	"net/url"
 	"slices"
 
 	"github.com/bilus/bennu/internal/actorsys"
@@ -71,6 +72,12 @@ func (e ClientEvent) Values() map[string]string {
 	return last
 }
 
+// Patch asks the view to show another URL of its page, after a click on a patch link or on Back.
+type Patch struct{ URL *url.URL }
+
+// NewPatch creates a patch to the URL that the client sent.
+func NewPatch(u *url.URL) Patch { return Patch{URL: u} }
+
 // ActorMessage is a call, a cast or a topic's message for a view.
 type ActorMessage struct{ Message actorsys.Message }
 
@@ -90,5 +97,6 @@ func NewFailure(phase string, err error) Failure { return Failure{Phase: phase, 
 
 func (Join) isEvent()         {}
 func (ClientEvent) isEvent()  {}
+func (Patch) isEvent()        {}
 func (ActorMessage) isEvent() {}
 func (Failure) isEvent()      {}

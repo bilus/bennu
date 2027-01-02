@@ -14,12 +14,15 @@ import (
 const stateLimit = 8 << 10
 
 // newCrashReport records the phase, error and state of a failure,
-// including client event values and recovered panic frames when available.
+// including client event values, a patch's URL and recovered panic frames when available.
 func newCrashReport(phase string, m event.Event, err error, state any) effect.CrashReport {
 	var name string
 	var values map[string]string
-	if e, ok := m.(event.ClientEvent); ok {
+	switch e := m.(type) {
+	case event.ClientEvent:
 		name, values = e.Method.String(), e.Values()
+	case event.Patch:
+		name = e.URL.RequestURI()
 	}
 	return effect.NewCrashReport(phase, name, values, err, stateText(state))
 }

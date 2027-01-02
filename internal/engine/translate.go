@@ -18,6 +18,14 @@ import (
 
 // messageOf reads an event frame into the message its topic's process gets.
 func messageOf(f wire.Frame) (message.AnyMessage, error) {
+	if f.Event == "live_patch" {
+		return buildPatchMessage(f)
+	}
+	return buildClientEventMessage(f)
+}
+
+// buildClientEventMessage reads the method and the values of an event frame.
+func buildClientEventMessage(f wire.Frame) (message.AnyMessage, error) {
 	var body struct {
 		Event string          `json:"event"`
 		Value json.RawMessage `json:"value"`
@@ -55,6 +63,21 @@ func messageOf(f wire.Frame) (message.AnyMessage, error) {
 		return message.AnyMessage{}, err
 	}
 	return message.NewMessage(f.Topic, f.JoinRef, f.Ref, event.NewClientEvent(method, values)), nil
+}
+
+// buildPatchMessage reads the URL of a live_patch frame.
+func buildPatchMessage(f wire.Frame) (message.AnyMessage, error) {
+	var body struct {
+		URL string `json:"url"`
+	}
+	if err := json.Unmarshal(f.Payload, &body); err != nil {
+		return message.AnyMessage{}, fmt.Errorf("live_patch payload: %w", err)
+	}
+	u, err := url.Parse(body.URL)
+	if err != nil {
+		return message.AnyMessage{}, fmt.Errorf("live_patch url: %w", err)
+	}
+	return message.NewMessage(f.Topic, f.JoinRef, f.Ref, event.NewPatch(u)), nil
 }
 
 // valueText is a JSON value as the text it was written as.
@@ -136,6 +159,16 @@ func (t *translator) VisitMorph(m effect.Morph) {
 		return
 	}
 	t.add(wire.Reply(t.request, fmt.Appendf(nil, `{"diff":%s}`, diff)))
+}
+
+// VisitRedirect replies with a redirect, on which the client loads the page over HTTP.
+func (t *translator) VisitRedirect(r effect.Redirect) {
+	to, err := json.Marshal(r.To)
+	if err != nil {
+		t.err = err
+		return
+	}
+	t.add(wire.Reply(t.request, fmt.Appendf(nil, `{"redirect":{"to":%s}}`, to)))
 }
 
 func (t *translator) VisitCrash(c effect.Crash) {

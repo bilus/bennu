@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -26,7 +27,7 @@ type Entry struct {
 	Start time.Time
 	// Process is the name of the view, or of the actor's spec.
 	Process string
-	// Name is the method of an event or a message, the path of a join, or the type of another payload.
+	// Name is the method of an event or a message, the path of a join, the path and query of a patch, or the type of another payload.
 	Name string
 	// Duration is the handler's duration; a join counts the factory, OnInit, OnMount and OnParams.
 	Duration time.Duration //exhaustruct:optional
@@ -111,17 +112,32 @@ func ClientValues(e event.ClientEvent) []effect.Attr {
 	keys := slices.Sorted(maps.Keys(e.Values()))
 	attrs := make([]effect.Attr, 0, len(keys))
 	for _, key := range keys {
-		attrs = append(attrs, effect.NewAttr(key, valueText(e, key)))
+		list, _ := e.List(key)
+		attrs = append(attrs, effect.NewAttr(key, valueText(key, list)))
 	}
 	return attrs
 }
 
-func valueText(e event.ClientEvent, key string) string {
+// FormatURL returns the path and the query as shortened text, without secrets, in key order.
+// It hides the same values as [ClientValues].
+func FormatURL(u *url.URL) string {
+	query := u.Query()
+	pairs := make([]string, 0, len(query))
+	for _, key := range slices.Sorted(maps.Keys(query)) {
+		pairs = append(pairs, key+"="+valueText(key, query[key]))
+	}
+	if len(pairs) == 0 {
+		return truncateWithEllipsis(u.Path)
+	}
+	return truncateWithEllipsis(u.Path + "?" + strings.Join(pairs, "&"))
+}
+
+// valueText formats the values of the key, and hides them for a key with a secret word.
+func valueText(key string, list []string) string {
 	lower := strings.ToLower(key)
 	if slices.ContainsFunc(secretWords, func(word string) bool { return strings.Contains(lower, word) }) {
 		return redacted
 	}
-	list, _ := e.List(key)
 	if len(list) == 1 {
 		return truncateWithEllipsis(list[0])
 	}

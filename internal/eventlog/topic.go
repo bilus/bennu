@@ -20,6 +20,7 @@ type ViewDebugEvents interface {
 
 	OnJoin(lv livectx.Ctx, e JoinEntry)
 	OnClientEvent(lv livectx.Ctx, e ClientEventEntry)
+	OnPatch(lv livectx.Ctx, e PatchEntry)
 	OnCall(lv livectx.Ctx, e CallEntry)
 	OnCast(lv livectx.Ctx, e CastEntry)
 }
@@ -39,6 +40,8 @@ func viewDebugMethod(entry Loggable) string {
 		return "OnJoin"
 	case ClientEventEntry:
 		return "OnClientEvent"
+	case PatchEntry:
+		return "OnPatch"
 	case CallEntry:
 		return "OnCall"
 	case CastEntry:

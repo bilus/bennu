@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -67,6 +68,7 @@ func TestLoggable_Log(t *testing.T) {
 		"client event":      {rename(), `level=DEBUG msg="client event" id=k3f9.7/12 process=/tasks name=Tasks.Edit:Rename values.id=4 values.title="Oat milk" handler=3.812ms render=800µs`},
 		"failed event":      {failed, `level=ERROR msg="client event" id=k3f9.7/12 process=/tasks name=Tasks.Edit:Rename handler=3.812ms error="save task 4: title is empty"`},
 		"join":              {eventlog.JoinEntry{Entry: brief}, `level=DEBUG msg=join id=k3f9.7/1 process=/tasks name=/tasks/4 handler=1ms`},
+		"patch":             {eventlog.PatchEntry{Entry: brief}, `level=DEBUG msg=patch id=k3f9.7/1 process=/tasks name=/tasks/4 handler=1ms`},
 		"call with a reply": {eventlog.CallEntry{Entry: brief, Args: "[4]", Reply: "{ID:4}"}, `level=DEBUG msg=call id=k3f9.7/1 process=/tasks name=/tasks/4 args=[4] reply={ID:4} handler=1ms`},
 		"cast with a cause": {eventlog.CastEntry{Entry: caused, Args: "[4 Milk]"}, `level=DEBUG msg=cast id=k3f9.7/1 cause=k3f9.3/88 origin=k3f9.7/12 process=/tasks name=/tasks/4 args="[4 Milk]" handler=1ms`},
 	} {
@@ -93,6 +95,26 @@ func TestDiscard_buildsNoEntry(t *testing.T) {
 		t.Error("Discard built the entry")
 		return rename()
 	})
+}
+
+func TestFormatURL(t *testing.T) {
+	for _, c := range []struct{ name, url, want string }{
+		{"path alone", "http://example.com/tasks/4", "/tasks/4"},
+		{"query in key order", "/tasks?sort=name&page=2", "/tasks?page=2&sort=name"},
+		{"several values", "/tasks?tag=a&tag=b", "/tasks?tag=[a b]"},
+		{"secret", "/tasks?Access_Token=x1&page=2", "/tasks?Access_Token=[redacted]&page=2"},
+		{"long value", "/tasks?q=" + strings.Repeat("a", 300), "/tasks?q=" + strings.Repeat("a", 191) + "..."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			u, err := url.Parse(c.url)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := eventlog.FormatURL(u); got != c.want {
+				t.Fatalf("FormatURL = %q; want %q", got, c.want)
+			}
+		})
+	}
 }
 
 func TestClientValues(t *testing.T) {

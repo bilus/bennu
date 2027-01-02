@@ -28,6 +28,9 @@ type ClientEventEntry struct {
 	ValueAttrs []effect.Attr
 }
 
+// PatchEntry describes a change of the page's URL by a patch link, or by Back or Forward.
+type PatchEntry struct{ Entry }
+
 // CallEntry describes a message whose sender waits for a reply.
 type CallEntry struct {
 	Entry
@@ -58,6 +61,9 @@ func (e ClientEventEntry) Log(logger *slog.Logger) {
 	// NOTE: A slog handler omits an empty group.
 	e.log(logger, "client event", slog.Attr{Key: "values", Value: slog.GroupValue(values...)})
 }
+
+// Log writes the patch to logger.
+func (e PatchEntry) Log(logger *slog.Logger) { e.log(logger, "patch") }
 
 // Log writes the call with its arguments, and its reply if it has one, to logger.
 func (e CallEntry) Log(logger *slog.Logger) {

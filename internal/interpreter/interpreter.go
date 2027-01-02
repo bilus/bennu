@@ -39,7 +39,7 @@ type Mounter interface {
 	OnMount(lv livectx.Ctx, p livectx.Params) error
 }
 
-// ParamsReader is a view's state with an OnParams, which runs after each start with the parameters of the page's URL.
+// ParamsReader is a view's state with an OnParams, which runs after each start and at each patch of the page's URL.
 type ParamsReader interface {
 	OnParams(lv livectx.Ctx, p livectx.Params) error
 }
@@ -100,8 +100,10 @@ type Interpreter struct {
 	// ctxHooks complete, in order, the context that a join builds.
 	ctxHooks []func(livectx.Ctx) livectx.Ctx
 	// lv is built at the join over ctx and reused by every event.
-	lv    livectx.Ctx
-	state any
+	lv livectx.Ctx
+	// params holds the request's data from the join.
+	params livectx.Params //exhaustruct:optional
+	state  any
 	// mounted is true from a successful OnMount, or a start without one, until Close.
 	mounted bool //exhaustruct:optional
 	tree    *tree.Tree
@@ -174,6 +176,8 @@ func (s *Interpreter) Handle(m event.Event) (effects []effect.Effect, ended bool
 		return s.withWarnings(s.handle(PhaseClientEvent, m, func(state any) (any, error) {
 			return s.view.HandleClientEvent(s.lv, state, m)
 		})), s.dead()
+	case event.Patch:
+		return s.withWarnings(s.patch(m)), s.dead()
 	case event.ActorMessage:
 		return s.withWarnings(s.handle(PhaseActorMessage, m, func(state any) (any, error) {
 			return s.view.HandleActorMessage(s.lv, state, m)
@@ -203,13 +207,13 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 		}
 		s.lv = livectx.WithCause(s.newCtx(), cause.Next(id))
 		if err := timed(&took.handler, func() error {
-			params := livectx.NewParams(j.View, u, j.Session)
-			state, err := start(s.view, s.lv, params, j.Self)
+			s.params = livectx.NewParams(j.View, u, j.Session)
+			state, err := start(s.view, s.lv, s.params, j.Self)
 			if err != nil {
 				return err
 			}
 			s.state, s.mounted = state, true
-			return passParams(state, s.lv, params)
+			return passParams(state, s.lv, s.params)
 		}); err != nil {
 			return err
 		}
@@ -231,6 +235,26 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 	return effects
 }
 
+// patch runs OnParams with the patch's query and renders the view.
+// For another path it starts nothing and redirects the browser to the URL.
+func (s *Interpreter) patch(p event.Patch) []effect.Effect {
+	// NOTE: HTTP middleware has checked the page's own path alone, so another one needs a new request.
+	// Phoenix patches to any route of the same view.
+	if p.URL.EscapedPath() != s.params.URL.EscapedPath() {
+		return []effect.Effect{effect.NewRedirect(p.URL.String())}
+	}
+	return s.handle(PhasePatch, p, func(state any) (any, error) {
+		if _, ok := state.(ParamsReader); !ok {
+			return state, fmt.Errorf("view state %T has no method OnParams(lv bennu.Ctx, p bennu.Params) error, which a patch link needs", state)
+		}
+		u := *s.params.URL
+		u.RawQuery = p.URL.RawQuery
+		params := s.params
+		params.URL = &u
+		return state, passParams(state, s.lv, params)
+	})
+}
+
 // checkClientURL compares the URL the client joined with against the
 // token's. The token's is signed and the client's is not, so the two must
 // agree before anything runs.
@@ -249,6 +273,7 @@ func checkClientURL(token *url.URL, client string) error {
 const (
 	PhaseJoin         = "join"
 	PhaseClientEvent  = "client event"
+	PhasePatch        = "patch"
 	PhaseActorMessage = "actor message"
 	PhaseDeadRender   = "dead render"
 	PhaseMessage      = "message"  // panic outside a guarded handler
@@ -300,6 +325,8 @@ func handlerName(m event.Event) string {
 		return "the join"
 	case event.ClientEvent:
 		return m.Method.String()
+	case event.Patch:
+		return "OnParams"
 	case event.ActorMessage:
 		return m.Message.Name
 	default:
@@ -415,6 +442,9 @@ func (s *Interpreter) newEventLogEntry(id bus.EventID, cause bus.Cause, m event.
 	case event.ClientEvent:
 		entry.Name = m.Method.String()
 		return eventlog.ClientEventEntry{Entry: entry, ValueAttrs: eventlog.ClientValues(m)}
+	case event.Patch:
+		entry.Name = eventlog.FormatURL(m.URL)
+		return eventlog.PatchEntry{Entry: entry}
 	case event.ActorMessage:
 		entry.Name = m.Message.Name
 		if m.Message.ExpectsReply() {
