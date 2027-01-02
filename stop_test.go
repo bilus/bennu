@@ -89,8 +89,8 @@ func TestApp_Stop_endsConnectionOfHangingPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-started
-	if err := app.Stop(); err != nil {
-		t.Fatal(err)
+	if err := app.Stop(); err == nil || !strings.Contains(err.Error(), `view "/desk"`) || !strings.HasSuffix(err.Error(), "still runs") {
+		t.Fatalf("Stop beside a hanging view = %v; want an error that names /desk", err)
 	}
 	checkAbnormalClosure(t, conn)
 }

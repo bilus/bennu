@@ -39,19 +39,34 @@ type Mounter interface {
 	OnMount(lv livectx.Ctx, p livectx.Params) error
 }
 
-// IsCallback reports whether bennu itself calls a state's method of the name, so the method is no handler.
-func IsCallback(method string) bool {
-	_, ok := reflect.TypeFor[Mounter]().MethodByName(method)
-	return ok || actor.IsCallback(method)
+// Unmounter is a view's state with an OnUnmount, which runs once after the end of a view that started.
+type Unmounter interface {
+	OnUnmount(lv livectx.Ctx)
 }
 
-var errMountSignature = errors.New("method OnMount: its signature must be OnMount(lv bennu.Ctx, p bennu.Params) error")
+// IsCallback reports whether bennu itself calls a state's method of the name, so the method is no handler.
+func IsCallback(method string) bool {
+	_, mounts := reflect.TypeFor[Mounter]().MethodByName(method)
+	_, unmounts := reflect.TypeFor[Unmounter]().MethodByName(method)
+	return mounts || unmounts || actor.IsCallback(method)
+}
 
-// ValidateStateType returns an error for a state type whose OnInit or OnMount has a wrong signature.
+var (
+	errMountSignature   = errors.New("method OnMount: its signature must be OnMount(lv bennu.Ctx, p bennu.Params) error")
+	errUnmountSignature = errors.New("method OnUnmount: its signature must be OnUnmount(lv bennu.Ctx)")
+)
+
+// ValidateStateType returns an error for a state type whose OnInit, OnMount or OnUnmount has a wrong signature.
 func ValidateStateType(state reflect.Type) error {
+	_, mounts := state.MethodByName("OnMount")
+	_, unmounts := state.MethodByName("OnUnmount")
 	err := actor.ValidateType(state)
-	if _, ok := state.MethodByName("OnMount"); ok && err == nil && !state.Implements(reflect.TypeFor[Mounter]()) {
+	switch {
+	case err != nil:
+	case mounts && !state.Implements(reflect.TypeFor[Mounter]()):
 		err = errMountSignature
+	case unmounts && !state.Implements(reflect.TypeFor[Unmounter]()):
+		err = errUnmountSignature
 	}
 	if err != nil {
 		return fmt.Errorf("view state %v: %w", state, err)
@@ -63,9 +78,9 @@ func ValidateStateType(state reflect.Type) error {
 // must be serial; once the process ends, it ignores further messages.
 type Interpreter struct {
 	view View
-	// ctx is the process's context. crash and Close cancel it, so a
+	// ctx is the process's context. crash and Cancel cancel it, so a
 	// handler can stop its I/O when the process ends. The first of them
-	// sets the cause: errClosed for Close, the reported error for crash.
+	// sets the cause: errCanceled for Cancel, the reported error for crash.
 	ctx    context.Context
 	cancel context.CancelCauseFunc
 	// handlerTimeout limits one message's handler with its render; zero sets no limit.
@@ -77,7 +92,9 @@ type Interpreter struct {
 	// lv is built at the join over ctx and reused by every event.
 	lv    livectx.Ctx
 	state any
-	tree  *tree.Tree
+	// mounted is true from a successful start of the state until Close.
+	mounted bool //exhaustruct:optional
+	tree    *tree.Tree
 	// self is the PID from the join, for the ids of events.
 	self actorsys.PID
 	// events is the number of the newest event.
@@ -102,7 +119,7 @@ func WithHandlerTimeout(d time.Duration) Option {
 }
 
 // WithEventLog passes record an entry for each join, client event and actor message.
-// An event that Close interrupts gets no entry.
+// An event that Cancel interrupts gets no entry.
 func WithEventLog(record eventlog.Recorder) Option {
 	return func(s *Interpreter) { s.record = record }
 }
@@ -178,7 +195,7 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 		if err := timed(&took.handler, func() error {
 			state, err := start(s.view, s.lv, livectx.NewParams(j.View, u, j.Session), j.Self)
 			if err == nil {
-				s.state = state
+				s.state, s.mounted = state, true
 			}
 			return err
 		}); err != nil {
@@ -228,9 +245,9 @@ const (
 
 // crash logs the error and any panic stack, cancels the process context,
 // and returns a Crash effect containing the report. It returns nil without
-// logging when err is context.Canceled and Close set the cause.
+// logging when err is context.Canceled and Cancel set the cause.
 func (s *Interpreter) crash(during string, m event.Event, err error) []effect.Effect {
-	if s.stoppedByClose(err) {
+	if s.stoppedByCancel(err) {
 		return nil
 	}
 	log.Printf("interpreter: %s crashed the process: %v%s", during, err, effect.StackText(err))
@@ -238,9 +255,9 @@ func (s *Interpreter) crash(during string, m event.Event, err error) []effect.Ef
 	return []effect.Effect{effect.NewCrash(newCrashReport(during, m, err, s.state))}
 }
 
-// stoppedByClose reports whether err comes from the cancellation by Close.
-func (s *Interpreter) stoppedByClose(err error) bool {
-	return errors.Is(err, context.Canceled) && errors.Is(context.Cause(s.ctx), errClosed)
+// stoppedByCancel reports whether err comes from the cancellation by Cancel.
+func (s *Interpreter) stoppedByCancel(err error) bool {
+	return errors.Is(err, context.Canceled) && errors.Is(context.Cause(s.ctx), errCanceled)
 }
 
 // guardWithTimeout calls f, the handling of m, under guard and the handler timeout.
@@ -288,16 +305,27 @@ func guard(f func() error) (err error) {
 	return f()
 }
 
-// Close ends the process from any goroutine: its context is cancelled, so
+// Cancel ends the process from any goroutine: its context is cancelled, so
 // a running handler can stop its I/O, and every later message is ignored.
 // A handler or render that then returns context.Canceled reports no crash.
-// Closing twice is harmless.
-func (s *Interpreter) Close() { s.cancel(errClosed) }
+// A second call changes nothing.
+// NOTE: It runs no OnUnmount, since a handler can still use the state.
+func (s *Interpreter) Cancel() { s.cancel(errCanceled) }
 
-// errClosed marks a cancellation by Close.
-var errClosed = errors.New("interpreter: the process was closed")
+// Close ends the process as Cancel does, and runs the OnUnmount of a state whose start succeeded.
+// A second call runs nothing. Like Handle, it must not run beside another call of Handle or Close.
+func (s *Interpreter) Close() {
+	s.Cancel()
+	if s.mounted {
+		s.mounted = false
+		unmount(s.lv, s.state)
+	}
+}
 
-// dead reports whether the process has ended, by a crash or by Close.
+// errCanceled marks a cancellation by Cancel.
+var errCanceled = errors.New("interpreter: the process was canceled")
+
+// dead reports whether the process has ended, by a crash or by Cancel.
 func (s *Interpreter) dead() bool { return s.ctx.Err() != nil }
 
 // handle runs an event handler and renders its returned state.
@@ -400,7 +428,7 @@ type timing struct {
 
 // recordEvent passes the recorder err and a function that builds the entry of m.
 func (s *Interpreter) recordEvent(id bus.EventID, cause bus.Cause, m event.Event, callArgs string, took timing, err error) {
-	if s.record == nil || s.stoppedByClose(err) {
+	if s.record == nil || s.stoppedByCancel(err) {
 		return
 	}
 	s.record(err, func() eventlog.Loggable { return s.newEventLogEntry(id, cause, m, callArgs, took, err) })
@@ -463,4 +491,24 @@ func start(v View, lv livectx.Ctx, p livectx.Params, self actorsys.PID) (any, er
 		}
 	}
 	return state, nil
+}
+
+// unmountTimeout limits the context of an OnUnmount.
+const unmountTimeout = 5 * time.Second
+
+// unmount runs the OnUnmount of a state that has one, and logs its panic.
+// NOTE: The view's own context has ended by now, so OnUnmount gets a new one.
+func unmount(lv livectx.Ctx, state any) {
+	u, ok := state.(Unmounter)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(lv.Context), unmountTimeout)
+	defer cancel()
+	if err := guard(func() error {
+		u.OnUnmount(lv.WithContext(ctx))
+		return nil
+	}); err != nil {
+		log.Printf("interpreter: OnUnmount of %T: %v%s", state, err, effect.StackText(err))
+	}
 }

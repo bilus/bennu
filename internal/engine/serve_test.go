@@ -123,6 +123,16 @@ func joinOf(t *testing.T, e *engine.Engine, name, page string) (string, []byte) 
 	return "lv:" + m[1], payload
 }
 
+func TestEngine_Serve_returnsAfterStop(t *testing.T) {
+	e := newEngine()
+	if err := e.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Serve(t.Context(), newFakeSocket(), newFrameSink()); err != nil {
+		t.Fatalf("Serve of a stopped engine = %v; want nil", err)
+	}
+}
+
 func TestServeRepliesToAJoin(t *testing.T) {
 	e := newEngine()
 	sock, sink := newFakeSocket(), newFrameSink()

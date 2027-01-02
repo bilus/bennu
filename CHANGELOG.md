@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - bennu supports Go 1.26. There, `app.Handler` checks the types of its arguments when the program registers the route, and panics on a wrong one.
+- A view's state can define `OnUnmount(lv bennu.Ctx)`, to release what `OnMount` took. It runs once for each state whose `OnMount` succeeded: after the first HTTP render, and when the connected view ends, also after an error or a panic. Its `lv` lasts 5 seconds and can call actors. It does not run if the program exits without `app.Stop()`.
 
 ### Changed
 
@@ -30,7 +31,8 @@ To move an application from v0.2.0:
 - **Breaking:** `bennu.Ctx` has no `URL`, `PathValue`, `Session` and `LookupCrash` any more. `OnMount` reads them from its `bennu.Params`; a handler that needs one reads it from the view's state.
 - **Breaking:** `bennu.Params` has no `Connected`; `lv.Connected()` stays.
 - **Breaking:** `bennu.NewCtx(ctx, connected)` and `bennu.NewParams(pattern, url, session)` take fewer arguments.
-- A view answers every request with status 500 if its `OnMount`, or the `OnInit` of a view that embeds `bennu.Actor`, has a wrong signature. The log and devtools name the method.
+- A view answers every request with status 500 if its `OnMount` or `OnUnmount`, or the `OnInit` of a view that embeds `bennu.Actor`, has a wrong signature. The log and devtools name the method.
+- `app.Stop()` waits 5 seconds at most for the views, and then 5 seconds at most for the actors. Its error also names each view that still runs.
 
 ## [0.2.0] - 2027-01-01
 

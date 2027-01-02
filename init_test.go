@@ -34,6 +34,15 @@ func (b *guestbook) read() []string {
 	return slices.Clone(b.steps)
 }
 
+// take returns the steps and empties the book.
+func (b *guestbook) take() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	steps := b.steps
+	b.steps = nil
+	return steps
+}
+
 // guest is a view and an actor whose OnMount greets, or fails when broken.
 type guest struct {
 	bennu.Actor

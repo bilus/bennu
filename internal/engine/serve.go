@@ -44,9 +44,13 @@ func (e *Engine) Serve(ctx context.Context, in socket, out io.Writer) error {
 func (e *Engine) serve(ctx context.Context, in socket, out io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	procs := native.NewConn(e.actors, e.encodeReply)
-	defer procs.Close()
-	// NOTE: Before procs.Close, which waits for the running handlers, so the browser can connect again at once.
+	procs, ok := e.openConn()
+	if !ok {
+		_ = in.Close()
+		return nil
+	}
+	defer e.closeConn(procs)
+	// NOTE: Before closeConn, which waits for the running handlers, so the browser can connect again at once.
 	defer in.Close()
 	written := safe.Go(func() error { return writeReplies(out, procs.Replies()) })
 	reads := make(chan []byte)

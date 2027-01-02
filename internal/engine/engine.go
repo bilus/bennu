@@ -8,9 +8,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"log/slog"
+	"maps"
 	"sync"
 	"time"
 
@@ -32,6 +34,8 @@ type Engine struct {
 	devtools  string        // devtools' view name, or "" without development mode
 	stopped   chan struct{} // closed by killViews
 	killViews func()        // makes every Serve return; later calls do nothing
+	// conns holds each open connection with a channel that closes at its end.
+	conns map[*viewConn]chan struct{}
 
 	handlerTimeout time.Duration     // limits each handler of a view; zero sets no limit
 	recordPage     eventlog.Recorder // records the events of the pages; nil without a destination
@@ -105,6 +109,7 @@ func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, ha
 		signer:         token.Signer{Secret: secret, MaxAge: maxAge},
 		actors:         actors,
 		views:          map[string]interpreter.View{},
+		conns:          map[*viewConn]chan struct{}{},
 		stopped:        stopped,
 		killViews:      sync.OnceFunc(func() { close(stopped) }),
 		handlerTimeout: handlerTimeout,
@@ -113,13 +118,71 @@ func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, ha
 }
 
 // Stop makes every Serve return, which ends its views, and then ends the actors.
-// Its error names each actor whose handler still runs after a wait of 5 seconds.
+// It waits 5 seconds at most for the views, and then as long for the actors.
+// Its error names each view and actor that still runs.
 func (e *Engine) Stop() error {
 	e.killViews()
-	if err := e.actors.Stop(); err != nil {
+	// NOTE: The actors end after the views, whose OnUnmount can call them.
+	if err := errors.Join(e.waitForConnsToClose(), e.actors.Stop()); err != nil {
 		return fmt.Errorf("engine: %w", err)
 	}
 	return nil
+}
+
+// viewConn is a connection whose replies are encoded frames.
+type viewConn = native.Conn[[][]byte]
+
+// connStopTimeout bounds the wait of Stop for the connections.
+const connStopTimeout = 5 * time.Second
+
+// openConn creates a connection that Stop waits for. It returns false once the engine is stopped.
+func (e *Engine) openConn() (*viewConn, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	select {
+	case <-e.stopped:
+		return nil, false
+	default:
+	}
+	c := native.NewConn(e.actors, e.encodeReply)
+	e.conns[c] = make(chan struct{})
+	return c, true
+}
+
+// closeConn closes the connection, waits for the end of its views and removes it.
+func (e *Engine) closeConn(c *viewConn) {
+	c.Close()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	close(e.conns[c])
+	delete(e.conns, c)
+}
+
+// waitForConnsToClose waits connStopTimeout at most for the connections' ends, and returns an error for each view that still runs.
+func (e *Engine) waitForConnsToClose() error {
+	e.mu.Lock()
+	open := maps.Clone(e.conns)
+	e.mu.Unlock()
+	timeout := time.After(connStopTimeout)
+	for _, closed := range open {
+		select {
+		case <-closed:
+		case <-timeout:
+			return errRunningViews(open)
+		}
+	}
+	return nil
+}
+
+// errRunningViews returns an error that names the running views of the connections, or nil without any.
+func errRunningViews(conns map[*viewConn]chan struct{}) error {
+	var errs []error
+	for c := range conns {
+		for _, name := range c.RunningViews() {
+			errs = append(errs, fmt.Errorf("view %q still runs", name))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // RegisterView registers v under name for later joins. It panics if name

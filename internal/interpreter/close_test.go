@@ -1,55 +1,66 @@
 package interpreter_test
 
 import (
-	"errors"
-	"fmt"
 	"testing"
+	"time"
 
 	"github.com/bilus/bennu/internal/event"
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/livectx"
 )
 
-// closingPage closes its own interpreter in its OnMount, as a rejoin
-// does, and then fails it with err.
-type closingPage struct {
+var firstJoin = event.Join{View: "p", URL: "", ClientURL: "", Session: nil}
+
+// unmountPage counts the calls of its OnUnmount and keeps what the last one saw of its Ctx.
+type unmountPage struct {
 	lifetimePage
-	s   *interpreter.Interpreter
-	err func(lv livectx.Ctx) error
+
+	calls     int
+	err       error
+	remaining time.Duration
 }
 
-func (p *closingPage) New() (any, error) { return p, nil }
+func (p *unmountPage) New() (any, error) { return p, nil }
 
-func (p *closingPage) OnMount(lv livectx.Ctx, _ livectx.Params) error {
-	p.s.Close()
-	return p.err(lv)
+func (p *unmountPage) OnUnmount(lv livectx.Ctx) {
+	p.calls++
+	p.err = lv.Err()
+	if deadline, ok := lv.Deadline(); ok {
+		p.remaining = time.Until(deadline)
+	}
 }
 
-func TestInterpreter_Close(t *testing.T) {
-	for _, c := range []struct {
-		name  string
-		err   func(lv livectx.Ctx) error
-		crash bool
-	}{
-		{"the canceled context's error ends the process quietly", func(lv livectx.Ctx) error {
-			return fmt.Errorf("load: %w", lv.Err())
-		}, false},
-		{"an unrelated error still crashes the process", func(livectx.Ctx) error {
-			return errors.New("storage failed")
-		}, true},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			p := new(closingPage)
-			p.err = c.err
-			p.s = interpreter.New(p)
-			var join event.Join
-			effects, dead := p.s.Handle(join)
-			if !dead {
-				t.Fatal("the process outlived Close")
-			}
-			if got := crashed(effects); got != c.crash {
-				t.Errorf("the join's effects are %v, want a crash: %v", effects, c.crash)
-			}
-		})
+func TestInterpreter_Close_runsOnUnmountOnce(t *testing.T) {
+	p := new(unmountPage)
+	s := interpreter.New(p)
+	if _, dead := s.Handle(firstJoin); dead {
+		t.Fatal("the join crashed")
+	}
+	s.Close()
+	s.Close()
+	if p.calls != 1 {
+		t.Fatalf("two calls of Close ran OnUnmount %d times; want 1", p.calls)
+	}
+	if _, dead := s.Handle(event.NewFailure("test", nil)); !dead {
+		t.Fatal("the interpreter handled a message after Close")
+	}
+}
+
+func TestInterpreter_Close_limitsNewCtx(t *testing.T) {
+	p := new(unmountPage)
+	s := interpreter.New(p)
+	s.Handle(firstJoin)
+	s.Cancel()
+	s.Close()
+	if p.err != nil || p.remaining <= 0 || p.remaining > 5*time.Second {
+		t.Fatalf("OnUnmount got a Ctx with the error %v and %v left; want none and 5s at most", p.err, p.remaining)
+	}
+}
+
+func TestInterpreter_Close_noopBeforeJoin(t *testing.T) {
+	p := new(unmountPage)
+	interpreter.New(p).Close()
+	if p.calls != 0 {
+		t.Fatal("OnUnmount ran for a view that never started")
 	}
 }

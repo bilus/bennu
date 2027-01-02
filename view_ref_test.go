@@ -31,6 +31,8 @@ func (p *deskPage) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	return nil
 }
 
+func (p *deskPage) OnUnmount(bennu.Ctx) {}
+
 func (p *deskPage) Renamed(_ bennu.Ctx, label string) { p.label = label }
 
 // Wait returns once the page's context ends.
@@ -127,8 +129,9 @@ func TestCall_refusesCallbackOfView(t *testing.T) {
 	lv, _, page := openDesk(t)
 	desk := livegen.NewActorAddress[deskPage](page, "")
 	for method, args := range map[string][]any{
-		"OnInit":  nil,
-		"OnMount": {bennu.NewParams("/desk", new(url.URL), nil)},
+		"OnInit":    nil,
+		"OnMount":   {bennu.NewParams("/desk", new(url.URL), nil)},
+		"OnUnmount": nil,
 	} {
 		if _, err := livegen.Call[any](lv, desk, method, args...); !errors.Is(err, bennu.ErrBadCall) {
 			t.Errorf("a call of %s = %v; want ErrBadCall", method, err)

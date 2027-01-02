@@ -70,7 +70,7 @@ func joined(t *testing.T) (*interpreter.Interpreter, *[]eventlog.Loggable) {
 	var entries []eventlog.Loggable
 	page := new(timedPage)
 	s := interpreter.New(page, interpreter.WithEventLog(func(_ error, entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
-	page.closing = s.Close
+	page.closing = s.Cancel
 	self := actorsys.PID{Node: "n", ID: 7}
 	if _, dead := s.Handle(event.Join{View: "/tasks", URL: "/tasks/4", ClientURL: "/tasks/4", Session: nil, Self: self}); dead {
 		t.Fatal("the join ended the process")

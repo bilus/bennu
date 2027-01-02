@@ -48,23 +48,23 @@ func crashed(effects []effect.Effect) bool {
 	return ok
 }
 
-// TestCloseCancelsTheCtx checks Close ends the Ctx the mount received, and
+// TestInterpreter_Cancel_endsCtx checks Cancel ends the Ctx the mount received, and
 // that the interpreter ignores what comes after.
-func TestCloseCancelsTheCtx(t *testing.T) {
+func TestInterpreter_Cancel_endsCtx(t *testing.T) {
 	p := &lifetimePage{}
 	s := interpreter.New(p)
 	if _, dead := s.Handle(event.Join{}); dead {
 		t.Fatal("the join crashed")
 	}
 	if p.lv.Err() != nil {
-		t.Fatal("the Ctx ended before Close")
+		t.Fatal("the Ctx ended before Cancel")
 	}
-	s.Close()
+	s.Cancel()
 	if p.lv.Err() == nil {
-		t.Fatal("Close left the Ctx running")
+		t.Fatal("Cancel left the Ctx running")
 	}
 	if _, dead := s.Handle(event.ClientEvent{}); !dead {
-		t.Fatal("a closed interpreter handled a message")
+		t.Fatal("a canceled interpreter handled a message")
 	}
 }
 

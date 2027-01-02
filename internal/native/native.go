@@ -37,6 +37,7 @@ func NewConn[T any](actors *ActorSystem, encode EncodeFn[T]) *Conn[T] {
 		replies: make(chan T, outboxSize),
 		done:    make(chan struct{}),
 		topics:  map[string]*topicWorker{},
+		running: map[*topicWorker]struct{}{},
 	}
 }
 
@@ -52,7 +53,9 @@ type Conn[T any] struct {
 
 	mu     sync.Mutex
 	topics map[string]*topicWorker
-	closed bool //exhaustruct:optional // set by Close; Spawn then starts nothing
+	// running holds each view until the end of its OnUnmount, also after its topic is free.
+	running map[*topicWorker]struct{}
+	closed  bool //exhaustruct:optional // set by Close; Spawn then starts nothing
 	// lastEndedView is the newest ended view with debug subscribers, who still get its events.
 	lastEndedView actorsys.PID //exhaustruct:optional
 }
@@ -154,6 +157,24 @@ func (c *Conn[T]) Close() {
 	})
 }
 
+// RunningViews returns the sorted names of the views that have not ended, with their OnUnmount.
+func (c *Conn[T]) RunningViews() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	names := make([]string, 0, len(c.running))
+	for w := range c.running {
+		names = append(names, w.view)
+	}
+	slices.Sort(names)
+	return names
+}
+
+func (c *Conn[T]) removeRunning(w *topicWorker) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.running, w)
+}
+
 // topicWorker holds a topic's interpreter, mailbox and lifecycle channels.
 type topicWorker struct {
 	interp  *interpreter.Interpreter
@@ -162,6 +183,8 @@ type topicWorker struct {
 	mbox    *mailbox.Mailbox[message.AnyMessage] // deleteTopic closes it to stop the worker
 	// debugSubscribers lists the topics whose processes get this one's ViewDebugEvents.
 	debugSubscribers []string
+	// view is the view's name from the join.
+	view string
 	// self is the view's PID in the actor system; zero without one.
 	self actorsys.PID //exhaustruct:optional
 	// ended closes when the worker handles no further message, so a waiting call returns.
@@ -169,11 +192,12 @@ type topicWorker struct {
 	ending sync.Once //exhaustruct:optional
 }
 
-// startTopic starts the join's worker through safe.Go.
+// startTopic starts the join's worker through safe.Go. The caller must hold c.mu.
 func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinMessage, debugSubscribers []string) *topicWorker {
 	w := &topicWorker{
 		interp:           interp,
 		topic:            join.Topic,
+		view:             join.Event.View,
 		joinRef:          join.JoinRef,
 		mbox:             mailbox.New[message.AnyMessage](),
 		debugSubscribers: debugSubscribers,
@@ -182,19 +206,23 @@ func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinM
 	if c.actors != nil {
 		w.self = c.actors.RegisterView(w)
 	}
+	c.running[w] = struct{}{}
 	c.workers.Add(1)
 	safe.Go(func() error { return c.run(w) })
 	return w
 }
 
 // run closes the interpreter and notifies the debug subscribers when the worker ends.
+// It runs the view's OnUnmount last, so a slow one delays neither of them.
 // It turns loop panics, including encoder panics, and encoding errors into
 // internal crashes of this process so other processes can keep running.
 func (c *Conn[T]) run(w *topicWorker) error {
 	defer c.workers.Done()
+	defer c.removeRunning(w)
+	defer w.interp.Close()
 	var crash *effect.CrashReport
 	err := safe.Run(func() error {
-		defer w.interp.Close()
+		defer w.interp.Cancel()
 		var err error
 		crash, err = c.loop(w)
 		return err
@@ -360,7 +388,7 @@ func (c *Conn[T]) worker(topic string) (*topicWorker, bool) {
 // The caller must hold c.mu.
 func (c *Conn[T]) deleteTopic(topic string) {
 	if w, ok := c.topics[topic]; ok {
-		w.interp.Close()
+		w.interp.Cancel()
 		w.mbox.Close()
 		delete(c.topics, topic)
 		c.keepDebugEvents(w)

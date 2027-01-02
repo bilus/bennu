@@ -22,6 +22,11 @@ type mountWithoutParams struct{}
 
 func (*mountWithoutParams) OnMount(bennu.Ctx) error { return nil }
 
+// unmountWithError has an OnUnmount with a wrong signature.
+type unmountWithError struct{}
+
+func (*unmountWithError) OnUnmount(bennu.Ctx) error { return nil }
+
 // getView returns the status and body of a page whose view has the state T, and the log of the request.
 func getView[T any](t *testing.T) (status int, body, logged string) {
 	t.Helper()
@@ -48,6 +53,7 @@ func TestApp_Handler_failsRequestsOnWrongSignature(t *testing.T) {
 	}{
 		{"OnInit", getView[initWithoutError], "*bennu_test.initWithoutError: method OnInit: its signature must be"},
 		{"OnMount", getView[mountWithoutParams], "*bennu_test.mountWithoutParams: method OnMount: its signature must be"},
+		{"OnUnmount", getView[unmountWithError], "*bennu_test.unmountWithError: method OnUnmount: its signature must be"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			status, body, logged := c.get(t)

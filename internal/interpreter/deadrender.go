@@ -12,16 +12,19 @@ import (
 
 // DeadRender starts v with disconnected lv and the request's data, and renders HTML.
 // The handlers' panic recovery guards both steps. Any failure is logged.
+// A state that started gets its OnUnmount before DeadRender returns.
 // Failure returns no markup and a report with phase, error text and the state, if the view created one.
 // For a panic, the report also contains stack frames.
 func DeadRender(v View, lv livectx.Ctx, p livectx.Params) (string, *effect.CrashReport) {
 	var state any
 	var html string
+	mounted := false
 	err := guard(func() error {
 		var err error
 		if state, err = start(v, lv, p, actorsys.PID{}); err != nil {
 			return err
 		}
+		mounted = true
 		t, err := render(v, lv, state)
 		if err != nil {
 			return err
@@ -29,6 +32,9 @@ func DeadRender(v View, lv livectx.Ctx, p livectx.Params) (string, *effect.Crash
 		html = string(t.MarshalHTML())
 		return nil
 	})
+	if mounted {
+		defer unmount(lv, state)
+	}
 	if err != nil {
 		log.Printf("interpreter: dead render crashed: %v%s", err, effect.StackText(err))
 		report := newCrashReport(PhaseDeadRender, nil, err, state)
