@@ -16,8 +16,8 @@ import (
 	"github.com/bilus/bennu/internal/wire"
 )
 
-// messageOf reads an event frame into the message its topic's process gets.
-func messageOf(f wire.Frame) (message.AnyMessage, error) {
+// buildEventMessage reads an event frame into the message its topic's process gets.
+func buildEventMessage(f wire.Frame) (message.AnyMessage, error) {
 	if f.Event == "live_patch" {
 		return buildPatchMessage(f)
 	}
@@ -106,9 +106,9 @@ func formValues(encoded string) (map[string][]string, error) {
 // liveviewVersion is the client version the join reply names.
 const liveviewVersion = "1.2.8"
 
-// framesOf turns a process's reply into the frames to write, in order.
+// buildReplyFrames turns a process's reply into the frames to write, in order.
 // With suppressCrash, a crash gets an ok reply instead of an error.
-func framesOf(r message.Reply, suppressCrash bool) ([]wire.Frame, error) {
+func buildReplyFrames(r message.Reply, suppressCrash bool) ([]wire.Frame, error) {
 	t := newTranslator(wire.Frame{JoinRef: r.JoinRef, Ref: r.Ref, Topic: r.Topic}, suppressCrash)
 	for _, e := range r.Effects {
 		e.Accept(t)

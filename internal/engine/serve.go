@@ -132,7 +132,7 @@ func (e *Engine) handleFrame(procs *native.Conn[[][]byte], out io.Writer, f wire
 		procs.CloseSession(f.Topic)
 		return writeFrame(out, wire.Reply(f, empty))
 	default:
-		m, err := messageOf(f)
+		m, err := buildEventMessage(f)
 		if err != nil {
 			log.Printf("event on %s: %v", f.Topic, err)
 			return e.crashTopic(procs, out, f, interpreter.PhaseClientEvent, err)
@@ -155,7 +155,7 @@ func (e *Engine) crashTopic(procs *native.Conn[[][]byte], out io.Writer, f wire.
 		phase = interpreter.PhaseJoin
 	}
 	reply := message.NewReply(f.Topic, f.JoinRef, f.Ref, []effect.Effect{effect.NewCrashOf(phase, err)})
-	frames, err := framesOf(reply, e.suppressCrash(f.Topic))
+	frames, err := buildReplyFrames(reply, e.suppressCrash(f.Topic))
 	if err != nil {
 		return err
 	}
@@ -180,7 +180,7 @@ func writeFrame(out io.Writer, f wire.Frame) error {
 // encodeReply translates and marshals each frame for one Write. The view's
 // worker calls it under recovery so an encoding panic crashes only that view.
 func (e *Engine) encodeReply(r message.Reply) ([][]byte, error) {
-	frames, err := framesOf(r, e.suppressCrash(r.Topic))
+	frames, err := buildReplyFrames(r, e.suppressCrash(r.Topic))
 	if err != nil {
 		return nil, fmt.Errorf("reply on %s: %w", r.Topic, err)
 	}
