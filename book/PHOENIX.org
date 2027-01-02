@@ -51,6 +51,12 @@ The [[https://hexdocs.pm/phoenix_live_view/Phoenix.LiveView.html][Phoenix.LiveVi
   alone. Suppose that =/teams/{name}= is a view and =/teams/export= is your own HTTP
   handler. A patch link from =/teams/red= to =/teams/export= then runs =OnParams=
   with the name =export=. Use an ordinary link to a page outside Bennu.
+- *Live sessions.* Phoenix declares a =live_session= around routes in the router, and
+  it can also set =on_mount= hooks and a layout. In Bennu,
+  =app.LiveSession("admin").Handler(...)= registers a view in the group =admin=. In both, a patch or redirect link inside a group
+  keeps the WebSocket, and the new view gets the session values of the first page's
+  token. Phoenix also adds missing keys from the cookie session of the socket's HTTP
+  request; Bennu does not.
 - *Client startup.* A Phoenix application normally starts =LiveSocket= in its
   JavaScript entry point. Bennu's default root layout loads the bundled
   client scripts and starts the connection. The caller does not need to write

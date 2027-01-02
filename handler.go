@@ -11,12 +11,12 @@ import (
 	"github.com/bilus/bennu/internal/tree"
 )
 
-// newViewHandler implements App.Handler. It registers
-// the view under name for later joins and serves its first request at the
+// newViewHandler implements App.Handler and LiveSession.Handler. It registers
+// the view under name in the group for later joins and serves its first request at the
 // mux pattern GET name. The name identifies the view in session tokens and
 // supplies the input for its container ID.
 func newViewHandler(
-	app App,
+	group LiveSession,
 	name string,
 	state reflect.Type,
 	render func(lv Ctx, state any) (*tree.Tree, error),
@@ -27,7 +27,8 @@ func newViewHandler(
 	for _, opt := range options {
 		opt(view)
 	}
-	app.engine.RegisterView(name, view)
+	app := group.app
+	app.engine.RegisterView(name, view, group.name)
 	return "GET " + name, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		session, err := view.readSession(r)
 		if err != nil {

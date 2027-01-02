@@ -138,7 +138,7 @@ func TestEngine_Serve_sendsDebugEventsOverBusOnlyIfGlobal(t *testing.T) {
 			devtools, remote := newCrashWatcher(), newCrashWatcher()
 			view := faulty{hello: hello{}, joined: make(chan bus.PID, 1), release: make(chan struct{})}
 			e.RegisterDevTools("devtools", devtools)
-			e.RegisterView("/faulty", view)
+			e.RegisterView("/faulty", view, "")
 			joinAll(t, e, "/faulty")
 
 			there, err := native.NewActorSystemWith(bus.Network(transport.Peer()), bus.LocalRegistry())

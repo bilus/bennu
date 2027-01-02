@@ -54,17 +54,6 @@ test('live patch: a link to another path of the route keeps the state', async ({
   await expect(page.locator('#pager .count')).toHaveText('1');
 });
 
-test('live patch: a link to another view loads its page over HTTP', async ({ page }) => {
-  await openPager(page);
-  const loaded = page.waitForRequest((r) => r.isNavigationRequest() && r.url().endsWith('/hello'));
-  await page.click('#elsewhere');
-  await loaded;
-  await syncLV(page);
-  await expect(page).toHaveURL(url('/hello'));
-  await page.goBack();
-  await expect(page.locator('#pager .page')).toHaveText('page 1');
-});
-
 test('live patch: a new connection joins with the patched URL', async ({ page }) => {
   await openPager(page);
   await page.click('#second');
@@ -74,18 +63,6 @@ test('live patch: a new connection joins with the patched URL', async ({ page })
   await expect(page.locator('#pager .count')).toHaveText('0');
   await expect(page.locator('#pager .page')).toHaveText('page 2');
   await expect(page.locator('body')).toHaveAttribute('data-loaded', 'once');
-});
-
-test('live patch: Back while disconnected loads the page over HTTP', async ({ page }) => {
-  await openPager(page);
-  await page.click('#second');
-  await expect(page.locator('#pager .page')).toHaveText('page 2');
-  await page.evaluate(() => window.liveSocket.disconnect());
-  await page.goBack();
-  const loaded = page.waitForRequest((r) => r.isNavigationRequest() && r.url().endsWith('/pager?page=1'));
-  await page.evaluate(() => window.liveSocket.connect());
-  await loaded;
-  await expect(page.locator('#pager .page')).toHaveText('page 1');
 });
 
 test.describe('in development mode', () => {

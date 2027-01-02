@@ -30,7 +30,17 @@ func (app App) Handler[T any](
 	factory func() (*T, error),
 	options ...Option,
 ) (string, http.Handler) {
-	return newViewHandler(app, pattern, reflect.TypeFor[*T](),
+	return app.LiveSession("").Handler(pattern, page, factory, options...)
+}
+
+// Handler registers a view in this group. See [App.Handler] for the details.
+func (group LiveSession) Handler[T any](
+	pattern string,
+	page func(lv Ctx, state *T) (*tree.Tree, error),
+	factory func() (*T, error),
+	options ...Option,
+) (string, http.Handler) {
+	return newViewHandler(group, pattern, reflect.TypeFor[*T](),
 		func(lv Ctx, state any) (*tree.Tree, error) { return page(lv, state.(*T)) },
 		func() (any, error) { return factory() },
 		options)

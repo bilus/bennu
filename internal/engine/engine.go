@@ -30,14 +30,16 @@ import (
 // Engine serves live pages: it runs a registered view for each page that a
 // client joins over its connection.
 type Engine struct {
-	signer    token.Signer
-	actors    *native.ActorSystem //exhaustruct:optional // set by New
-	mu        sync.Mutex
-	views     map[string]interpreter.View
-	routes    *http.ServeMux // finds the view of a URL; holds each view except devtools
-	devtools  string         // devtools' view name, or "" without development mode
-	stopped   chan struct{}  // closed by killViews
-	killViews func()         // makes every Serve return; later calls do nothing
+	signer token.Signer
+	actors *native.ActorSystem //exhaustruct:optional // set by New
+	mu     sync.Mutex
+	views  map[string]interpreter.View
+	routes *http.ServeMux // finds the view of a URL; holds each view except devtools
+	// liveSessions holds the group of each view except devtools.
+	liveSessions map[string]string
+	devtools     string        // devtools' view name, or "" without development mode
+	stopped      chan struct{} // closed by killViews
+	killViews    func()        // makes every Serve return; later calls do nothing
 	// conns holds each open connection with a channel that closes at its end.
 	conns map[*viewConn]chan struct{}
 
@@ -125,6 +127,7 @@ func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, ha
 		signer:         token.Signer{Secret: secret, MaxAge: maxAge},
 		views:          map[string]interpreter.View{},
 		routes:         http.NewServeMux(),
+		liveSessions:   map[string]string{},
 		conns:          map[*viewConn]chan struct{}{},
 		stopped:        stopped,
 		killViews:      sync.OnceFunc(func() { close(stopped) }),
@@ -214,11 +217,24 @@ func errRunningViews(conns map[*viewConn]chan struct{}) error {
 }
 
 // RegisterView registers v under name, its route pattern, for later joins.
+// Views with the same liveSession can redirect to each other over the open connection.
 // Like http.ServeMux, it panics if the pattern is invalid, already registered
 // or in conflict with another one.
-func (e *Engine) RegisterView(name string, v interpreter.View) {
+func (e *Engine) RegisterView(name string, v interpreter.View, liveSession string) {
 	e.addView(name, v)
 	e.routes.Handle("GET "+name, http.NotFoundHandler())
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.liveSessions[name] = liveSession
+}
+
+// shareLiveSession reports whether the two views are in one group. Devtools is in none.
+func (e *Engine) shareLiveSession(name, other string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	a, ok := e.liveSessions[name]
+	b, otherOK := e.liveSessions[other]
+	return ok && otherOK && a == b
 }
 
 // findRoute returns the name of the view at the URL, or "" without one.

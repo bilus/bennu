@@ -10,7 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - bennu supports Go 1.26. There, `app.Handler` checks the types of its arguments when the program starts, and panics on a wrong one.
 - `OnParams(lv bennu.Ctx, p bennu.Params) error` is a new optional method of a view. bennu calls it after `OnMount`, and again when a patch link, Back or Forward leads to another URL of the same route.
-- A patch link (`data-phx-link="patch"` with `data-phx-link-state="push"` or `"replace"`) leads to another URL of the same route without a page load, such as from `/teams/red` to `/teams/blue?page=2`. The view keeps its state. A patch link to another view loads the page.
+- A patch link (`data-phx-link="patch"` with `data-phx-link-state="push"` or `"replace"`) leads to another URL of the same route without a page load, such as from `/teams/red` to `/teams/blue?page=2`. The view keeps its state, and it needs `OnParams`.
+- A patch link to another view, or a link with `data-phx-link="redirect"` and the same `data-phx-link-state`, starts that view over the open WebSocket, without a page load.
+- `app.LiveSession("admin")` returns a named group of views, and `admin.Handler(...)` registers a view in it. A link to a view of another group loads the page over HTTP.
 - `OnUnmount(lv bennu.Ctx)` is a new optional method of a view. bennu calls it when the view ends, to release what the view holds.
 
 ### Changed
@@ -18,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking:** `OnMount` starts a view, and `OnInit` starts an actor. Both replace `Init`. A view that embeds `bennu.Actor` can have both, and `OnInit` runs first.
 - **Breaking:** Only `OnMount` and `OnParams` get the data of the request, in `bennu.Params`. An event handler that needs a value reads it from the view's state.
 - **Breaking:** The browser can connect to a view with any URL of its route, for example `/teams/blue` after it loaded `/teams/red`. HTTP middleware does not check that URL, so check access to path and query values in `OnMount` and `OnParams`. The values of `WithSession` stay signed.
+- **Breaking:** The browser can also connect to any other view of the same group, with the signed session values of the first page. This skips the HTTP middleware and the `WithSession` function of the other view. By default, all views are in one group. If middleware protects `/admin`, put its views into a group of their own with `app.LiveSession("admin")`, or check access in `OnMount`.
 - A view whose `OnMount`, `OnParams`, `OnUnmount` or `OnInit` has a wrong signature answers with status 500. The log and devtools name the method.
 - `app.Stop()` waits up to 5 seconds for the views, and then up to 5 seconds for the actors. Its error names those that still run.
 

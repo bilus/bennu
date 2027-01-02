@@ -22,8 +22,11 @@ func TestApp_Socket_joinByRoute(t *testing.T) {
 		{"no route", "url", host + "/other", `"reason":"join crashed"`},
 		{"trailing slash", "url", host + "/teams/red/", `"reason":"join crashed"`},
 		{"malformed URL", "url", host + "/%zz", `"reason":"join crashed"`},
-		{"redirect to the same route", "redirect", host + "/teams/blue", `"status":"error","response":{"reason":"unauthorized"}`},
-		{"redirect to another route", "redirect", host + "/teams/new", `"status":"error","response":{"reason":"unauthorized"}`},
+		{"redirect to the same route", "redirect", host + "/teams/blue", `"/teams/blue of blue for ann mounts=x"`},
+		{"redirect to another route", "redirect", host + "/users/bob?page=1", `"/users/bob?page=1 of bob for ann mounts=x"`},
+		{"redirect to another group", "redirect", host + "/admin/log", `"status":"error","response":{"reason":"unauthorized"}`},
+		{"redirect to no route", "redirect", host + "/other", `"status":"error","response":{"reason":"unauthorized"}`},
+		{"malformed redirect", "redirect", host + "/%zz", `"status":"error","response":{"reason":"unauthorized"}`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			app := newApp(t)
@@ -32,6 +35,8 @@ func TestApp_Socket_joinByRoute(t *testing.T) {
 			mux.Handle(app.Handler("/teams/{name}", renderTeam, newTeam,
 				bennu.WithSession(func(*http.Request) (map[string]string, error) { return map[string]string{"user": "ann"}, nil })))
 			mux.Handle(app.Handler("/teams/new", renderTeam, newTeam))
+			mux.Handle(app.Handler("/users/{name}", renderTeam, newTeam))
+			mux.Handle(app.LiveSession("admin").Handler("/admin/{name}", renderTeam, newTeam))
 			mux.Handle(app.Socket())
 			srv := httptest.NewServer(mux)
 			defer srv.Close()

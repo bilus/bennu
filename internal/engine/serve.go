@@ -108,7 +108,7 @@ func (e *Engine) serveFrame(procs *native.Conn[[][]byte], out io.Writer, f wire.
 // handleFrame routes a parsed frame to view processes or replies through
 // writeFrame. It sends empty replies for heartbeats and leaves, and an error
 // reply with reason "stale" for a rejected join, or "unauthorized" for one
-// with a redirect.
+// with a redirect to a URL outside the group of the token's view.
 // A payload decoding failure crashes the view through crashTopic. A failed
 // write returns an error to Serve.
 func (e *Engine) handleFrame(procs *native.Conn[[][]byte], out io.Writer, f wire.Frame) error {
@@ -116,12 +116,12 @@ func (e *Engine) handleFrame(procs *native.Conn[[][]byte], out io.Writer, f wire
 	switch {
 	case f.Event == "phx_join":
 		claims, page, err := joinClaims(e.signer, f.Payload)
-		if err == nil && page.Redirect != "" {
+		if err == nil {
+			err = e.spawnJoin(procs, f, claims, page)
+		}
+		if errors.Is(err, errOtherLiveSession) {
 			// The client then loads the page over HTTP, so its middleware runs.
 			return writeFrame(out, wire.ErrorReply(f, "unauthorized"))
-		}
-		if err == nil {
-			err = e.spawnJoin(procs, f, claims, page.URL)
 		}
 		if err != nil {
 			// Reloading gives the client tokens signed by this server.
@@ -247,32 +247,45 @@ func joinClaims(
 	return claims, body.joinPage, nil
 }
 
-// joinPage holds the page's URL in a join. Redirect replaces URL after a link to another view.
+// joinPage holds the page's URL in a join. Redirect replaces URL after a live redirect,
+// also when the client connects again.
 type joinPage struct {
 	URL      string `json:"url"`
 	Redirect string `json:"redirect"`
 }
 
+// errOtherLiveSession reports a redirect to a URL without a view of the token's group.
+var errOtherLiveSession = errors.New("the redirect leads to no view of the same group")
+
 // spawnJoin validates the topic against viewID of the verified view,
-// then boots and spawns its interpreter with the view's debug subscribers.
-func (e *Engine) spawnJoin(procs *native.Conn[[][]byte], f wire.Frame, claims sessionToken, pageURL string) error {
-	route := e.findRoute(pageURL)
-	if claims.View == e.devtoolsName() {
-		route = claims.View // devtools is on the page of any view
+// then boots and spawns an interpreter with the view's debug subscribers.
+// For a redirect, it starts the view at that URL, with the token's topic and session values.
+// It returns errOtherLiveSession for a URL without a view of the token's group.
+func (e *Engine) spawnJoin(procs *native.Conn[[][]byte], f wire.Frame, claims sessionToken, page joinPage) error {
+	view, pageURL, route := claims.View, page.URL, e.findRoute(page.URL)
+	switch {
+	case page.Redirect != "":
+		pageURL, route = page.Redirect, e.findRoute(page.Redirect)
+		if !e.shareLiveSession(view, route) {
+			return errOtherLiveSession
+		}
+		view = route
+	case view == e.devtoolsName():
+		route = view // devtools is on the page of any view
 	}
 	join := message.NewEnvelope(f.Topic, f.JoinRef, f.Ref, event.Join{
-		View: claims.View, Route: route, URL: pageURL, Session: claims.Session,
+		View: view, Route: route, URL: pageURL, Session: claims.Session,
 	})
 	// Bind the topic to the signed view name through the same ID
 	// that identifies the dead render's container.
 	if f.Topic != topicOf(claims.View) {
 		return fmt.Errorf("topic %s is not the token's view", f.Topic)
 	}
-	v, err := e.BootView(claims.View)
+	v, err := e.BootView(view)
 	if err != nil {
 		return err
 	}
 
-	procs.Spawn(v, join, e.debugSubscribers(claims.View)...)
+	procs.Spawn(v, join, e.debugSubscribers(view)...)
 	return nil
 }

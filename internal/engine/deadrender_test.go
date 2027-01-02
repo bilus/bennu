@@ -62,7 +62,7 @@ func (crashPanel) Render(_ livectx.Ctx, state any) (*tree.Tree, error) {
 
 func TestDeadRenderShowsACrashInDevtools(t *testing.T) {
 	e := newEngine()
-	e.RegisterView("/crash", crasher{})
+	e.RegisterView("/crash", crasher{}, "")
 	e.RegisterDevTools("devtools", crashPanel{hello: hello{}, message: ""})
 	body, err := e.DeadRender(t.Context(), "/crash", &url.URL{Path: "/crash"}, nil)
 	if err == nil || !strings.Contains(body, "<b>panic: boom</b>") || strings.Contains(body, "data-phx-main") {
@@ -77,7 +77,7 @@ func (failing) New() (any, error) { return nil, errors.New("db down") }
 
 func TestDeadRenderFailsWithoutDevtools(t *testing.T) {
 	e := newEngine()
-	e.RegisterView("/fail", failing{})
+	e.RegisterView("/fail", failing{}, "")
 	if body, err := e.DeadRender(t.Context(), "/fail", &url.URL{Path: "/fail"}, nil); body != "" || err == nil {
 		t.Fatalf("DeadRender = %q, %v, want no body and an error", body, err)
 	}

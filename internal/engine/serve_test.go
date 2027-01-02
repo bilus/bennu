@@ -48,7 +48,7 @@ func newEngine() *engine.Engine {
 	if err != nil {
 		panic(err)
 	}
-	e.RegisterView("/hello", hello{})
+	e.RegisterView("/hello", hello{}, "")
 	return e
 }
 
@@ -168,7 +168,7 @@ func (r recorder) HandleClientEvent(_ livectx.Ctx, state any, e event.ClientEven
 func TestServeKeepsEveryValueOfAFormKey(t *testing.T) {
 	e := newEngine()
 	events := make(chan event.ClientEvent, 1)
-	e.RegisterView("/recorder", recorder{events: events})
+	e.RegisterView("/recorder", recorder{events: events}, "")
 	sock, sink := newFakeSocket(), newFrameSink()
 	served := make(chan error, 1)
 	go func() { served <- e.Serve(t.Context(), sock, sink) }()

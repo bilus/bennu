@@ -26,6 +26,11 @@ import (
 // the program exits without App.Stop. Any of these methods with a wrong
 // signature fails every request.
 func (app App) Handler(pattern string, page any, factory any, options ...Option) (string, http.Handler) {
+	return app.LiveSession("").Handler(pattern, page, factory, options...)
+}
+
+// Handler registers a view in this group. See [App.Handler] for the details.
+func (group LiveSession) Handler(pattern string, page any, factory any, options ...Option) (string, http.Handler) {
 	pv := reflect.ValueOf(page)
 	pt := pv.Type()
 	if pt.Kind() != reflect.Func || pt.NumIn() != 2 || pt.In(0) != reflect.TypeFor[Ctx]() || pt.NumOut() != 2 ||
@@ -57,5 +62,5 @@ func (app App) Handler(pattern string, page any, factory any, options ...Option)
 		}
 		return out[0].Interface(), err
 	}
-	return newViewHandler(app, pattern, stateType, view, newState, options)
+	return newViewHandler(group, pattern, stateType, view, newState, options)
 }
