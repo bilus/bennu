@@ -22,7 +22,7 @@ func TestWithCtxHook_appliedInOrderAtJoin(t *testing.T) {
 	}
 	page := new(lifetimePage)
 	s := interpreter.New(page, hook("first"), hook("second"))
-	if _, dead := s.Handle(event.Join{View: "", URL: "/", ClientURL: "/", Session: nil}); dead {
+	if _, dead := s.Handle(event.Join{View: "", Route: "", URL: "/", Session: nil}); dead {
 		t.Fatal("the join was rejected")
 	}
 	ran, _ := page.lv.Value(hooksRan{}).([]string)

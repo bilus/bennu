@@ -66,7 +66,7 @@ func (c debuggedConn) spawnSubscriber() {
 }
 
 func joinOfView(name string) event.Join {
-	return event.Join{View: name, URL: "http://x/", ClientURL: "http://x/", Session: nil}
+	return event.Join{View: name, Route: name, URL: "http://x/", Session: nil}
 }
 
 // broadcast sends a message on the topic of the page with the PID id of the connection's node.

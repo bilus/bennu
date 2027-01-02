@@ -19,7 +19,7 @@ import (
 	"github.com/bilus/bennu/test"
 )
 
-var hello = event.Join{View: "p", URL: "http://x/hello", ClientURL: "http://x/hello", Session: nil}
+var hello = event.Join{View: "p", Route: "p", URL: "http://x/hello", Session: nil}
 
 // ctxPage fails its render once its Ctx ends, as a component that checks ctx.Err() does.
 type ctxPage struct{ page }

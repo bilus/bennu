@@ -15,16 +15,15 @@ import (
 type Event interface{ isEvent() }
 
 // Join requests a connected view and its first tree.
-// View names a registered view. View, URL and Session come from the
-// verified session token: URL is the dead render's URL, and Session
-// is its session map. ClientURL comes from the unsigned join payload.
-// The interpreter checks ClientURL against URL before starting the
-// view, so callers must supply the verified token fields separately.
+// View names a registered view. View and Session come from the verified
+// session token. URL comes from the unsigned join payload, and Route names
+// the view at URL, or is empty without one. The interpreter starts the view
+// only if Route is View.
 type Join struct {
-	View      string
-	URL       string
-	ClientURL string
-	Session   map[string]string
+	View    string
+	Route   string
+	URL     string
+	Session map[string]string
 	// Self is the view's own PID, for its state's Actor.
 	Self actorsys.PID //exhaustruct:optional
 }

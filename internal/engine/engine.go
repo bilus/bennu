@@ -13,6 +13,8 @@ import (
 	"log"
 	"log/slog"
 	"maps"
+	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -32,9 +34,10 @@ type Engine struct {
 	actors    *native.ActorSystem //exhaustruct:optional // set by New
 	mu        sync.Mutex
 	views     map[string]interpreter.View
-	devtools  string        // devtools' view name, or "" without development mode
-	stopped   chan struct{} // closed by killViews
-	killViews func()        // makes every Serve return; later calls do nothing
+	routes    *http.ServeMux // finds the view of a URL; holds each view except devtools
+	devtools  string         // devtools' view name, or "" without development mode
+	stopped   chan struct{}  // closed by killViews
+	killViews func()         // makes every Serve return; later calls do nothing
 	// conns holds each open connection with a channel that closes at its end.
 	conns map[*viewConn]chan struct{}
 
@@ -121,6 +124,7 @@ func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, ha
 	e := &Engine{
 		signer:         token.Signer{Secret: secret, MaxAge: maxAge},
 		views:          map[string]interpreter.View{},
+		routes:         http.NewServeMux(),
 		conns:          map[*viewConn]chan struct{}{},
 		stopped:        stopped,
 		killViews:      sync.OnceFunc(func() { close(stopped) }),
@@ -209,10 +213,26 @@ func errRunningViews(conns map[*viewConn]chan struct{}) error {
 	return errors.Join(errs...)
 }
 
-// RegisterView registers v under name for later joins. It panics if name
-// is empty or already registered, so each view needs a distinct, nonempty
-// name within the engine.
+// RegisterView registers v under name, its route pattern, for later joins.
+// Like http.ServeMux, it panics if the pattern is invalid, already registered
+// or in conflict with another one.
 func (e *Engine) RegisterView(name string, v interpreter.View) {
+	e.addView(name, v)
+	e.routes.Handle("GET "+name, http.NotFoundHandler())
+}
+
+// findRoute returns the name of the view at the URL, or "" without one.
+func (e *Engine) findRoute(pageURL string) string {
+	r, err := http.NewRequestWithContext(context.Background(), http.MethodGet, pageURL, nil)
+	if err != nil {
+		return ""
+	}
+	_, pattern := e.routes.Handler(r)
+	return strings.TrimPrefix(pattern, "GET ")
+}
+
+// addView records v under name. It panics if name is empty or taken.
+func (e *Engine) addView(name string, v interpreter.View) {
 	if name == "" {
 		panic("engine: a view's name must not be empty")
 	}
@@ -259,11 +279,11 @@ func viewID(name string) string {
 // topicOf returns the channel topic of the named view.
 func topicOf(name string) string { return "lv:" + viewID(name) }
 
-// RegisterDevTools registers v and records name as the devtools view.
-// A later call replaces the recorded name; RegisterView still requires
-// a nonempty name that has not already been registered.
+// RegisterDevTools registers v and records name as the devtools view, which
+// has no route. A later call replaces the recorded name. It panics if name is
+// empty or already registered.
 func (e *Engine) RegisterDevTools(name string, v interpreter.View) {
-	e.RegisterView(name, v)
+	e.addView(name, v)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.devtools = name

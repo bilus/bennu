@@ -31,7 +31,7 @@ func TestActorSystem_Call_errNoProcessWhenViewCrashesWithBusyDebugSubscriber(t *
 	defer close(subscriber.hold)
 	a.open(t, "lv:subscriber", subscriber)
 	withActors := interpreter.WithCtxHook(func(lv livectx.Ctx) livectx.Ctx { return livectx.WithActors(lv, a.sys) })
-	a.conn.Spawn(interpreter.New(child, withActors), joinOf("lv:child", "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}), "lv:subscriber")
+	a.conn.Spawn(interpreter.New(child, withActors), joinOf("lv:child", "", "", event.Join{View: "p", Route: "p", URL: "", Session: nil}), "lv:subscriber")
 	test.AssertEventually(t, func() bool { return len(a.in.got()) == 2 }, "the child's join")
 	a.conn.Deliver(eventOf("lv:subscriber"))
 	<-subscriber.entered // the subscriber reads no further message
@@ -61,7 +61,7 @@ func TestConn_Spawn_noopAfterClose(t *testing.T) {
 	a := newArena(t)
 	a.conn.Close()
 	late := &page{} //nolint:exhaustruct_v5 // a page without a script
-	a.conn.Spawn(interpreter.New(late), joinOf("lv:late", "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}))
+	a.conn.Spawn(interpreter.New(late), joinOf("lv:late", "", "", event.Join{View: "p", Route: "p", URL: "", Session: nil}))
 	if next := a.sys.Register(new(listener)); next.ID != 1 {
 		t.Fatalf("the next view got the PID %v; want the ID 1, since the closed connection started none", next)
 	}
@@ -82,10 +82,10 @@ func TestActorSystem_Call_errNoProcessWhenViewCrashesWithFullOutbox(t *testing.T
 	})
 	withActors := interpreter.WithCtxHook(func(lv livectx.Ctx) livectx.Ctx { return livectx.WithActors(lv, sys) })
 	b := newBoard()
-	conn.Spawn(interpreter.New(b, withActors), joinOf("lv:1", "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}))
+	conn.Spawn(interpreter.New(b, withActors), joinOf("lv:1", "", "", event.Join{View: "p", Route: "p", URL: "", Session: nil}))
 	<-conn.Replies() // the join's reply: the board holds its PID from here on
 	for n := range 64 {
-		conn.Spawn(interpreter.New(newBoard(), withActors), joinOf("lv:fill"+strconv.Itoa(n), "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}))
+		conn.Spawn(interpreter.New(newBoard(), withActors), joinOf("lv:fill"+strconv.Itoa(n), "", "", event.Join{View: "p", Route: "p", URL: "", Session: nil}))
 	}
 	test.AssertEventually(t, func() bool { return len(conn.Replies()) == 64 }, "a full outbox")
 

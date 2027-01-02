@@ -77,7 +77,7 @@ func TestInterpreter_Handle_messagesCarryCause(t *testing.T) {
 		Origin: bus.EventID{Process: actorsys.PID{Node: "n", ID: 9}, Number: 4},
 	}
 	for _, e := range []event.Event{
-		event.Join{View: "", URL: "/", ClientURL: "/", Session: nil, Self: self},
+		event.Join{View: "", Route: "", URL: "/", Session: nil, Self: self},
 		event.NewClientEvent(save, nil),
 		event.NewActorMessage(actorsys.Message{Name: "Added", Args: nil, Cause: actors}),
 	} {

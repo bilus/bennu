@@ -37,7 +37,7 @@ func (warningPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMes
 
 // TestWarnReachesTheEffects checks the contents of the mount's Warn effect.
 func TestWarnReachesTheEffects(t *testing.T) {
-	effects, _ := interpreter.New(warningPage{}).Handle(event.Join{URL: "/p", ClientURL: "/p"})
+	effects, _ := interpreter.New(warningPage{}).Handle(event.Join{URL: "/p"})
 	if len(effects) != 2 {
 		t.Fatalf("the join returned %d effects, want the render and the warnings", len(effects))
 	}

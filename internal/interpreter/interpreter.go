@@ -198,11 +198,8 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 	took := timing{eventStart: time.Now(), handler: 0, render: 0}
 	var effects []effect.Effect
 	err := s.guardWithTimeout(j, func() error {
-		u, err := url.Parse(j.URL)
+		u, err := parsePageURL(j)
 		if err != nil {
-			return fmt.Errorf("token url %q: %w", j.URL, err)
-		}
-		if err := checkClientURL(u, j.ClientURL); err != nil {
 			return err
 		}
 		s.lv = livectx.WithCause(s.newCtx(), cause.Next(id))
@@ -255,18 +252,18 @@ func (s *Interpreter) patch(p event.Patch) []effect.Effect {
 	})
 }
 
-// checkClientURL compares the URL the client joined with against the
-// token's. The token's is signed and the client's is not, so the two must
-// agree before anything runs.
-func checkClientURL(token *url.URL, client string) error {
-	c, err := url.Parse(client)
+// parsePageURL parses the join's URL and removes its origin and fragment, as in the URL of an HTTP request.
+// Another route than the view's is an error.
+func parsePageURL(j event.Join) (*url.URL, error) {
+	u, err := url.Parse(j.URL)
 	if err != nil {
-		return fmt.Errorf("join url %q: %w", client, err)
+		return nil, fmt.Errorf("join url: %w", err)
 	}
-	if c.RequestURI() != token.RequestURI() {
-		return fmt.Errorf("join url %q does not match the token's %q", c.RequestURI(), token.RequestURI())
+	if j.Route != j.View {
+		return nil, fmt.Errorf("join url %q has the route %q, and the token has %q", j.URL, j.Route, j.View)
 	}
-	return nil
+	u.Scheme, u.User, u.Host, u.Fragment, u.RawFragment = "", nil, "", "", ""
+	return u, nil
 }
 
 // Crash phases identify the operation that failed.

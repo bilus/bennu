@@ -167,7 +167,7 @@ func TestOneProcessRepliesInDeliveryOrder(t *testing.T) {
 	c, in := newConn(t)
 	defer c.Close()
 
-	c.Spawn(interpreter.New(&page{}), joinOf("t", "1", "1", event.Join{View: "p"}))
+	c.Spawn(interpreter.New(&page{}), joinOf("t", "1", "1", event.Join{View: "p", Route: "p"}))
 	const n = 50
 	for i := range n {
 		c.Deliver(message.NewMessage("t", "1", strconv.Itoa(100+i), event.ClientEvent{}))
@@ -192,7 +192,7 @@ func TestDeliverDoesNotWaitForHandle(t *testing.T) {
 	c, _ := newConn(t)
 	defer c.Close()
 
-	c.Spawn(interpreter.New(p), joinOf("t", "", "", event.Join{View: "p"}))
+	c.Spawn(interpreter.New(p), joinOf("t", "", "", event.Join{View: "p", Route: "p"}))
 	test.AssertEventually(t, func() bool { return p.inUse.Load() == 1 }, "the join to start")
 
 	returned := make(chan struct{})
@@ -213,7 +213,7 @@ func TestDeliverAfterCloseSessionDrops(t *testing.T) {
 	c, in := newConn(t)
 	defer c.Close()
 
-	c.Spawn(interpreter.New(&page{}), joinOf("t", "", "", event.Join{View: "p"}))
+	c.Spawn(interpreter.New(&page{}), joinOf("t", "", "", event.Join{View: "p", Route: "p"}))
 	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the join's reply")
 
 	c.CloseSession("t")
@@ -236,7 +236,7 @@ func TestCloseIsIdempotent(t *testing.T) {
 // closes the reply channel after its workers stop.
 func TestCloseEndsTheReplies(t *testing.T) {
 	c := newConnOn(native.NewActorSystem())
-	c.Spawn(interpreter.New(&page{}), joinOf("t", "", "", event.Join{View: "p"}))
+	c.Spawn(interpreter.New(&page{}), joinOf("t", "", "", event.Join{View: "p", Route: "p"}))
 	c.Close()
 
 	ended := make(chan struct{})
@@ -258,7 +258,7 @@ func TestCrashedMountRepliesWithACrashAndGoesDead(t *testing.T) {
 	c, in := newConn(t)
 	defer c.Close()
 
-	c.Spawn(interpreter.New(&page{panics: true}), joinOf("t", "7", "7", event.Join{View: "p"}))
+	c.Spawn(interpreter.New(&page{panics: true}), joinOf("t", "7", "7", event.Join{View: "p", Route: "p"}))
 	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the crash")
 	r := in.got()[0]
 	if _, ok := r.Effects[0].(effect.Crash); !ok || r.Topic != "t" || r.JoinRef != "7" {
@@ -278,7 +278,7 @@ func TestCrashedMountRepliesWithACrashAndGoesDead(t *testing.T) {
 // interpreter.
 func TestAPanicInTheLoopCrashesTheProcess(t *testing.T) {
 	c, in := newConn(t)
-	c.Spawn(nil, joinOf("t", "7", "7", event.Join{View: "p"}))
+	c.Spawn(nil, joinOf("t", "7", "7", event.Join{View: "p", Route: "p"}))
 	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the crash")
 	r := in.got()[0]
 	crash, ok := r.Effects[0].(effect.Crash)
@@ -294,7 +294,7 @@ func TestJoinRepliesWithTheRenderedTree(t *testing.T) {
 	c, in := newConn(t)
 	defer c.Close()
 
-	c.Spawn(interpreter.New(p), joinOf("t", "4", "4", event.Join{View: "p", URL: "http://x/hello", ClientURL: "http://x/hello"}))
+	c.Spawn(interpreter.New(p), joinOf("t", "4", "4", event.Join{View: "p", Route: "p", URL: "http://x/hello"}))
 	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the join's reply")
 	r := in.got()[0]
 	rendered, ok := r.Effects[0].(effect.Render)
@@ -304,7 +304,7 @@ func TestJoinRepliesWithTheRenderedTree(t *testing.T) {
 	if got := string(rendered.Tree.MarshalHTML()); got != "<h1>hi</h1>" {
 		t.Fatalf("rendered %q", got)
 	}
-	if p.joins() != 1 || p.urls[0] != "http://x/hello" {
+	if p.joins() != 1 || p.urls[0] != "/hello" {
 		t.Fatalf("page joined %d times with %v", p.joins(), p.urls)
 	}
 }
@@ -317,7 +317,7 @@ func TestLeaveUnblocksAHandler(t *testing.T) {
 	c, in := newConn(t)
 	defer c.Close()
 
-	c.Spawn(interpreter.New(p), joinOf("t", "4", "4", event.Join{View: "p", URL: "http://x/hello", ClientURL: "http://x/hello"}))
+	c.Spawn(interpreter.New(p), joinOf("t", "4", "4", event.Join{View: "p", Route: "p", URL: "http://x/hello"}))
 	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the join's reply")
 	c.Deliver(message.NewMessage("t", "4", "5", event.ClientEvent{}))
 	<-p.entered
@@ -333,7 +333,7 @@ func TestCloseUnblocksAHandler(t *testing.T) {
 	p := &page{wait: true, entered: make(chan struct{}, 1)}
 	c, in := newConn(t)
 
-	c.Spawn(interpreter.New(p), joinOf("t", "4", "4", event.Join{View: "p", URL: "http://x/hello", ClientURL: "http://x/hello"}))
+	c.Spawn(interpreter.New(p), joinOf("t", "4", "4", event.Join{View: "p", Route: "p", URL: "http://x/hello"}))
 	test.AssertEventually(t, func() bool { return len(in.got()) == 1 }, "the join's reply")
 	c.Deliver(message.NewMessage("t", "4", "5", event.ClientEvent{}))
 	<-p.entered
@@ -347,9 +347,9 @@ func TestSpawnReplacesTheProcessOnRejoin(t *testing.T) {
 	c, in := newConn(t)
 	defer c.Close()
 
-	c.Spawn(interpreter.New(p1), joinOf("t", "", "", event.Join{View: "p"}))
+	c.Spawn(interpreter.New(p1), joinOf("t", "", "", event.Join{View: "p", Route: "p"}))
 	test.AssertEventually(t, func() bool { return p1.joins() == 1 }, "the first join")
-	c.Spawn(interpreter.New(p2), joinOf("t", "", "", event.Join{View: "p"}))
+	c.Spawn(interpreter.New(p2), joinOf("t", "", "", event.Join{View: "p", Route: "p"}))
 	test.AssertEventually(t, func() bool { return p2.joins() == 1 }, "the second join")
 
 	if p1.joins() != 1 {
@@ -382,8 +382,8 @@ func TestConn_Spawn_debugSubscriberGetsCrashReport(t *testing.T) {
 	defer c.Close()
 
 	subscriber := &page{infos: make(chan actorsys.Message, 1)}
-	c.Spawn(interpreter.New(subscriber), joinOf("m", "1", "1", event.Join{View: "m"}))
-	c.Spawn(interpreter.New(&page{panics: true}), joinOf("t", "2", "2", event.Join{View: "p"}), "m")
+	c.Spawn(interpreter.New(subscriber), joinOf("m", "1", "1", event.Join{View: "m", Route: "m"}))
+	c.Spawn(interpreter.New(&page{panics: true}), joinOf("t", "2", "2", event.Join{View: "p", Route: "p"}), "m")
 	select {
 	case m := <-subscriber.infos:
 		if crash := crashReport(m); crash == nil || !strings.Contains(crash.Message, "scripted page panic") {
@@ -399,8 +399,8 @@ func TestConn_Spawn_debugSubscriberGetsWarnings(t *testing.T) {
 	defer c.Close()
 
 	subscriber := &page{infos: make(chan actorsys.Message, 1)}
-	c.Spawn(interpreter.New(subscriber), joinOf("m", "1", "1", event.Join{View: "m"}))
-	c.Spawn(interpreter.New(&page{warns: true}), joinOf("t", "2", "2", event.Join{View: "p"}), "m")
+	c.Spawn(interpreter.New(subscriber), joinOf("m", "1", "1", event.Join{View: "m", Route: "m"}))
+	c.Spawn(interpreter.New(&page{warns: true}), joinOf("t", "2", "2", event.Join{View: "p", Route: "p"}), "m")
 	select {
 	case m := <-subscriber.infos:
 		if m.Name != "OnWarn" || len(m.Args) != 1 {
@@ -428,8 +428,8 @@ func TestAPanicWhileEncodingCrashesTheProcess(t *testing.T) {
 	defer c.Close()
 
 	subscriber := &page{infos: make(chan actorsys.Message, 1)}
-	c.Spawn(interpreter.New(subscriber), joinOf("m", "1", "1", event.Join{View: "m"}))
-	c.Spawn(interpreter.New(&page{}), joinOf("t", "2", "2", event.Join{View: "p"}), "m")
+	c.Spawn(interpreter.New(subscriber), joinOf("m", "1", "1", event.Join{View: "m", Route: "m"}))
+	c.Spawn(interpreter.New(&page{}), joinOf("t", "2", "2", event.Join{View: "p", Route: "p"}), "m")
 	select {
 	case m := <-subscriber.infos:
 		if crash := crashReport(m); crash == nil || crash.Phase != interpreter.PhaseInternal ||
@@ -455,7 +455,7 @@ func TestConn_Deliver_neverWaitsForBusyProcess(t *testing.T) {
 	c, in := newConn(t)
 	defer c.Close()
 
-	c.Spawn(interpreter.New(p), joinOf("t", "", "", event.Join{View: "p"}))
+	c.Spawn(interpreter.New(p), joinOf("t", "", "", event.Join{View: "p", Route: "p"}))
 	test.AssertEventually(t, func() bool { return p.inUse.Load() == 1 }, "the join to start")
 
 	done := make(chan struct{})

@@ -32,6 +32,7 @@ To move an application from v0.2.0:
 - **Breaking:** `bennu.Ctx` has no `URL`, `PathValue`, `Session` and `LookupCrash` any more. `OnMount` reads them from its `bennu.Params`; a handler that needs one reads it from the view's state.
 - **Breaking:** `bennu.Params` has no `Connected`; `lv.Connected()` stays.
 - **Breaking:** `bennu.NewCtx(ctx, connected)` and `bennu.NewParams(pattern, url, session)` take fewer arguments.
+- **Breaking:** The signed session token no longer holds the page's URL, as in Phoenix. The browser can join a view with any URL of its route, such as `/teams/blue` after a request for `/teams/red`, and HTTP middleware does not run for it. `OnMount` must check access to path and query values, for example against `p.Session("user")`, which stays signed.
 - A view answers every request with status 500 if its `OnMount`, `OnParams` or `OnUnmount`, or the `OnInit` of a view that embeds `bennu.Actor`, has a wrong signature. The log and devtools name the method.
 - `app.Stop()` waits 5 seconds at most for the views, and then 5 seconds at most for the actors. Its error also names each view that still runs.
 

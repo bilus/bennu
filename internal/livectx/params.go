@@ -7,7 +7,8 @@ import (
 
 // Params gives OnMount and OnParams the request's data.
 type Params struct {
-	// URL is the URL of the HTTP request, with the new query after a patch.
+	// URL is the path and the query of the page. The browser can send any URL of the
+	// view's route over the WebSocket, without HTTP middleware, so check access to its values.
 	URL *url.URL
 
 	// pathValues holds the values of the route pattern's wildcards.
@@ -23,6 +24,7 @@ func NewParams(pattern string, u *url.URL, session map[string]string) Params {
 }
 
 // PathValue returns the value that the route's {name} wildcard matched, or "".
+// As with URL, check access to it.
 func (p Params) PathValue(name string) string { return p.pathValues[name] }
 
 // Session returns the session value under key, or "" without such a key.

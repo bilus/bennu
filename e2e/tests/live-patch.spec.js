@@ -51,6 +51,29 @@ test('live patch: another path loads its page over HTTP', async ({ page }) => {
   await expect(page.locator('#pager .page')).toHaveText('page 1');
 });
 
+test('live patch: a new connection joins with the patched URL', async ({ page }) => {
+  await openPager(page);
+  await page.click('#second');
+  await expect(page.locator('#pager .page')).toHaveText('page 2');
+  await page.evaluate(() => { document.body.dataset.loaded = 'once'; window.liveSocket.disconnect(); });
+  await page.evaluate(() => window.liveSocket.connect());
+  await expect(page.locator('#pager .count')).toHaveText('0');
+  await expect(page.locator('#pager .page')).toHaveText('page 2');
+  await expect(page.locator('body')).toHaveAttribute('data-loaded', 'once');
+});
+
+test('live patch: Back while disconnected loads the page over HTTP', async ({ page }) => {
+  await openPager(page);
+  await page.click('#second');
+  await expect(page.locator('#pager .page')).toHaveText('page 2');
+  await page.evaluate(() => window.liveSocket.disconnect());
+  await page.goBack();
+  const loaded = page.waitForRequest((r) => r.isNavigationRequest() && r.url().endsWith('/pager?page=1'));
+  await page.evaluate(() => window.liveSocket.connect());
+  await loaded;
+  await expect(page.locator('#pager .page')).toHaveText('page 1');
+});
+
 test.describe('in development mode', () => {
   test.use({ baseURL: 'http://127.0.0.1:4005' });
 

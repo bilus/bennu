@@ -6,7 +6,6 @@ package engine
 // by the client on join. It does not contain the view's state.
 type sessionToken struct {
 	View    string            `json:"v"`
-	URL     string            `json:"u"`
 	Session map[string]string `json:"s,omitempty"`
 }
 
@@ -17,9 +16,9 @@ type staticToken struct {
 }
 
 // signView returns signed session and static tokens for the dead render.
-// Both name the view; the session token also holds url and session.
-func (e *Engine) signView(name, url string, session map[string]string) (sessionTok, staticTok string, err error) {
-	sessionTok, err = e.signer.Sign(sessionToken{View: name, URL: url, Session: session})
+// Both name the view; the session token also holds session.
+func (e *Engine) signView(name string, session map[string]string) (sessionTok, staticTok string, err error) {
+	sessionTok, err = e.signer.Sign(sessionToken{View: name, Session: session})
 	if err != nil {
 		return "", "", err
 	}

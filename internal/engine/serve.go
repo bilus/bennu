@@ -107,16 +107,21 @@ func (e *Engine) serveFrame(procs *native.Conn[[][]byte], out io.Writer, f wire.
 
 // handleFrame routes a parsed frame to view processes or replies through
 // writeFrame. It sends empty replies for heartbeats and leaves, and an error
-// reply with reason "stale" for a rejected join.
+// reply with reason "stale" for a rejected join, or "unauthorized" for one
+// with a redirect.
 // A payload decoding failure crashes the view through crashTopic. A failed
 // write returns an error to Serve.
 func (e *Engine) handleFrame(procs *native.Conn[[][]byte], out io.Writer, f wire.Frame) error {
 	empty := json.RawMessage(`{}`)
 	switch {
 	case f.Event == "phx_join":
-		claims, clientURL, err := joinClaims(e.signer, f.Payload)
+		claims, page, err := joinClaims(e.signer, f.Payload)
+		if err == nil && page.Redirect != "" {
+			// The client then loads the page over HTTP, so its middleware runs.
+			return writeFrame(out, wire.ErrorReply(f, "unauthorized"))
+		}
 		if err == nil {
-			err = e.spawnJoin(procs, f, claims, clientURL)
+			err = e.spawnJoin(procs, f, claims, page.URL)
 		}
 		if err != nil {
 			// Reloading gives the client tokens signed by this server.
@@ -209,44 +214,54 @@ func writeReplies(out io.Writer, replies <-chan [][]byte) error {
 }
 
 // joinClaims verifies the session and optional static tokens in a join.
-// It returns their claims and the client's still-unverified URL.
+// It returns the session's claims and the client's unsigned URLs.
 func joinClaims(
 	signer token.Signer,
 	payload []byte,
 ) (
 	sessionToken,
-	string,
+	joinPage,
 	error,
 ) {
 	var body struct {
 		Session string `json:"session"`
 		Static  string `json:"static"`
-		URL     string `json:"url"`
+		joinPage
 	}
 	if err := json.Unmarshal(payload, &body); err != nil {
-		return sessionToken{}, "", fmt.Errorf("join payload: %w", err)
+		return sessionToken{}, joinPage{}, fmt.Errorf("join payload: %w", err)
 	}
 	var claims sessionToken
 	if err := signer.Verify(body.Session, &claims); err != nil {
-		return sessionToken{}, "", fmt.Errorf("session token: %w", err)
+		return sessionToken{}, joinPage{}, fmt.Errorf("session token: %w", err)
 	}
 	if body.Static != "" {
 		var static staticToken
 		if err := signer.Verify(body.Static, &static); err != nil {
-			return sessionToken{}, "", fmt.Errorf("static token: %w", err)
+			return sessionToken{}, joinPage{}, fmt.Errorf("static token: %w", err)
 		}
 		if static.View != claims.View {
-			return sessionToken{}, "", errors.New("static token: another view's")
+			return sessionToken{}, joinPage{}, errors.New("static token: another view's")
 		}
 	}
-	return claims, body.URL, nil
+	return claims, body.joinPage, nil
+}
+
+// joinPage holds the page's URL in a join. Redirect replaces URL after a link to another view.
+type joinPage struct {
+	URL      string `json:"url"`
+	Redirect string `json:"redirect"`
 }
 
 // spawnJoin validates the topic against viewID of the verified view,
 // then boots and spawns its interpreter with the view's debug subscribers.
-func (e *Engine) spawnJoin(procs *native.Conn[[][]byte], f wire.Frame, claims sessionToken, clientURL string) error {
+func (e *Engine) spawnJoin(procs *native.Conn[[][]byte], f wire.Frame, claims sessionToken, pageURL string) error {
+	route := e.findRoute(pageURL)
+	if claims.View == e.devtoolsName() {
+		route = claims.View // devtools is on the page of any view
+	}
 	join := message.NewEnvelope(f.Topic, f.JoinRef, f.Ref, event.Join{
-		View: claims.View, URL: claims.URL, ClientURL: clientURL, Session: claims.Session,
+		View: claims.View, Route: route, URL: pageURL, Session: claims.Session,
 	})
 	// Bind the topic to the signed view name through the same ID
 	// that identifies the dead render's container.

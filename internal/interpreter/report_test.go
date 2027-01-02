@@ -39,7 +39,7 @@ func (p *panicPage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMe
 // TestCrashReportDescribesAPanic checks the event, state, error and application stack frame.
 func TestCrashReportDescribesAPanic(t *testing.T) {
 	s := interpreter.New(&panicPage{Left: 2})
-	s.Handle(event.Join{URL: "/p", ClientURL: "/p"})
+	s.Handle(event.Join{URL: "/p"})
 	method, err := event.TargetMethod("Boom")
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func (p *titlePage) HandleActorMessage(_ livectx.Ctx, state any, _ event.ActorMe
 // templ.Error is the report's one frame, an application frame.
 func TestCrashReportNamesTheTemplateOfAValuesError(t *testing.T) {
 	s := interpreter.New(&titlePage{})
-	effects, _ := s.Handle(event.Join{URL: "/p", ClientURL: "/p"})
+	effects, _ := s.Handle(event.Join{URL: "/p"})
 	c, ok := effects[0].(effect.Crash)
 	if !ok {
 		t.Fatalf("the join replied %#v, want a crash", effects)
@@ -105,7 +105,7 @@ func TestCrashReportNamesTheTemplateOfAValuesError(t *testing.T) {
 func TestAnInternalCrashReportsItsFrames(t *testing.T) {
 	err := safe.Run(func() error { panic("boom") })
 	s := interpreter.New(&panicPage{Left: 2})
-	s.Handle(event.Join{URL: "/p", ClientURL: "/p"})
+	s.Handle(event.Join{URL: "/p"})
 	failed, _ := s.Handle(event.NewFailure(interpreter.PhaseInternal, err))
 	if len(failed) != 1 {
 		t.Fatalf("the failure replied %#v, want one crash", failed)
@@ -155,10 +155,10 @@ func TestRenderWithoutATreeCrashes(t *testing.T) {
 		r.Phase != interpreter.PhaseDeadRender || r.Message != noTree {
 		t.Fatalf("the dead render reported %+v", r)
 	}
-	joined, _ := interpreter.New(&treelessPage{Treeless: true}).Handle(event.Join{URL: "/p", ClientURL: "/p"})
+	joined, _ := interpreter.New(&treelessPage{Treeless: true}).Handle(event.Join{URL: "/p"})
 	wantNoTree(t, joined, interpreter.PhaseJoin)
 	s := interpreter.New(&treelessPage{})
-	s.Handle(event.Join{URL: "/p", ClientURL: "/p"})
+	s.Handle(event.Join{URL: "/p"})
 	method, err := event.TargetMethod("Clear")
 	if err != nil {
 		t.Fatal(err)
@@ -206,7 +206,7 @@ func TestTwoStatesUnderOneIDCrashTheRender(t *testing.T) {
 	if _, r := interpreter.DeadRender(&collidingPage{}, lv, livectx.NewParams("/p", &url.URL{Path: "/p"}, nil)); r == nil || !strings.Contains(r.Message, "Left") {
 		t.Fatalf("the dead render reported %+v, want a crash naming Left", r)
 	}
-	joined, _ := interpreter.New(&collidingPage{}).Handle(event.Join{URL: "/p", ClientURL: "/p"})
+	joined, _ := interpreter.New(&collidingPage{}).Handle(event.Join{URL: "/p"})
 	if len(joined) != 1 {
 		t.Fatalf("the join gave %#v, want one crash", joined)
 	}
@@ -219,7 +219,7 @@ func TestTwoStatesUnderOneIDCrashTheRender(t *testing.T) {
 // phase, error text and mounted state, followed by no reply to an actor message.
 func TestAFailureCrashesTheProcess(t *testing.T) {
 	s := interpreter.New(&panicPage{Left: 2})
-	s.Handle(event.Join{URL: "/p", ClientURL: "/p"})
+	s.Handle(event.Join{URL: "/p"})
 	effects, ended := s.Handle(event.NewFailure(interpreter.PhaseClientEvent, errors.New("bad payload")))
 	if len(effects) != 1 || !ended {
 		t.Fatalf("the failure replied %#v, %v, want one crash that ends the process", effects, ended)

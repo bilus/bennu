@@ -103,7 +103,7 @@ func (a arena) open(t *testing.T, topic string, b *board) {
 	t.Helper()
 	before := a.joins()
 	withActors := interpreter.WithCtxHook(func(lv livectx.Ctx) livectx.Ctx { return livectx.WithActors(lv, a.sys) })
-	a.conn.Spawn(interpreter.New(b, withActors), joinOf(topic, "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}))
+	a.conn.Spawn(interpreter.New(b, withActors), joinOf(topic, "", "", event.Join{View: "p", Route: "p", URL: "", Session: nil}))
 	test.AssertEventually(t, func() bool { return a.joins() > before }, "the join's reply")
 }
 

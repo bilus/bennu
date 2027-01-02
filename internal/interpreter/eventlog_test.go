@@ -78,7 +78,7 @@ func joined(t *testing.T) (*interpreter.Interpreter, *[]eventlog.Loggable) {
 	s := interpreter.New(page, interpreter.WithEventLog(func(_ error, entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
 	page.closing = s.Cancel
 	self := actorsys.PID{Node: "n", ID: 7}
-	if _, dead := s.Handle(event.Join{View: "/tasks", URL: "/tasks/4", ClientURL: "/tasks/4", Session: nil, Self: self}); dead {
+	if _, dead := s.Handle(event.Join{View: "/tasks", Route: "/tasks", URL: "/tasks/4", Session: nil, Self: self}); dead {
 		t.Fatal("the join ended the process")
 	}
 	return s, &entries
@@ -177,7 +177,7 @@ func TestWithEventLog_callerChangesArgumentAfterReply(t *testing.T) {
 	var entries []eventlog.Loggable
 	page := replyingPage{timedPage: timedPage{closing: nil}, changed: make(chan struct{})}
 	s := interpreter.New(page, interpreter.WithEventLog(func(_ error, entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
-	s.Handle(event.Join{View: "/tasks", URL: "/tasks", ClientURL: "/tasks", Session: nil})
+	s.Handle(event.Join{View: "/tasks", Route: "/tasks", URL: "/tasks", Session: nil})
 	titles := []string{"Milk"}
 	call := actorsys.Message{Name: "AddTasks", Args: []any{titles}}.ExpectReply()
 	go func() {
@@ -204,8 +204,8 @@ func TestWithEventLog_closedPageIsNoFailure(t *testing.T) {
 func TestWithEventLog_rejectedJoin(t *testing.T) {
 	var entries []eventlog.Loggable
 	s := interpreter.New(new(timedPage), interpreter.WithEventLog(func(_ error, entry func() eventlog.Loggable) { entries = append(entries, entry()) }))
-	if _, dead := s.Handle(event.Join{View: "/tasks", URL: "/tasks/4", ClientURL: "/other", Session: nil}); !dead {
-		t.Fatal("the join with another URL was accepted")
+	if _, dead := s.Handle(event.Join{View: "/tasks", Route: "/other", URL: "/tasks/4", Session: nil}); !dead {
+		t.Fatal("the join with another route was accepted")
 	}
 	if len(entries) != 1 {
 		t.Fatalf("the log holds %+v; want one entry", entries)

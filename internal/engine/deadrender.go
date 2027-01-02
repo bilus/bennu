@@ -30,7 +30,7 @@ func (e *Engine) DeadRender(ctx context.Context, name string, pageURL *url.URL, 
 	if crash != nil {
 		return devtools, fmt.Errorf("dead render of %s crashed: %s", name, crash.Message)
 	}
-	body, err := e.containerOf(name, " data-phx-main", pageURL.String(), session, inner)
+	body, err := e.containerOf(name, " data-phx-main", session, inner)
 	if err != nil {
 		return "", e.failed(name, err)
 	}
@@ -53,10 +53,10 @@ func (e *Engine) view(name string) (interpreter.View, bool) {
 
 // containerOf wraps inner with the view's ID, attrs and signed tokens.
 // signView supplies both tokens for the client to return on join.
-// The session token holds the name, mount URL and session map, so the
-// server needs no record of the render.
-func (e *Engine) containerOf(name, attrs, url string, session map[string]string, inner string) (string, error) {
-	tok, static, err := e.signView(name, url, session)
+// The session token holds the name and the session map, so the server
+// needs no record of the render.
+func (e *Engine) containerOf(name, attrs string, session map[string]string, inner string) (string, error) {
+	tok, static, err := e.signView(name, session)
 	if err != nil {
 		return "", err
 	}
@@ -94,7 +94,7 @@ func (e *Engine) renderDevtools(ctx context.Context, pageURL *url.URL, crash *ef
 	if report != nil {
 		return "", fmt.Errorf("devtools crashed: %s", report.Message)
 	}
-	return e.containerOf(name, ` style="position:fixed;right:12px;bottom:12px;z-index:2147483647"`, pageURL.String(), session, inner)
+	return e.containerOf(name, ` style="position:fixed;right:12px;bottom:12px;z-index:2147483647"`, session, inner)
 }
 
 // devtoolsName returns devtools' view name, or "" outside development mode.

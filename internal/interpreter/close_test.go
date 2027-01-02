@@ -9,7 +9,7 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 )
 
-var firstJoin = event.Join{View: "p", URL: "", ClientURL: "", Session: nil}
+var firstJoin = event.Join{View: "p", Route: "p", URL: "", Session: nil}
 
 // unmountPage counts the calls of its OnUnmount and keeps what the last one saw of its Ctx.
 type unmountPage struct {

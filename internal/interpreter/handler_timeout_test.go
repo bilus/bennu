@@ -50,7 +50,7 @@ func TestWithHandlerTimeout_endsProcess(t *testing.T) {
 				p := new(slowPage)
 				p.script = c.mount
 				s := interpreter.New(p, interpreter.WithHandlerTimeout(time.Second))
-				effects, ended := s.Handle(event.Join{View: "/slow", URL: "", ClientURL: "", Session: nil})
+				effects, ended := s.Handle(event.Join{View: "/slow", Route: "/slow", URL: "", Session: nil})
 				if c.handler != nil {
 					p.script = c.handler
 					effects, ended = s.Handle(event.NewActorMessage(actorsys.Message{Name: "Tick", Args: nil}))
@@ -68,7 +68,7 @@ func TestWithHandlerTimeout_countsEachHandlerAlone(t *testing.T) {
 		p := new(slowPage)
 		p.script = returnsNil
 		s := interpreter.New(p, interpreter.WithHandlerTimeout(time.Second))
-		s.Handle(event.Join{View: "/slow", URL: "", ClientURL: "", Session: nil})
+		s.Handle(event.Join{View: "/slow", Route: "/slow", URL: "", Session: nil})
 		p.script = func(livectx.Ctx) error { time.Sleep(900 * time.Millisecond); return nil }
 		for n := range 3 {
 			if effects, ended := s.Handle(event.NewActorMessage(actorsys.Message{Name: "Tick", Args: nil})); ended {
