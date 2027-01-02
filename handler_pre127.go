@@ -18,12 +18,13 @@ import (
 // parameters, so Handler checks both types when the program registers the
 // route, and panics on a wrong one. The state's optional OnMount(lv Ctx,
 // p Params) error runs after the factory, and the optional OnParams(lv Ctx,
-// p Params) error after OnMount, and again when a patch link or the Back button
-// changes the query of the connected page. The optional OnUnmount(lv Ctx) runs
-// once for each state whose OnMount succeeded: after the GET's render, and when
-// the connected page ends. Its lv lasts 5 seconds and can still call actors. It
-// does not run if the program exits without App.Stop. Any of these methods with
-// a wrong signature fails every request.
+// p Params) error after OnMount, and again when a patch link, Back or Forward
+// changes the query of the connected page. A page with patch links needs it.
+// The optional OnUnmount(lv Ctx) runs once for each state that started without
+// an error of OnMount: after the GET's render, and when the connected page
+// ends. Its lv lasts 5 seconds and can still call actors. It does not run if
+// the program exits without App.Stop. Any of these methods with a wrong
+// signature fails every request.
 func (app App) Handler(pattern string, page any, factory any, options ...Option) (string, http.Handler) {
 	pv := reflect.ValueOf(page)
 	pt := pv.Type()

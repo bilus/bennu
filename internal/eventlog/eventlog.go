@@ -118,8 +118,8 @@ func ClientValues(e event.ClientEvent) []effect.Attr {
 	return attrs
 }
 
-// FormatURL returns the path and the query as shortened text, without secrets, in key order.
-// It hides the same values as [ClientValues].
+// FormatURL shortens the path and the query, sorted by key.
+// It hides the values of the same keys as [ClientValues].
 func FormatURL(u *url.URL) string {
 	query := u.Query()
 	pairs := make([]string, 0, len(query))

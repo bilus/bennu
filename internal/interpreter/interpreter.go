@@ -63,7 +63,8 @@ var (
 	errUnmountSignature = errors.New("method OnUnmount: its signature must be OnUnmount(lv bennu.Ctx)")
 )
 
-// ValidateStateType returns an error for a state type whose OnInit, OnMount, OnParams or OnUnmount has a wrong signature.
+// ValidateStateType returns an error for a state type with a wrong signature of OnMount, OnParams or OnUnmount.
+// It checks OnInit only on a state that embeds an Actor.
 func ValidateStateType(state reflect.Type) error {
 	_, onMount := state.MethodByName("OnMount")
 	_, onParams := state.MethodByName("OnParams")

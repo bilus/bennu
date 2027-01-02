@@ -164,9 +164,9 @@ func WithSocketPath(path string) AppOption {
 //
 // The actors' names are free for other replicas at once. A browser connects
 // again by itself, to another replica behind a load balancer. Stop cancels
-// the lv of running methods. It waits 5 seconds at most for the pages, whose
+// the lv of running methods. It waits 5 seconds at most for the views, whose
 // OnUnmount can still call actors, and then 5 seconds at most for the actors.
-// Its error names each page and actor that still runs then. A later Spawn
+// Its error names each view and actor that still runs then. A later Spawn
 // returns an error.
 func (app App) Stop() error {
 	if err := app.engine.Stop(); err != nil {

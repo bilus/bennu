@@ -20,7 +20,7 @@ func NewAuditor(tally string) *Auditor {
 	return &Auditor{tally: tally, seen: nil} //nolint:exhaustruct_v5 // the runtime fills the embedded Actor
 }
 
-// OnInit subscribes to the tally's events; the tally "deaf" fails after it subscribed.
+// OnInit subscribes to the tally's events; for the tally "deaf" it then returns an error.
 func (a *Auditor) OnInit(lv bennu.Ctx) error {
 	if err := (TallyEventsTopic{Name: a.tally}).Subscribe(lv, a); err != nil {
 		return err

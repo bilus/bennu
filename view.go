@@ -101,7 +101,7 @@ func (v *view) HandleActorMessage(lv Ctx, state any, e event.ActorMessage) (any,
 	return state, err
 }
 
-// dispatch runs the state's handler that the message names, and refuses a method that bennu itself calls.
+// dispatch calls the handler with the message's name. It rejects callbacks such as OnMount.
 func dispatch(lv Ctx, state any, m actorsys.Message) (any, error) {
 	if interpreter.IsCallback(m.Name) {
 		return nil, fmt.Errorf("a %T has no handler %s: %w", state, m.Name, ErrBadCall)

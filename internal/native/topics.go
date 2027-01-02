@@ -16,7 +16,7 @@ func (s *ActorSystem) Register(p actorsys.Process) actorsys.PID {
 	return self
 }
 
-// Unregister removes the process with its subscriptions, so no later message reaches it. It does not end the process.
+// Unregister removes the process and its subscriptions, and does not end it. A broadcast in progress can still reach it.
 func (s *ActorSystem) Unregister(process actorsys.PID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

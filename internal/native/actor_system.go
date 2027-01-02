@@ -383,7 +383,7 @@ type actorProcess struct {
 	ended chan struct{} // closed when the actor's goroutine has ended
 	inbox *mailbox.Mailbox[actorsys.Message]
 
-	// ctx is the context of the factory, OnInit and every handler; kill cancels it.
+	// ctx is the context of OnInit and every handler; kill cancels it.
 	ctx context.Context //nolint:containedctx // the context lives as long as the actor, not as long as one call
 	// kill makes the actor end after the handler that runs now; a second kill changes nothing.
 	kill func()

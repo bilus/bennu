@@ -16,7 +16,7 @@ import (
 	"github.com/bilus/bennu/internal/wire"
 )
 
-// buildEventMessage reads an event frame into the message its topic's process gets.
+// buildEventMessage converts a frame into the message of a client event or a patch.
 func buildEventMessage(f wire.Frame) (message.AnyMessage, error) {
 	if f.Event == "live_patch" {
 		return buildPatchMessage(f)
