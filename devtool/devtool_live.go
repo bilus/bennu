@@ -158,7 +158,6 @@ func devtoolsPageTree(lv bennu.Ctx, d *devtools) (*livegen.Tree, error) {
 		}
 		branch_qd34.Set(5, rows_qd40)
 		branch_qd34.Set(6, livegen.Text(/*line devtool.templ:114:14*/c.State/*line devtool_live.go:160:103*/))
-		branch_qd34.Set(7, livegen.Text(livegen.URL(/*line devtool.templ:115:17*/d.URL/*line devtool_live.go:161:113*/)))
 		t_qd1.Set(30, branch_qd34)
 	} else {
 		branch_qd43 := livegen.New(devtoolsPageTreeStatics[19])
@@ -184,7 +183,7 @@ var devtoolsPageTreeStatics = [][]string{
 	{"<dt>", "</dt><dd>", "</dd>"},
 	{""},
 	{""},
-	{"<div id=\"bennu-devtools-crash\"><div class=\"bennu-devtools-crash-header\">", "</div><div class=\"bennu-devtools-crash-body\"><div>", " ", " ", "</div>", "<details><summary>library frames</summary> ", "</details><pre>", "</pre><a href=\"", "\">Refresh</a></div></div>"},
+	{"<div id=\"bennu-devtools-crash\"><div class=\"bennu-devtools-crash-header\">", "</div><div class=\"bennu-devtools-crash-body\"><div>", " ", " ", "</div>", "<details><summary>library frames</summary> ", "</details><pre>", "</pre><a href=\"\">Refresh</a></div></div>"},
 	{"", ""},
 	{"<div>", "</div>"},
 	{"", ""},

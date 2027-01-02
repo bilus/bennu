@@ -17,13 +17,12 @@ import (
 // Enable adds the devtools view to each page.
 func Enable() bennu.AppOption {
 	return bennu.WithDevTools(devtoolsPageTree, func() (*devtools, error) {
-		return newDevtools("", nil), nil
+		return newDevtools(), nil
 	})
 }
 
 // devtools holds the warnings and crash report displayed for a page.
-// Open controls the panel of warnings and events; URL supplies the destination for
-// its crash panel's Refresh link.
+// Open controls the panel of warnings and events.
 type devtools struct {
 	// Warnings streams warnings with a panel limit of warningLimit rows.
 	// Seen counts every warning received for the badge.
@@ -47,7 +46,6 @@ type devtools struct {
 	Expanded string
 	// Crash holds the latest report, or nil.
 	Crash *bennu.CrashReport
-	URL   string
 }
 
 // warningLimit caps the panel's row count.
@@ -65,14 +63,13 @@ type warning struct {
 // warningKey returns the warning's number as its stream key.
 func warningKey(w warning) any { return w.n }
 
-// newDevtools creates the state for url; crash may be nil.
-func newDevtools(url string, crash *bennu.CrashReport) *devtools {
-	return &devtools{Warnings: stream.New("warnings", warningKey), URL: url, Crash: crash}
+// newDevtools creates the state of devtools, without warnings.
+func newDevtools() *devtools {
+	return &devtools{Warnings: stream.New("warnings", warningKey)}
 }
 
-// OnMount reads the page's URL and the session's crash report, if present.
+// OnMount reads the session's crash report, if present.
 func (d *devtools) OnMount(_ bennu.Ctx, p bennu.Params) error {
-	d.URL = p.URL.String()
 	crash, ok, err := p.LookupCrash()
 	if err != nil {
 		return err

@@ -7,7 +7,7 @@ import (
 
 // CalledRows tells for each event that matches filter whether its row is indented.
 func CalledRows(filter string, events ...eventlog.Loggable) []bool {
-	d := newDevtools("", nil)
+	d := newDevtools()
 	d.Events = events
 	d.Filter.Name = filter
 	var called []bool
@@ -19,7 +19,7 @@ func CalledRows(filter string, events ...eventlog.Loggable) []bool {
 
 // ListedNames returns the names of the casts that devtools lists, the newest first.
 func ListedNames(casts ...eventlog.CastEntry) []string {
-	d := newDevtools("", nil)
+	d := newDevtools()
 	var lv bennu.Ctx
 	for _, cast := range casts {
 		d.OnCast(lv, cast)
@@ -38,7 +38,7 @@ func rowNames(d *devtools) []string {
 // ListedNamesAfterPause returns the names that devtools lists after a pause, the newest first.
 // The first casts arrive before the pause and the others during it.
 func ListedNamesAfterPause(before, during []eventlog.CastEntry) []string {
-	d := newDevtools("", nil)
+	d := newDevtools()
 	var lv bennu.Ctx
 	for _, cast := range before {
 		d.OnCast(lv, cast)

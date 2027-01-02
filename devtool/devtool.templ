@@ -112,7 +112,8 @@ templ devtoolsPage(lv bennu.Ctx, d *devtools) {
 							}
 						</details>
 						<pre>{ c.State }</pre>
-						<a href={ d.URL }>Refresh</a>
+						// An empty href keeps the path and query of the address bar, also after a patch.
+						<a href="">Refresh</a>
 					</div>
 				</div>
 			}

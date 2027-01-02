@@ -95,4 +95,15 @@ test.describe('in development mode', () => {
     await expect(first).toContainText('join');
     await expect(first).toContainText('/hello');
   });
+
+  test('live redirect: Refresh in the crash panel reloads the view of the last link', async ({ page }) => {
+    await openPager(page);
+    await addLink(page, '/dev/probe?from=pager', 'redirect');
+    await page.click('#added');
+    await page.click('#probe-boom');
+    const refresh = page.locator('#bennu-devtools-crash a', { hasText: 'Refresh' });
+    await Promise.all([page.waitForEvent('load'), refresh.click()]);
+    await expect(page).toHaveURL(url('/dev/probe?from=pager'));
+    await expect(page.locator('#probe-left')).toBeVisible();
+  });
 });
