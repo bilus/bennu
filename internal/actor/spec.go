@@ -10,9 +10,6 @@ import (
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// errFormerInit refuses the former name of OnInit, which would silently become a handler.
-var errFormerInit = errors.New("rename it to OnInit, which runs at the actor's start")
-
 // Spec describes the configuration of an actor.
 type Spec struct {
 	name     string
@@ -38,16 +35,13 @@ const (
 // The spec's name is the package path and the name of T.
 // A method of *T that takes a C first is a handler, except a callback:
 // the spec calls OnInit once at the actor's start, and OnActorNameConflict for the message of NameConflictMessage.
-// It returns an error for a handler with an unsupported signature, and for an Init with the signature of OnInit.
+// It returns an error for a handler with an unsupported signature.
 func NewSpec[C any, T HasActor](factory func() (*T, error)) (Spec, error) {
 	actor := reflect.TypeFor[*T]()
 	if actor.Elem().Name() == "" {
 		return Spec{}, fmt.Errorf("actor spec: %v is not a pointer to a named type", actor)
 	}
 	name := nameOf(actor.Elem())
-	if _, ok := any((*T)(nil)).(interface{ Init(lv C) error }); ok {
-		return Spec{}, fmt.Errorf("actor spec %s: method Init: %w", name, errFormerInit)
-	}
 	handlers := map[string]handler{}
 	for i := range actor.NumMethod() {
 		m := actor.Method(i)

@@ -192,10 +192,6 @@ type twoReplies struct{ shelf }
 
 func (*twoReplies) Pair(ctx) (int, int, error) { return 0, 0, nil }
 
-type formerStart struct{ shelf }
-
-func (*formerStart) Init(ctx) error { return nil }
-
 // specError returns the message of NewSpec's error for the actor type T.
 func specError[T actor.HasActor]() string {
 	_, err := actor.NewSpec[ctx](func() (*T, error) { return nil, nil })
@@ -214,7 +210,6 @@ func TestNewSpec_errorOnInvalidHandler(t *testing.T) {
 		{"variadic", specError[variadic](), "actor spec " + pkg + "variadic: method Sum: a handler has no variadic parameter"},
 		{"bareReply", specError[bareReply](), "actor spec " + pkg + "bareReply: method Size: a handler returns (R, error), error or nothing"},
 		{"twoReplies", specError[twoReplies](), "actor spec " + pkg + "twoReplies: method Pair: a handler returns (R, error), error or nothing"},
-		{"formerStart", specError[formerStart](), "actor spec " + pkg + "formerStart: method Init: rename it to OnInit, which runs at the actor's start"},
 		{"unnamed", specError[struct{ shelf }](), "is not a pointer to a named type"},
 	}
 	for _, c := range cases {
