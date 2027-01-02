@@ -8,33 +8,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- bennu supports Go 1.26. There, `app.Handler` checks the types of its arguments when the program registers the route, and panics on a wrong one.
-- A view's state can define `OnParams(lv bennu.Ctx, p bennu.Params) error`. bennu calls it after `OnMount`, to load what the URL's query selects.
-- A view's state can define `OnUnmount(lv bennu.Ctx)`, to release what `OnMount` took. It runs once for each state whose `OnMount` succeeded: after the first HTTP render, and when the connected view ends, also after an error or a panic. Its `lv` lasts 5 seconds and can call actors. It does not run if the program exits without `app.Stop()`.
+- bennu supports Go 1.26. There, `app.Handler` checks the types of its arguments when the program starts, and panics on a wrong one.
+- `OnParams(lv bennu.Ctx, p bennu.Params) error` is a new optional method of a view. bennu calls it after `OnMount`, and again when a patch link, Back or Forward changes the query of the URL. A patch link (`data-phx-link="patch"`) changes the URL without a page load, and the view keeps its state.
+- `OnUnmount(lv bennu.Ctx)` is a new optional method of a view. bennu calls it when the view ends, to release what the view holds.
 
 ### Changed
 
+- **Breaking:** `OnMount` starts a view, and `OnInit` starts an actor. Both replace `Init`. A view that embeds `bennu.Actor` can have both, and `OnInit` runs first.
+- **Breaking:** Only `OnMount` and `OnParams` get the data of the request, in `bennu.Params`. An event handler that needs a value reads it from the view's state.
+- **Breaking:** The browser can connect to a view with any URL of its route, for example `/teams/blue` after it loaded `/teams/red`. HTTP middleware does not check that URL, so check access to path and query values in `OnMount` and `OnParams`. The values of `WithSession` stay signed.
+- A view whose `OnMount`, `OnParams`, `OnUnmount` or `OnInit` has a wrong signature answers with status 500. The log and devtools name the method.
+- `app.Stop()` waits up to 5 seconds for the views, and then up to 5 seconds for the actors. Its error names those that still run.
+
 To move an application from v0.2.0:
 
-| v0.2.0 | Now |
-|---|---|
-| actor: `func (c *Counter) Init(lv bennu.Ctx) error` | `func (c *Counter) OnInit(lv bennu.Ctx) error` |
-| view: `func (v *view) Init(lv bennu.Ctx) error` | `func (v *view) OnMount(lv bennu.Ctx, p bennu.Params) error` |
-| view: `func mount(p bennu.Params) (*view, error)` | `func viewFactory() (*view, error)`; `OnMount` reads `p` |
-| `lv.URL`, `lv.PathValue("id")`, `lv.Session("user")` | `p.URL`, `p.PathValue("id")`, `p.Session("user")` in `OnMount` |
-| `lv.LookupCrash()` | `p.LookupCrash()` |
-| `p.Connected()` | `lv.Connected()` |
-| `bennu.NewCtx(ctx, pattern, url, session, connected)` | `bennu.NewCtx(ctx, connected)` |
-| `bennu.NewParams(pattern, url, session, connected)` | `bennu.NewParams(pattern, url, session)` |
-
-- **Breaking:** Views get `OnMount(lv bennu.Ctx, p bennu.Params)` that replaces `Init`. An actor, including a view that embeds `bennu.Actor`, has `OnInit` instead of `Init`. Note: if a view is not an actor, its `OnInit` is never called.
-- **Breaking:** The factory of a view takes no arguments: `app.Handler(pattern, page, func() (*T, error))`. `OnMount` reads the request from its `bennu.Params`. The same holds for `bennu.WithDevTools`.
-- **Breaking:** `bennu.Ctx` has no `URL`, `PathValue`, `Session` and `LookupCrash` any more. `OnMount` reads them from its `bennu.Params`; a handler that needs one reads it from the view's state.
-- **Breaking:** `bennu.Params` has no `Connected`; `lv.Connected()` stays.
-- **Breaking:** `bennu.NewCtx(ctx, connected)` and `bennu.NewParams(pattern, url, session)` take fewer arguments.
-- **Breaking:** The signed session token no longer holds the page's URL, as in Phoenix. The browser can join a view with any URL of its route, such as `/teams/blue` after a request for `/teams/red`, and HTTP middleware does not run for it. `OnMount` must check access to path and query values, for example against `p.Session("user")`, which stays signed.
-- A view answers every request with status 500 if its `OnMount`, `OnParams` or `OnUnmount`, or the `OnInit` of a view that embeds `bennu.Actor`, has a wrong signature. The log and devtools name the method.
-- `app.Stop()` waits 5 seconds at most for the views, and then 5 seconds at most for the actors. Its error also names each view that still runs.
+| | v0.2.0 | Now |
+|---|---|---|
+| Start of an actor | `func (c *Counter) Init(lv bennu.Ctx) error` | `func (c *Counter) OnInit(lv bennu.Ctx) error` |
+| Start of a view | `func (v *view) Init(lv bennu.Ctx) error` | `func (v *view) OnMount(lv bennu.Ctx, p bennu.Params) error` |
+| Function that creates a view's state, also for `bennu.WithDevTools` | `func(p bennu.Params) (*T, error)` | `func() (*T, error)` |
+| Data of the request | `lv.URL`, `lv.PathValue("id")`, `lv.Session("user")` | `p.URL`, `p.PathValue("id")`, `p.Session("user")` |
+| Crash of the first response | `lv.LookupCrash()` | `p.LookupCrash()` |
+| Open connection | `p.Connected()` | `lv.Connected()` |
+| `NewCtx` | `bennu.NewCtx(ctx, pattern, url, session, connected)` | `bennu.NewCtx(ctx, connected)` |
+| `NewParams` | `bennu.NewParams(pattern, url, session, connected)` | `bennu.NewParams(pattern, url, session)` |
 
 ## [0.2.0] - 2027-01-01
 
