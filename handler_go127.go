@@ -16,11 +16,12 @@ import (
 // session tokens, so two pages cannot share one. The factory builds a new
 // state on the GET, on the join, and on every reconnect. The state's optional
 // OnMount(lv Ctx, p Params) error runs after it, to read the request, load,
-// call or subscribe. The optional OnUnmount(lv Ctx) runs once for each state
-// whose OnMount succeeded: after the GET's render, and when the connected page
-// ends. Its lv lasts 5 seconds and can still call actors. It does not run if
-// the program exits without App.Stop. Either method with a wrong signature
-// fails every request.
+// call or subscribe. The optional OnParams(lv Ctx, p Params) error runs after
+// OnMount, to load what the URL's query selects. The optional OnUnmount(lv Ctx)
+// runs once for each state whose OnMount succeeded: after the GET's render, and
+// when the connected page ends. Its lv lasts 5 seconds and can still call
+// actors. It does not run if the program exits without App.Stop. Any of these
+// methods with a wrong signature fails every request.
 func (app App) Handler[T any](
 	pattern string,
 	page func(lv Ctx, state *T) (*tree.Tree, error),

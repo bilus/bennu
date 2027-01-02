@@ -31,6 +31,8 @@ func (p *deskPage) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 	return nil
 }
 
+func (p *deskPage) OnParams(bennu.Ctx, bennu.Params) error { return nil }
+
 func (p *deskPage) OnUnmount(bennu.Ctx) {}
 
 func (p *deskPage) Renamed(_ bennu.Ctx, label string) { p.label = label }
@@ -131,6 +133,7 @@ func TestCall_refusesCallbackOfView(t *testing.T) {
 	for method, args := range map[string][]any{
 		"OnInit":    nil,
 		"OnMount":   {bennu.NewParams("/desk", new(url.URL), nil)},
+		"OnParams":  {bennu.NewParams("/desk", new(url.URL), nil)},
 		"OnUnmount": nil,
 	} {
 		if _, err := livegen.Call[any](lv, desk, method, args...); !errors.Is(err, bennu.ErrBadCall) {

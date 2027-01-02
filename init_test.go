@@ -43,7 +43,7 @@ func (b *guestbook) take() []string {
 	return steps
 }
 
-// guest is a view and an actor whose OnMount greets, or fails when broken.
+// guest is a view and an actor whose OnMount greets, or fails when broken, and whose OnParams names the table.
 type guest struct {
 	bennu.Actor
 
@@ -67,6 +67,17 @@ func (g *guest) OnMount(lv bennu.Ctx, p bennu.Params) error {
 	return nil
 }
 
+// OnParams fails for the table "none".
+func (g *guest) OnParams(lv bennu.Ctx, p bennu.Params) error {
+	table := p.URL.Query().Get("table")
+	if table == "none" {
+		return errors.New("no such table")
+	}
+	g.book.add(fmt.Sprintf("OnParams connected=%v name=%s user=%s table=%s", lv.Connected(), p.PathValue("name"), p.Session("user"), table))
+	g.greeting += " to table " + table
+	return nil
+}
+
 func newGuestFactory(book *guestbook, broken bool) func() (*guest, error) {
 	return func() (*guest, error) {
 		book.add("factory")
@@ -78,7 +89,7 @@ func renderGuest(_ bennu.Ctx, g *guest) (*tree.Tree, error) {
 	return tree.New([]string{"<p>greeting " + g.greeting + "</p>"}), nil
 }
 
-func TestHandler_onMountRunsAfterOnInit(t *testing.T) {
+func TestHandler_onParamsRunsAfterOnMount(t *testing.T) {
 	book := new(guestbook)
 	app := newApp(t)
 	mux := http.NewServeMux()
@@ -89,8 +100,8 @@ func TestHandler_onMountRunsAfterOnInit(t *testing.T) {
 	defer srv.Close()
 
 	status, body := get(t, srv.URL+"/guests/ann?table=7")
-	if status != http.StatusOK || !strings.Contains(body, "greeting welcome") {
-		t.Fatalf("the dead render answered %d without OnMount's greeting:\n%s", status, body)
+	if status != http.StatusOK || !strings.Contains(body, "greeting welcome to table 7") {
+		t.Fatalf("the dead render answered %d without the greeting:\n%s", status, body)
 	}
 	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/live/websocket?vsn=2.0.0", nil)
 	if err != nil {
@@ -100,13 +111,13 @@ func TestHandler_onMountRunsAfterOnInit(t *testing.T) {
 	id := match(t, `id="(phx-[^"]+)" data-phx-main`, []byte(body))
 	session := match(t, `data-phx-main data-phx-session="([^"]+)"`, []byte(body))
 	send(t, conn, fmt.Sprintf(`["1","1","lv:%s","phx_join",{"session":%q,"url":%q}]`, id, session, srv.URL+"/guests/ann?table=7"))
-	if _, reply, err := conn.ReadMessage(); err != nil || !strings.Contains(string(reply), "greeting welcome") {
-		t.Fatalf("the join's reply, read with %v, lacks OnMount's greeting:\n%s", err, reply)
+	if _, reply, err := conn.ReadMessage(); err != nil || !strings.Contains(string(reply), "greeting welcome to table 7") {
+		t.Fatalf("the join's reply, read with %v, lacks the greeting:\n%s", err, reply)
 	}
 
 	want := []string{
-		"factory", "init", "OnMount connected=false name=ann user=101 table=7",
-		"factory", "init", "OnMount connected=true name=ann user=101 table=7",
+		"factory", "init", "OnMount connected=false name=ann user=101 table=7", "OnParams connected=false name=ann user=101 table=7",
+		"factory", "init", "OnMount connected=true name=ann user=101 table=7", "OnParams connected=true name=ann user=101 table=7",
 	}
 	if got := book.read(); !slices.Equal(got, want) {
 		t.Fatalf("the view started with the steps %v; want %v", got, want)
@@ -125,5 +136,17 @@ func TestHandler_onMountErrorFailsView(t *testing.T) {
 	failedFactory, _ := get(t, srv.URL+"/factory")
 	if failedOnMount == http.StatusOK || failedOnMount != failedFactory {
 		t.Fatalf("a failed OnMount answered %d and a failed factory %d; want the same failure", failedOnMount, failedFactory)
+	}
+}
+
+func TestHandler_onParamsErrorFailsView(t *testing.T) {
+	app := newApp(t)
+	mux := http.NewServeMux()
+	mux.Handle(app.Handler("/guests", renderGuest, newGuestFactory(new(guestbook), false)))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	if status, _ := get(t, srv.URL+"/guests?table=none"); status != http.StatusInternalServerError {
+		t.Fatalf("a failed OnParams answered %d; want 500", status)
 	}
 }

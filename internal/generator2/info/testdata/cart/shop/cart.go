@@ -13,6 +13,7 @@ func (c *Cart) Check(bennu.Ctx) error                             { return nil }
 func (c *Cart) Clear(_ bennu.Ctx)                                 { c.items = nil }
 func (c *Cart) OnInit(bennu.Ctx) error                            { return nil }
 func (c *Cart) OnMount(bennu.Ctx, bennu.Params) error             { return nil }
+func (c *Cart) OnParams(bennu.Ctx, bennu.Params) error            { return nil }
 func (c *Cart) OnUnmount(bennu.Ctx)                               {}
 func (c *Cart) Len() int                                          { return len(c.items) }
 func (c *Cart) Rename(name string) error                          { return nil }

@@ -39,6 +39,11 @@ type Mounter interface {
 	OnMount(lv livectx.Ctx, p livectx.Params) error
 }
 
+// ParamsReader is a view's state with an OnParams, which runs after each start with the parameters of the page's URL.
+type ParamsReader interface {
+	OnParams(lv livectx.Ctx, p livectx.Params) error
+}
+
 // Unmounter is a view's state with an OnUnmount, which runs once after the end of a view that started.
 type Unmounter interface {
 	OnUnmount(lv livectx.Ctx)
@@ -46,26 +51,31 @@ type Unmounter interface {
 
 // IsCallback reports whether bennu itself calls a state's method of the name, so the method is no handler.
 func IsCallback(method string) bool {
-	_, mounts := reflect.TypeFor[Mounter]().MethodByName(method)
-	_, unmounts := reflect.TypeFor[Unmounter]().MethodByName(method)
-	return mounts || unmounts || actor.IsCallback(method)
+	_, onMount := reflect.TypeFor[Mounter]().MethodByName(method)
+	_, onParams := reflect.TypeFor[ParamsReader]().MethodByName(method)
+	_, onUnmount := reflect.TypeFor[Unmounter]().MethodByName(method)
+	return onMount || onParams || onUnmount || actor.IsCallback(method)
 }
 
 var (
 	errMountSignature   = errors.New("method OnMount: its signature must be OnMount(lv bennu.Ctx, p bennu.Params) error")
+	errParamsSignature  = errors.New("method OnParams: its signature must be OnParams(lv bennu.Ctx, p bennu.Params) error")
 	errUnmountSignature = errors.New("method OnUnmount: its signature must be OnUnmount(lv bennu.Ctx)")
 )
 
-// ValidateStateType returns an error for a state type whose OnInit, OnMount or OnUnmount has a wrong signature.
+// ValidateStateType returns an error for a state type whose OnInit, OnMount, OnParams or OnUnmount has a wrong signature.
 func ValidateStateType(state reflect.Type) error {
-	_, mounts := state.MethodByName("OnMount")
-	_, unmounts := state.MethodByName("OnUnmount")
+	_, onMount := state.MethodByName("OnMount")
+	_, onParams := state.MethodByName("OnParams")
+	_, onUnmount := state.MethodByName("OnUnmount")
 	err := actor.ValidateType(state)
 	switch {
 	case err != nil:
-	case mounts && !state.Implements(reflect.TypeFor[Mounter]()):
+	case onMount && !state.Implements(reflect.TypeFor[Mounter]()):
 		err = errMountSignature
-	case unmounts && !state.Implements(reflect.TypeFor[Unmounter]()):
+	case onParams && !state.Implements(reflect.TypeFor[ParamsReader]()):
+		err = errParamsSignature
+	case onUnmount && !state.Implements(reflect.TypeFor[Unmounter]()):
 		err = errUnmountSignature
 	}
 	if err != nil {
@@ -92,7 +102,7 @@ type Interpreter struct {
 	// lv is built at the join over ctx and reused by every event.
 	lv    livectx.Ctx
 	state any
-	// mounted is true from a successful start of the state until Close.
+	// mounted is true from a successful OnMount, or a start without one, until Close.
 	mounted bool //exhaustruct:optional
 	tree    *tree.Tree
 	// self is the PID from the join, for the ids of events.
@@ -193,11 +203,13 @@ func (s *Interpreter) join(j event.Join) []effect.Effect {
 		}
 		s.lv = livectx.WithCause(s.newCtx(), cause.Next(id))
 		if err := timed(&took.handler, func() error {
-			state, err := start(s.view, s.lv, livectx.NewParams(j.View, u, j.Session), j.Self)
-			if err == nil {
-				s.state, s.mounted = state, true
+			params := livectx.NewParams(j.View, u, j.Session)
+			state, err := start(s.view, s.lv, params, j.Self)
+			if err != nil {
+				return err
 			}
-			return err
+			s.state, s.mounted = state, true
+			return passParams(state, s.lv, params)
 		}); err != nil {
 			return err
 		}
@@ -312,7 +324,7 @@ func guard(f func() error) (err error) {
 // NOTE: It runs no OnUnmount, since a handler can still use the state.
 func (s *Interpreter) Cancel() { s.cancel(errCanceled) }
 
-// Close ends the process as Cancel does, and runs the OnUnmount of a state whose start succeeded.
+// Close ends the process as Cancel does, and runs the OnUnmount of a state whose OnMount succeeded.
 // A second call runs nothing. Like Handle, it must not run beside another call of Handle or Close.
 func (s *Interpreter) Close() {
 	s.Cancel()
@@ -491,6 +503,18 @@ func start(v View, lv livectx.Ctx, p livectx.Params, self actorsys.PID) (any, er
 		}
 	}
 	return state, nil
+}
+
+// passParams runs the OnParams of a state that has one.
+func passParams(state any, lv livectx.Ctx, p livectx.Params) error {
+	r, ok := state.(ParamsReader)
+	if !ok {
+		return nil
+	}
+	if err := r.OnParams(lv, p); err != nil {
+		return fmt.Errorf("params: %w", err)
+	}
+	return nil
 }
 
 // unmountTimeout limits the context of an OnUnmount.

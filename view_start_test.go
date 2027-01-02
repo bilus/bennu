@@ -22,6 +22,11 @@ type mountWithoutParams struct{}
 
 func (*mountWithoutParams) OnMount(bennu.Ctx) error { return nil }
 
+// paramsWithoutError has an OnParams with a wrong signature.
+type paramsWithoutError struct{}
+
+func (*paramsWithoutError) OnParams(bennu.Ctx, bennu.Params) {}
+
 // unmountWithError has an OnUnmount with a wrong signature.
 type unmountWithError struct{}
 
@@ -53,6 +58,7 @@ func TestApp_Handler_failsRequestsOnWrongSignature(t *testing.T) {
 	}{
 		{"OnInit", getView[initWithoutError], "*bennu_test.initWithoutError: method OnInit: its signature must be"},
 		{"OnMount", getView[mountWithoutParams], "*bennu_test.mountWithoutParams: method OnMount: its signature must be"},
+		{"OnParams", getView[paramsWithoutError], "*bennu_test.paramsWithoutError: method OnParams: its signature must be"},
 		{"OnUnmount", getView[unmountWithError], "*bennu_test.unmountWithError: method OnUnmount: its signature must be"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

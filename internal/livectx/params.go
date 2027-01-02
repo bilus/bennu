@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Params gives OnMount the request's data.
+// Params gives OnMount and OnParams the request's data.
 type Params struct {
 	// URL is the page's original URL from the dead render.
 	URL *url.URL

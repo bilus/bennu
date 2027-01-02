@@ -25,7 +25,7 @@ type visitor struct {
 
 	book  *guestbook
 	tally testactor.TallyRef
-	// fault names the connected view's method that fails: "OnMount", "render", "OnUnmount", or "" for none.
+	// fault names the connected view's method that fails: "OnMount", "OnParams", "render", "OnUnmount", or "" for none.
 	fault  string
 	joined chan<- bennu.PID
 }
@@ -40,6 +40,13 @@ func (v *visitor) OnMount(lv bennu.Ctx, _ bennu.Params) error {
 		return errFault
 	}
 	v.joined <- v.PID()
+	return nil
+}
+
+func (v *visitor) OnParams(lv bennu.Ctx, _ bennu.Params) error {
+	if lv.Connected() && v.fault == "OnParams" {
+		return errFault
+	}
 	return nil
 }
 
@@ -121,6 +128,7 @@ func TestApp_Handler_callsOnUnmountOnceAtViewEnd(t *testing.T) {
 		}},
 		{"handler's error", "", cast("Fail")},
 		{"handler's panic", "", cast("Panic")},
+		{"OnParams' error", "OnParams", func(*testing.T, bennu.App, *websocket.Conn, string, bennu.PID) {}},
 		{"render's error", "render", func(*testing.T, bennu.App, *websocket.Conn, string, bennu.PID) {}},
 		{"own panic", "OnUnmount", cast("Fail")},
 	} {

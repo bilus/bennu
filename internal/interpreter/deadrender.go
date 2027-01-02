@@ -12,7 +12,7 @@ import (
 
 // DeadRender starts v with disconnected lv and the request's data, and renders HTML.
 // The handlers' panic recovery guards both steps. Any failure is logged.
-// A state that started gets its OnUnmount before DeadRender returns.
+// A state whose OnMount succeeded gets its OnUnmount before DeadRender returns.
 // Failure returns no markup and a report with phase, error text and the state, if the view created one.
 // For a panic, the report also contains stack frames.
 func DeadRender(v View, lv livectx.Ctx, p livectx.Params) (string, *effect.CrashReport) {
@@ -25,6 +25,9 @@ func DeadRender(v View, lv livectx.Ctx, p livectx.Params) (string, *effect.Crash
 			return err
 		}
 		mounted = true
+		if err := passParams(state, lv, p); err != nil {
+			return err
+		}
 		t, err := render(v, lv, state)
 		if err != nil {
 			return err
