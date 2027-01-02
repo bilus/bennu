@@ -333,7 +333,7 @@ func TestEnable_listsEventsOfThePage(t *testing.T) {
 		t.Fatalf("devtools got %s; want a diff with the page's join", p)
 	}
 	click(t, conn, topic, "Warn")
-	if p := string(readFrame(t, conn, devTopic).Payload); !strings.Contains(p, `"client"`) || !strings.Contains(p, "Warn") {
+	if p := string(readFrame(t, conn, devTopic).Payload); !strings.Contains(p, `"client event"`) || !strings.Contains(p, "Warn") {
 		t.Fatalf("devtools got %s; want a diff with the page's click", p)
 	}
 }

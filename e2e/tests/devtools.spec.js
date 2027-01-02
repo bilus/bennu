@@ -139,7 +139,7 @@ test('devtools: the Events tab lists a click of the page and none of its own', a
   await expect(events(page).first()).toContainText('/dev/probe');
   await page.click('#probe-take');
   await expect(events(page)).toHaveCount(2);
-  await expect(events(page).first()).toContainText('client');
+  await expect(events(page).first()).toContainText('client event');
   await expect(events(page).first()).toContainText('Take');
   await expect(events(page).first()).toContainText(/\d+\.\d ms/);
   await page.click('#bennu-devtools-warnings-tab');
@@ -156,10 +156,10 @@ test('devtools: each event shows the PID of its process', async ({ page }) => {
   await openEvents(page);
   await page.locator('#tally button.add').click();
   const pid = (name) => events(page).filter({ hasText: name }).first().locator('.bennu-devtools-event-pid');
-  await expect(pid('client')).toHaveText(/^\w+\.\d+$/);
-  await expect(pid('join')).toHaveText(await pid('client').textContent());
+  await expect(pid('client event')).toHaveText(/^\w+\.\d+$/);
+  await expect(pid('join')).toHaveText(await pid('client event').textContent());
   await expect(pid('Announce')).toHaveText(/^\w+\.\d+$/);
-  await expect(pid('Announce')).not.toHaveText(await pid('client').textContent());
+  await expect(pid('Announce')).not.toHaveText(await pid('client event').textContent());
 });
 
 test('devtools: the Events tab marks a failed event', async ({ page }) => {

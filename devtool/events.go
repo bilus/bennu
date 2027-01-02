@@ -187,13 +187,13 @@ func eventDetails(e eventlog.Loggable) []bennu.Attr {
 // pidText formats the PID as in the text of an event's ID, such as k3f9ab2c.7.
 func pidText(pid bus.PID) string { return fmt.Sprintf("%s.%d", pid.Node, pid.ID) }
 
-// kindText names the kind of the event in one word.
+// kindText names the kind of the event.
 func kindText(e eventlog.Loggable) string {
 	switch e.(type) {
 	case eventlog.JoinEntry:
 		return "join"
 	case eventlog.ClientEventEntry:
-		return "client"
+		return "client event"
 	case eventlog.PatchEntry:
 		return "patch"
 	case eventlog.CallEntry:
