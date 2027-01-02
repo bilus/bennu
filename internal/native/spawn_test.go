@@ -98,7 +98,7 @@ func TestActorSystem_Spawn_noSubscriberAfterFailedInit(t *testing.T) {
 
 
 func TestNewActorSystem_nodesDiffer(t *testing.T) {
-	first, second := native.NewActorSystem().RegisterView(new(listener)), native.NewActorSystem().RegisterView(new(listener))
+	first, second := native.NewActorSystem().Register(new(listener)), native.NewActorSystem().Register(new(listener))
 	if first.Node == "" || first.Node == second.Node || first.ID != second.ID {
 		t.Fatalf("the first views of two systems are %v and %v; want the same ID on two named nodes", first, second)
 	}

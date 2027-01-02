@@ -13,6 +13,7 @@ import (
 	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/effect"
 	"github.com/bilus/bennu/internal/event"
+	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/message"
@@ -140,9 +141,23 @@ func (in *inbox) got() []message.Reply {
 // keepReply preserves the reply so tests can inspect its effects.
 func keepReply(r message.Reply) (message.Reply, error) { return r, nil }
 
+// newConnOn returns a connection on the system.
+func newConnOn(sys *native.ActorSystem) *native.Conn[message.Reply] {
+	return newConnWith(sys, keepReply)
+}
+
+// newConnWith returns a connection whose debug events go to the subscribers of their topics in the system.
+func newConnWith(sys *native.ActorSystem, encode native.EncodeFn[message.Reply]) *native.Conn[message.Reply] {
+	return native.NewConn(sys, encode, func(view actorsys.PID, m actorsys.Message) {
+		_ = sys.Broadcast(eventlog.NewViewDebugTopic(view).Address(), m)
+	}, func(view, subscriber actorsys.PID) {
+		_ = sys.Subscribe(eventlog.NewViewDebugTopic(view), subscriber)
+	})
+}
+
 func newConn(t *testing.T) (*native.Conn[message.Reply], *inbox) {
 	t.Helper()
-	c := native.NewConn(native.NewActorSystem(), keepReply)
+	c := newConnOn(native.NewActorSystem())
 	return c, collect(c)
 }
 
@@ -220,7 +235,7 @@ func TestCloseIsIdempotent(t *testing.T) {
 // TestCloseEndsTheReplies checks that closing a connection eventually
 // closes the reply channel after its workers stop.
 func TestCloseEndsTheReplies(t *testing.T) {
-	c := native.NewConn(native.NewActorSystem(), keepReply)
+	c := newConnOn(native.NewActorSystem())
 	c.Spawn(interpreter.New(&page{}), joinOf("t", "", "", event.Join{View: "p"}))
 	c.Close()
 
@@ -403,7 +418,7 @@ func TestConn_Spawn_debugSubscriberGetsWarnings(t *testing.T) {
 // become the replying process's internal crash, replacing its reply in the
 // outbox and reporting the failure to its subscriber.
 func TestAPanicWhileEncodingCrashesTheProcess(t *testing.T) {
-	c := native.NewConn(native.NewActorSystem(), func(r message.Reply) (message.Reply, error) {
+	c := newConnWith(native.NewActorSystem(), func(r message.Reply) (message.Reply, error) {
 		if _, ok := r.Effects[0].(effect.Render); ok && r.Topic == "t" {
 			panic("encoder panic")
 		}

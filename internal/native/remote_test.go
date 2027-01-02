@@ -83,7 +83,7 @@ func TestActorSystem_Call_reachesActorOfAnotherSystem(t *testing.T) {
 
 func TestActorSystem_Call_reachesViewOfAnotherSystem(t *testing.T) {
 	here, there := twoSystems(t)
-	view := there.RegisterView(new(listener))
+	view := there.Register(new(listener))
 	added := actorsys.Message{Name: "Added", Args: []any{5}, ResultType: reflect.TypeFor[string]()}
 	if got, err := here.Call(t.Context(), view, added); got != "reply to Added" || err != nil {
 		t.Fatalf("Call = %v, %v; want the view's reply", got, err)
@@ -93,8 +93,8 @@ func TestActorSystem_Call_reachesViewOfAnotherSystem(t *testing.T) {
 func TestActorSystem_Call_errorsOfAnotherSystemKeepIdentity(t *testing.T) {
 	here, there := twoSystems(t)
 	far := spawned(t, there, newTally)
-	view := there.RegisterView(new(listener))
-	there.UnregisterView(view)
+	view := there.Register(new(listener))
+	there.Unregister(view)
 	for name, call := range map[string]struct {
 		to   actorsys.PID
 		m    actorsys.Message

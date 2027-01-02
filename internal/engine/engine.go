@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bilus/bennu/internal/actorsys"
 	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/internal/interpreter"
 	"github.com/bilus/bennu/internal/livectx"
@@ -28,7 +29,7 @@ import (
 // client joins over its connection.
 type Engine struct {
 	signer    token.Signer
-	actors    *native.ActorSystem
+	actors    *native.ActorSystem //exhaustruct:optional // set by New
 	mu        sync.Mutex
 	views     map[string]interpreter.View
 	devtools  string        // devtools' view name, or "" without development mode
@@ -37,8 +38,9 @@ type Engine struct {
 	// conns holds each open connection with a channel that closes at its end.
 	conns map[*viewConn]chan struct{}
 
-	handlerTimeout time.Duration     // limits each handler of a view; zero sets no limit
-	recordPage     eventlog.Recorder // records the events of the pages; nil without a destination
+	handlerTimeout time.Duration // limits each handler of a view; zero sets no limit
+	events         EventSinks
+	recordPage     eventlog.Recorder //exhaustruct:optional // records the events of the pages; nil without a destination
 }
 
 // EventSinks selects the destinations for the events of pages and actors.
@@ -51,10 +53,15 @@ type EventSinks struct {
 	GlobalViewDebugEvents bool
 }
 
+// viewDebugEventsEnabled reports whether views send debug events.
+func (sinks EventSinks) viewDebugEventsEnabled() bool {
+	return sinks.Devtools || sinks.GlobalViewDebugEvents
+}
+
 // recorder returns a recorder that sends each event to the selected destinations, or nil without any.
 // The function page selects the PID that names the topic of the event.
-func (sinks EventSinks) recorder(actors func() *native.ActorSystem, page func(eventlog.Entry) bus.PID) eventlog.Recorder {
-	debugs := sinks.Devtools || sinks.GlobalViewDebugEvents
+func (sinks EventSinks) recorder(broadcastDebugEvent func(view bus.PID, m actorsys.Message), page func(eventlog.Entry) bus.PID) eventlog.Recorder {
+	debugs := sinks.viewDebugEventsEnabled()
 	if sinks.Log == nil && !debugs {
 		return nil
 	}
@@ -68,18 +75,40 @@ func (sinks EventSinks) recorder(actors func() *native.ActorSystem, page func(ev
 			entry.Log(sinks.Log)
 		}
 		if debugs {
-			sendToDevtools(actors(), page(entry.Common()), entry)
+			broadcastDebugEvent(page(entry.Common()), eventlog.NewViewDebugMessage(entry))
 		}
 	}
 }
 
-// sendToDevtools sends the entry to the page's devtools, unless the PID is zero.
-func sendToDevtools(actors *native.ActorSystem, page bus.PID, entry eventlog.Loggable) {
-	if page.IsZero() {
+// broadcastDebugEvent sends the message to the debug subscribers of the view.
+// It sends nothing for a zero PID, or without a destination for debug events.
+func (e *Engine) broadcastDebugEvent(view bus.PID, m actorsys.Message) {
+	if view.IsZero() || !e.events.viewDebugEventsEnabled() {
 		return
 	}
-	if err := actors.BroadcastViewDebugEvent(page, eventlog.NewViewDebugMessage(entry)); err != nil {
-		log.Printf("engine: %v", err)
+	// NOTE: A crash report can hold raw form values and the page's state, so it stays on this node by default.
+	broadcast := e.actors.BroadcastLocalOnly
+	if e.events.GlobalViewDebugEvents {
+		broadcast = e.actors.Broadcast
+	}
+	if err := broadcast(eventlog.NewViewDebugTopic(view).Address(), m); err != nil {
+		log.Printf("engine: %s of view %v: %v", m.Name, view, err)
+	}
+}
+
+// subscribeToDebugEvents makes the subscriber get the debug events of the view, and logs any error.
+func (e *Engine) subscribeToDebugEvents(view, subscriber bus.PID) {
+	topic := eventlog.NewViewDebugTopic(view)
+	if err := e.actors.SubscribeLocalOnly(topic, subscriber); err != nil {
+		log.Printf("engine: %v gets no debug events of view %v: %v", subscriber, view, err)
+	}
+	if !e.events.GlobalViewDebugEvents {
+		return
+	}
+	// NOTE: A separate step, so the subscriber gets the messages of this node when the bus fails.
+	// The topic holds each subscriber once, so no message arrives twice.
+	if err := e.actors.Subscribe(topic, subscriber); err != nil {
+		log.Printf("engine: %v gets no debug events of view %v from other nodes: %v", subscriber, view, err)
 	}
 }
 
@@ -88,33 +117,28 @@ func sendToDevtools(actors *native.ActorSystem, page bus.PID, entry eventlog.Log
 // A view ends once one of its handlers has run for handlerTimeout; zero sets no limit.
 // The events of the actors, and of every view except devtools, go to the destinations in events.
 func New(secret []byte, maxAge time.Duration, on bus.Bus, names bus.Registry, handlerTimeout time.Duration, events EventSinks) (*Engine, error) {
-	var actors *native.ActorSystem
-	system := func() *native.ActorSystem { return actors }
-	// An actor's event goes to the topic of the process that handled its origin.
-	recordActor := events.recorder(system, func(e eventlog.Entry) bus.PID { return e.Cause.Origin.Process })
-	recordPage := events.recorder(system, func(e eventlog.Entry) bus.PID { return e.ID.Process })
-	var opts []native.Option
-	if recordActor != nil {
-		opts = append(opts, native.WithEventLog(recordActor))
-	}
-	if events.GlobalViewDebugEvents {
-		opts = append(opts, native.WithGlobalViewDebugEvents())
-	}
-	actors, err := native.NewActorSystemWith(on, names, opts...)
-	if err != nil {
-		return nil, fmt.Errorf("engine: %w", err)
-	}
 	stopped := make(chan struct{})
-	return &Engine{
+	e := &Engine{
 		signer:         token.Signer{Secret: secret, MaxAge: maxAge},
-		actors:         actors,
 		views:          map[string]interpreter.View{},
 		conns:          map[*viewConn]chan struct{}{},
 		stopped:        stopped,
 		killViews:      sync.OnceFunc(func() { close(stopped) }),
 		handlerTimeout: handlerTimeout,
-		recordPage:     recordPage,
-	}, nil
+		events:         events,
+	}
+	e.recordPage = events.recorder(e.broadcastDebugEvent, func(entry eventlog.Entry) bus.PID { return entry.ID.Process })
+	var opts []native.Option
+	// An actor's event goes to the topic of the process that handled its origin.
+	if record := events.recorder(e.broadcastDebugEvent, func(entry eventlog.Entry) bus.PID { return entry.Cause.Origin.Process }); record != nil {
+		opts = append(opts, native.WithEventLog(record))
+	}
+	actors, err := native.NewActorSystemWith(on, names, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("engine: %w", err)
+	}
+	e.actors = actors
+	return e, nil
 }
 
 // Stop makes every Serve return, which ends its views, and then ends the actors.
@@ -144,7 +168,7 @@ func (e *Engine) openConn() (*viewConn, bool) {
 		return nil, false
 	default:
 	}
-	c := native.NewConn(e.actors, e.encodeReply)
+	c := native.NewConn(e.actors, e.encodeReply, e.broadcastDebugEvent, e.subscribeToDebugEvents)
 	e.conns[c] = make(chan struct{})
 	return c, true
 }

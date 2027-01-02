@@ -24,7 +24,7 @@ import (
 // ActorSystem is an implementation of an actor system using goroutines.
 type ActorSystem struct {
 	mu sync.Mutex //exhaustruct:optional
-	// processes holds what runs under each PID: a view or an actor.
+	// processes holds what runs under each PID: an actor, or a process from Register.
 	processes map[actorsys.PID]actorsys.Process
 	// node names this system in the PIDs of its processes.
 	node   string
@@ -44,8 +44,6 @@ type ActorSystem struct {
 	// stop does the work of Stop once and returns its error each time.
 	stop   func() error //exhaustruct:optional set by newActorSystem
 	record eventlog.Recorder
-	// globalViewDebugEvents makes the ViewDebugEvents topics use the bus too.
-	globalViewDebugEvents bool //exhaustruct:optional set by WithGlobalViewDebugEvents
 }
 
 // Option configures a new [ActorSystem].
@@ -55,11 +53,6 @@ type Option func(*ActorSystem)
 // The entry of a call comes before its reply. Actors run record concurrently.
 func WithEventLog(record eventlog.Recorder) Option {
 	return func(s *ActorSystem) { s.record = record }
-}
-
-// WithGlobalViewDebugEvents sends and receives the debug events of views over the bus too.
-func WithGlobalViewDebugEvents() Option {
-	return func(s *ActorSystem) { s.globalViewDebugEvents = true }
 }
 
 // NewActorSystem returns an actor system without processes.
@@ -217,10 +210,10 @@ func (s *ActorSystem) Kill(to actorsys.PID) error {
 	if !ok {
 		return fmt.Errorf("native: kill %v: %w", to, actorsys.ErrNoProcess)
 	}
-	// TODO(bilus): Kill a view; its browser would mount a new one.
+	// TODO(bilus): Kill a process from Register too.
 	p, ok := running.(*actorProcess)
 	if !ok {
-		return fmt.Errorf("native: kill %s: %w", running, errKillView)
+		return fmt.Errorf("native: kill %s: %w", running, errKillNoActor)
 	}
 	p.kill()
 	return nil
@@ -232,7 +225,7 @@ var (
 	errStillRuns      = errors.New("its handler still runs")
 	errNeverStarted   = errors.New("the actor never started, since another process holds its name")
 	errKillOtherNode  = errors.New("the kill of a process of another node is not supported")
-	errKillView       = errors.New("the kill of a view is not supported")
+	errKillNoActor    = errors.New("only an actor can be killed")
 	errNeedsCall      = errors.New("the handler returns a result, so its caller must use Call")
 	errGoroutineEnded = errors.New("the actor's goroutine ended")
 )

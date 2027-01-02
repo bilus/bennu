@@ -4,24 +4,23 @@ import (
 	"fmt"
 
 	"github.com/bilus/bennu/internal/actorsys"
-	"github.com/bilus/bennu/internal/eventlog"
 	"github.com/bilus/bennu/pkg/bus"
 )
 
-// RegisterView registers p as the process of a new view and returns the view's PID.
-func (s *ActorSystem) RegisterView(p actorsys.Process) actorsys.PID {
+// Register gives the process p a new PID and returns it. Messages to the PID reach p until Unregister.
+func (s *ActorSystem) Register(p actorsys.Process) actorsys.PID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	view := s.nextPID()
-	s.processes[view] = p
-	return view
+	self := s.nextPID()
+	s.processes[self] = p
+	return self
 }
 
-// UnregisterView removes the view with its subscriptions, so no later message reaches it.
-func (s *ActorSystem) UnregisterView(view actorsys.PID) {
+// Unregister removes the process with its subscriptions, so no later message reaches it. It does not end the process.
+func (s *ActorSystem) Unregister(process actorsys.PID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.unregister(view)
+	s.unregister(process)
 }
 
 // Broadcast delivers the message to every subscriber of the topic, here and on the system's bus.
@@ -44,17 +43,6 @@ func (s *ActorSystem) BroadcastLocalOnly(topic actorsys.TopicAddress, m actorsys
 	}
 	s.deliverLocal(topic, m)
 	return nil
-}
-
-// BroadcastViewDebugEvent sends the message on the [eventlog.ViewDebugEvents] topic of the view.
-// It uses the bus only with [WithGlobalViewDebugEvents].
-func (s *ActorSystem) BroadcastViewDebugEvent(view actorsys.PID, m actorsys.Message) error {
-	topic := eventlog.NewViewDebugTopic(view).Address()
-	if s.globalViewDebugEvents {
-		return s.Broadcast(topic, m)
-	}
-	// NOTE: A crash report can hold raw form values and the page's state, so it stays on this node by default.
-	return s.BroadcastLocalOnly(topic, m)
 }
 
 // deliverLocal gives the message to the topic's subscribers of this system.
@@ -88,7 +76,7 @@ func (s *ActorSystem) subscribeToBus(topic bus.Topic) error {
 }
 
 // Subscribe makes the process sub a subscriber of the topic; a second call for the same pair changes nothing.
-// It refuses a PID without a process, such as a view that has ended.
+// It refuses a PID without a process, such as one that has ended.
 func (s *ActorSystem) Subscribe(topic bus.Topic, sub actorsys.PID) error {
 	return s.subscribe(topic, sub, s.subscribeToBus)
 }

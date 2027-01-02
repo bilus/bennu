@@ -142,8 +142,8 @@ func TestCall_refusesCallbackOfView(t *testing.T) {
 func TestKill_refusesView(t *testing.T) {
 	lv, conn, page := openDesk(t)
 	desk := livegen.NewActorAddress[deskPage](page, "")
-	if err := bennu.Kill(lv, page); err == nil || !strings.Contains(err.Error(), "the kill of a view is not supported") {
-		t.Fatalf("Kill of the view = %v; want the error that names views", err)
+	if err := bennu.Kill(lv, page); err == nil || !strings.Contains(err.Error(), "only an actor can be killed") {
+		t.Fatalf("Kill of the view = %v; want the error that allows actors alone", err)
 	}
 	if err := livegen.Cast(lv, desk, "Renamed", "fresh"); err != nil {
 		t.Fatalf("Cast to the view after the refused kill = %v", err)

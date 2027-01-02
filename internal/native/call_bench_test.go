@@ -37,7 +37,7 @@ func crowd(b *testing.B, sys *native.ActorSystem) []actorsys.PID {
 		b.Fatal(err)
 	}
 	for range crowdViews {
-		sys.RegisterView(new(listener))
+		sys.Register(new(listener))
 	}
 	tallies := make([]actorsys.PID, 0, crowdActors)
 	for range crowdActors {

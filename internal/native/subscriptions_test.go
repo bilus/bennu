@@ -93,7 +93,7 @@ type arena struct {
 func newArena(t *testing.T) arena {
 	t.Helper()
 	sys := native.NewActorSystem()
-	conn := native.NewConn(sys, keepReply)
+	conn := newConnOn(sys)
 	t.Cleanup(conn.Close)
 	return arena{sys: sys, conn: conn, in: collect(conn)}
 }
@@ -138,7 +138,7 @@ func (b *board) idle(t *testing.T) {
 
 func TestActorSystem_Broadcast_reachesViewsOfAllConnections(t *testing.T) {
 	a := newArena(t)
-	other := native.NewConn(a.sys, keepReply)
+	other := newConnOn(a.sys)
 	defer other.Close()
 	b1, b2 := newBoard(), newBoard()
 	a.open(t, "lv:1", b1)

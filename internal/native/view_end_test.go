@@ -62,7 +62,7 @@ func TestConn_Spawn_noopAfterClose(t *testing.T) {
 	a.conn.Close()
 	late := &page{} //nolint:exhaustruct_v5 // a page without a script
 	a.conn.Spawn(interpreter.New(late), joinOf("lv:late", "", "", event.Join{View: "p", URL: "", ClientURL: "", Session: nil}))
-	if next := a.sys.RegisterView(new(listener)); next.ID != 1 {
+	if next := a.sys.Register(new(listener)); next.ID != 1 {
 		t.Fatalf("the next view got the PID %v; want the ID 1, since the closed connection started none", next)
 	}
 	if late.joins() != 0 {
@@ -72,7 +72,7 @@ func TestConn_Spawn_noopAfterClose(t *testing.T) {
 
 func TestActorSystem_Call_errNoProcessWhenViewCrashesWithFullOutbox(t *testing.T) {
 	sys := native.NewActorSystem()
-	conn := native.NewConn(sys, keepReply) // nobody reads its replies
+	conn := newConnOn(sys) // nobody reads its replies
 	t.Cleanup(func() {
 		go func() {
 			for range conn.Replies() { //nolint:revive // drains the outbox so that Close returns

@@ -157,13 +157,13 @@ func TestActorSystem_Kill_endsSubscriptions(t *testing.T) {
 
 func TestActorSystem_Kill_errors(t *testing.T) {
 	sys := native.NewActorSystemWithNode("n", bus.Local())
-	view := sys.RegisterView(new(listener))
+	view := sys.Register(new(listener))
 	for name, c := range map[string]struct {
 		pid  actorsys.PID
 		want string
 	}{
 		"no process":   {pid: actorsys.PID{Node: "n", ID: 99}, want: "native: kill <n.99>: no process"},
-		"a view":       {pid: view, want: "the kill of a view is not supported"},
+		"no actor":     {pid: view, want: "only an actor can be killed"},
 		"another node": {pid: actorsys.PID{Node: "m", ID: 1}, want: "native: kill <m.1>: the kill of a process of another node is not supported"},
 	} {
 		t.Run(name, func(t *testing.T) {

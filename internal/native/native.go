@@ -30,10 +30,22 @@ type EncodeFn[T any] func(message.Reply) (T, error)
 
 // NewConn creates an empty connection ready to spawn processes. Its workers
 // call encode before queuing replies, keeping encoding failures per process.
-func NewConn[T any](actors *ActorSystem, encode EncodeFn[T]) *Conn[T] {
+// The connection passes the OnWarn and OnDown messages of each view to
+// broadcastDebugEvent. It calls subscribeToDebugEvents for each view and each
+// of its debug subscribers.
+func NewConn[T any](
+	actors *ActorSystem,
+	encode EncodeFn[T],
+	broadcastDebugEvent func(view actorsys.PID, m actorsys.Message),
+	subscribeToDebugEvents func(view, subscriber actorsys.PID),
+) *Conn[T] {
 	return &Conn[T]{
-		actors:  actors,
-		encode:  encode,
+		actors: actors,
+		encode: encode,
+
+		broadcastDebugEvent:    broadcastDebugEvent,
+		subscribeToDebugEvents: subscribeToDebugEvents,
+
 		replies: make(chan T, outboxSize),
 		done:    make(chan struct{}),
 		topics:  map[string]*topicWorker{},
@@ -44,8 +56,12 @@ func NewConn[T any](actors *ActorSystem, encode EncodeFn[T]) *Conn[T] {
 // Conn manages the processes attached to a client connection and their
 // shared reply channel.
 type Conn[T any] struct {
-	actors  *ActorSystem // holds the topics of this connection's processes; may be nil
-	encode  EncodeFn[T]
+	actors *ActorSystem // holds the topics of this connection's processes; may be nil
+	encode EncodeFn[T]
+
+	broadcastDebugEvent    func(view actorsys.PID, m actorsys.Message)
+	subscribeToDebugEvents func(view, subscriber actorsys.PID)
+
 	replies chan T
 	done    chan struct{} // closed by Close
 	closing sync.Once
@@ -81,34 +97,15 @@ func (c *Conn[T]) Spawn(interp *interpreter.Interpreter, join message.JoinMessag
 	// NOTE: The debug subscribers of w subscribe before w's join, so they get its first event too.
 	for _, other := range c.topics {
 		if slices.Contains(w.debugSubscribers, other.topic) {
-			c.subscribeToDebugEvents(other, w)
+			c.subscribeToDebugEvents(w.self, other.self)
 		}
 	}
 	w.mbox.Put(join.Any())
 	// NOTE: w subscribes to the views after its own join, since an event before it finds no state.
 	for _, other := range c.topics {
 		if slices.Contains(other.debugSubscribers, w.topic) {
-			c.subscribeToDebugEvents(w, other)
+			c.subscribeToDebugEvents(other.self, w.self)
 		}
-	}
-}
-
-// subscribeToDebugEvents subscribes subscriber to the debug topic of view, and logs any error.
-func (c *Conn[T]) subscribeToDebugEvents(subscriber, view *topicWorker) {
-	if c.actors == nil {
-		return
-	}
-	topic := eventlog.NewViewDebugTopic(view.self)
-	if err := c.actors.SubscribeLocalOnly(topic, subscriber.self); err != nil {
-		log.Printf("native: %s gets no debug events of %s: %v", subscriber.topic, view.topic, err)
-	}
-	if !c.actors.globalViewDebugEvents {
-		return
-	}
-	// NOTE: A separate step, so the subscriber gets the messages of this node when the bus fails.
-	// The topic holds each subscriber once, so no message arrives twice.
-	if err := c.actors.Subscribe(topic, subscriber.self); err != nil {
-		log.Printf("native: %s gets no debug events of %s from other nodes: %v", subscriber.topic, view.topic, err)
 	}
 }
 
@@ -204,7 +201,7 @@ func (c *Conn[T]) startTopic(interp *interpreter.Interpreter, join message.JoinM
 		ended:            make(chan struct{}),
 	}
 	if c.actors != nil {
-		w.self = c.actors.RegisterView(w)
+		w.self = c.actors.Register(w)
 	}
 	c.running[w] = struct{}{}
 	c.workers.Add(1)
@@ -230,12 +227,12 @@ func (c *Conn[T]) run(w *topicWorker) error {
 	w.end()
 	// NOTE: Before crashed, whose reply can wait for room in the outbox.
 	if c.actors != nil {
-		c.actors.UnregisterView(w.self)
+		c.actors.Unregister(w.self)
 	}
 	if err != nil {
 		crash = c.crashed(w, err)
 	}
-	c.broadcastDebugEvent(w, downMessage(crash))
+	c.broadcastDebugEvent(w.self, downMessage(crash))
 	return err
 }
 
@@ -261,7 +258,7 @@ func (c *Conn[T]) loop(w *topicWorker) (*effect.CrashReport, error) {
 			}
 		}
 		if len(warnings) > 0 {
-			c.broadcastDebugEvent(w, warnMessage(warnings))
+			c.broadcastDebugEvent(w.self, warnMessage(warnings))
 		}
 		if ended {
 			return crashOf(effects), nil

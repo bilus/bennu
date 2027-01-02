@@ -13,7 +13,6 @@ import (
 	"github.com/bilus/bennu/internal/livectx"
 	"github.com/bilus/bennu/internal/message"
 	"github.com/bilus/bennu/internal/native"
-	"github.com/bilus/bennu/pkg/bus"
 )
 
 // debugSubscriber passes on the page events that it gets, and counts the ones from before its mount.
@@ -47,13 +46,10 @@ type debuggedConn struct {
 	subscriber *debugSubscriber
 }
 
-func newDebuggedConn(t *testing.T, opts ...native.Option) debuggedConn {
+func newDebuggedConn(t *testing.T) debuggedConn {
 	t.Helper()
-	sys, err := native.NewActorSystemWith(bus.Local(), bus.LocalRegistry(), opts...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := native.NewConn(sys, keepReply)
+	sys := native.NewActorSystem()
+	c := newConnOn(sys)
 	t.Cleanup(c.Close)
 	collect(c)
 	subscriber := new(debugSubscriber)
@@ -96,11 +92,11 @@ func TestConn_Spawn_subscribesToViewDebugEvents(t *testing.T) {
 		"the subscriber rejoins":          {spawns: []func(debuggedConn){spawnSubscriber, spawnPage, spawnSubscriber}, page: 2},
 	} {
 		t.Run(name, func(t *testing.T) {
-			c := newDebuggedConn(t, native.WithGlobalViewDebugEvents())
+			c := newDebuggedConn(t)
 			for _, spawn := range tt.spawns {
 				spawn(c)
 			}
-			c.broadcast(t, c.sys.RegisterView(new(listener)).Node, tt.page)
+			c.broadcast(t, c.sys.Register(new(listener)).Node, tt.page)
 			select {
 			case <-c.subscriber.events:
 			case <-time.After(2 * time.Second):
@@ -111,8 +107,8 @@ func TestConn_Spawn_subscribesToViewDebugEvents(t *testing.T) {
 }
 
 func TestConn_Spawn_debugSubscriberJoinsBeforeEvents(t *testing.T) {
-	c := newDebuggedConn(t, native.WithGlobalViewDebugEvents())
-	node := c.sys.RegisterView(new(listener)).Node
+	c := newDebuggedConn(t)
+	node := c.sys.Register(new(listener)).Node
 	c.spawnPage()
 	var broadcasts sync.WaitGroup
 	stop := make(chan struct{})
@@ -137,8 +133,8 @@ func TestConn_Spawn_debugSubscriberJoinsBeforeEvents(t *testing.T) {
 }
 
 func TestConn_Spawn_endsDebugSubscriptionsOfOldPages(t *testing.T) {
-	sys, counting := newCountingSystem(t, native.WithGlobalViewDebugEvents())
-	c := native.NewConn(sys, keepReply)
+	sys, counting := newCountingSystem(t)
+	c := newConnOn(sys)
 	defer c.Close()
 	collect(c)
 	c.Spawn(interpreter.New(new(page)), joinOf("subscriber", "", "", joinOfView("subscriber")))
@@ -148,27 +144,5 @@ func TestConn_Spawn_endsDebugSubscriptionsOfOldPages(t *testing.T) {
 	subscribed, unsubscribed := counting.subscribed.Load(), counting.unsubscribed.Load()
 	if subscribed != 100 || subscribed-unsubscribed != 2 {
 		t.Fatalf("100 joins of a page left %d of %d subscriptions; want those of the present page and the one before", subscribed-unsubscribed, subscribed)
-	}
-}
-
-func TestConn_Spawn_subscribesAtBusOnlyWithGlobalViewDebugEvents(t *testing.T) {
-	for name, tt := range map[string]struct {
-		opts []native.Option
-		want int32
-	}{
-		"without": {opts: nil, want: 0},
-		"with":    {opts: []native.Option{native.WithGlobalViewDebugEvents()}, want: 1},
-	} {
-		t.Run(name, func(t *testing.T) {
-			sys, counting := newCountingSystem(t, tt.opts...)
-			c := native.NewConn(sys, keepReply)
-			defer c.Close()
-			collect(c)
-			c.Spawn(interpreter.New(new(page)), joinOf("subscriber", "", "", joinOfView("subscriber")))
-			c.Spawn(interpreter.New(new(page)), joinOf("page", "", "", joinOfView("page")), "subscriber")
-			if got := counting.subscribed.Load(); got != tt.want {
-				t.Fatalf("the bus got %d subscriptions; want %d", got, tt.want)
-			}
-		})
 	}
 }

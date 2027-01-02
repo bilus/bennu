@@ -49,7 +49,7 @@ func TestActorSystem_Broadcast_reachesSubscribersOfOtherProcessOnce(t *testing.T
 func TestActorSystem_Broadcast_reachesLaterSubscriberOfEmptiedTopicOnce(t *testing.T) {
 	here, there := twoSystems(t)
 	first, later := new(listener), new(listener)
-	there.UnregisterView(subscribe(t, there, added, first)[0])
+	there.Unregister(subscribe(t, there, added, first)[0])
 	subscribe(t, there, added, later)
 	if err := here.Broadcast(added, actorsys.Message{Name: "Added", Args: []any{5}}); err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ func (b *meteredBus) Subscribe(topic bus.Topic, deliver func(bus.Message)) (func
 	return func() { b.open--; unsubscribe() }, err //nolint:wrapcheck // the test reads the error as it is
 }
 
-func TestActorSystem_UnregisterView_endsBusSubscriptionWithLastSubscriber(t *testing.T) {
+func TestActorSystem_Unregister_endsBusSubscriptionWithLastSubscriber(t *testing.T) {
 	metered := &meteredBus{Bus: bus.Network(test.NewTransport()), open: 0}
 	s := systemOn(t, metered)
 	views := subscribe(t, s, added, new(listener), new(listener))
@@ -105,11 +105,11 @@ func TestActorSystem_UnregisterView_endsBusSubscriptionWithLastSubscriber(t *tes
 	if metered.open != 2 {
 		t.Fatalf("the system holds %d subscriptions at the bus; want 2, one per topic", metered.open)
 	}
-	s.UnregisterView(views[0])
+	s.Unregister(views[0])
 	if metered.open != 2 {
 		t.Fatalf("after one of two subscribers ended the system holds %d subscriptions; want 2", metered.open)
 	}
-	s.UnregisterView(views[1])
+	s.Unregister(views[1])
 	if metered.open != 1 {
 		t.Fatalf("after the topic's last subscriber ended the system holds %d subscriptions; want 1", metered.open)
 	}
@@ -119,7 +119,7 @@ func TestActorSystem_Subscribe_errorOfBusLeavesNoSubscriber(t *testing.T) {
 	metered := &meteredBus{Bus: bus.Local(), open: 0, err: errors.New("the bus is closed")}
 	s := systemOn(t, metered)
 	l := new(listener)
-	if err := s.Subscribe(bus.NewTopic(added, cartEvents), s.RegisterView(l)); !errors.Is(err, metered.err) {
+	if err := s.Subscribe(bus.NewTopic(added, cartEvents), s.Register(l)); !errors.Is(err, metered.err) {
 		t.Fatalf("Subscribe = %v; want the error of the bus", err)
 	}
 	metered.err = nil
